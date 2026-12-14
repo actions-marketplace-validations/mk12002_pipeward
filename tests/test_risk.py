@@ -164,8 +164,20 @@ def test_score_formula():
     p0 = make("R2", "expression-injection", Severity.HIGH, Confidence.HIGH, untrusted=True)
     p2 = make("R6", "curl-pipe-shell", Severity.MEDIUM, Confidence.HIGH, job="other")
     findings = risk.assess([p0, p2])
-    assert risk.score(findings) == 100 - 30 - 5
+    assert risk.score(findings) == 100 - 50 - 5
     assert risk.score([]) == 100
+
+
+def test_repeated_check_counts_at_quarter_weight():
+    fs = [
+        make("R3", "unpinned-third-party", Severity.MEDIUM, Confidence.HIGH, line=i, job=f"j{i}")
+        for i in range(1, 9)
+    ]
+    findings = risk.assess(fs)
+    assert all(f.priority == Priority.P2 for f in findings)
+    # one check repeated 8x: 5 * min(2, 1 + 7/4) = 10 -> 90 (not 100 - 8*5 = 60)
+    assert risk.score(findings) == 90
+    assert risk.score(findings[:3]) == 92  # 5 * 1.5 = 7.5 -> round(92.5) = 92
 
 
 def test_info_findings_do_not_reduce_score():

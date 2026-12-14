@@ -31,13 +31,22 @@ HYGIENE_KINDS = {
 }
 
 SCORE_WEIGHTS: dict[Priority, int] = {
-    Priority.P0: 30,
-    Priority.P1: 15,
+    Priority.P0: 50,
+    Priority.P1: 20,
     Priority.P2: 5,
     Priority.P3: 1,
 }
 
-SCORE_FORMULA = "score = max(0, 100 - 30*|P0| - 15*|P1| - 5*|P2| - 1*|P3|); INFO findings excluded"
+SCORE_FORMULA = (
+    "file score = max(0, 100 - sum over each (check, priority) group of "
+    "w * min(2, 1 + (n - 1)/4)) per pipeline file, w = 50/20/5/1 for P0/P1/P2/P3 "
+    "and n = findings in the group (repeats count at quarter weight, at most "
+    "double); "
+    "repository score = the weakest file's score (an attacker needs one way in); "
+    "INFO and baselined findings excluded"
+)
+
+GRADES = ((90, "A"), (75, "B"), (60, "C"), (40, "D"), (0, "F"))
 
 
 def assess(findings: list[Finding]) -> list[Finding]:
@@ -106,12 +115,13 @@ def assess(findings: list[Finding]) -> list[Finding]:
 
 def score(findings: list[Finding]) -> int:
     """Pipeline security score 0–100 per SCORE_FORMULA. Higher is better."""
-    total = 100
+    groups: dict[tuple[str, Priority], int] = defaultdict(int)
     for f in findings:
         if f.severity == Severity.INFO or f.priority is None:
             continue
-        total -= SCORE_WEIGHTS[f.priority]
-    return max(0, total)
+        groups[(f.kind, f.priority)] += 1
+    penalty = sum(SCORE_WEIGHTS[p] * min(2.0, 1 + (n - 1) / 4) for (_, p), n in groups.items())
+    return max(0, round(100 - penalty))
 
 
 def priority_counts(findings: list[Finding]) -> dict[str, int]:
@@ -120,3 +130,29 @@ def priority_counts(findings: list[Finding]) -> dict[str, int]:
         if f.priority is not None and f.severity != Severity.INFO:
             counts[f.priority.name] += 1
     return counts
+
+
+def file_scores(findings: list[Finding], files: list[str]) -> dict[str, int]:
+    """Per-file score (SCORE_FORMULA) for every scanned pipeline file."""
+    by_file: dict[str, list[Finding]] = defaultdict(list)
+    for f in findings:
+        by_file[f.file_path].append(f)
+    return {path: score(by_file.get(path, [])) for path in sorted(set(files))}
+
+
+def repo_score(scores: dict[str, int]) -> int:
+    """Weakest-link aggregate: the lowest file score (100 for an empty scan).
+
+    A single exploitable workflow compromises the repository no matter how
+    clean the others are, and — unlike a repository-wide penalty budget — the
+    result does not saturate at 0 just because a monorepo has many files.
+    """
+    return min(scores.values()) if scores else 100
+
+
+def grade(value: int) -> str:
+    """Letter grade for a 0–100 score: A ≥90, B ≥75, C ≥60, D ≥40, F below."""
+    for threshold, letter in GRADES:
+        if value >= threshold:
+            return letter
+    return "F"

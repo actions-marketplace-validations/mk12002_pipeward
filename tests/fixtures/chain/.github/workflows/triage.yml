@@ -1,0 +1,17 @@
+# INERT-BUT-VULNERABLE FIXTURE — privileged caller feeding untrusted data to a
+# local reusable workflow and a local composite action.
+name: triage
+on: pull_request_target
+permissions:
+  contents: read
+jobs:
+  label:
+    uses: ./.github/workflows/reusable-label.yml
+    with:
+      title: ${{ github.event.pull_request.title }}
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: ./.github/actions/notify
+        with:
+          branch: ${{ github.head_ref }}

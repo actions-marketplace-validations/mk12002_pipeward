@@ -11,12 +11,164 @@
               "logicalLocations": [
                 {
                   "kind": "member",
+                  "name": "composite"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "chain/.github/actions/notify/action.yml"
+                },
+                "region": {
+                  "startLine": 9
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[CRITICAL/MEDIUM confidence] Attacker-controllable data reaches a run in job 'composite' indirectly (github.head_ref → caller input 'branch' → inputs.branch → run). The intermediate value ${{ inputs.branch }} is expanded into the script text before it runs, so routing data through an output, env var or input does not neutralize it. Remediation: Pass the intermediate value to the step through env: and reference it as a quoted shell variable (\"$VALUE\"); never interpolate ${{ steps.*.outputs.* }} / ${{ env.* }} carrying untrusted data into script text."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "aa3ccdb3ea5776fa8099"
+          },
+          "properties": {
+            "confidence": "MEDIUM",
+            "escalated": true,
+            "kind": "indirect-injection",
+            "priority": "P0",
+            "rule_family": "R2",
+            "security-severity": "9.5",
+            "untrusted_reachable": true
+          },
+          "ruleId": "indirect-injection",
+          "ruleIndex": 10
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "member",
+                  "name": "deploy"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "chain/.github/workflows/deploy.yml"
+                },
+                "region": {
+                  "startLine": 18
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[HIGH/MEDIUM confidence] Job 'deploy' uses repository secrets while reachable from an untrusted trigger (workflow triggered by workflow_run). Combined with attacker-influenced execution this is the secret-exfiltration setup. Remediation: Move secret-using work to a workflow that runs only on trusted events, or gate it behind environment protection rules with required review."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "ae4c5ca4488a23621e3f"
+          },
+          "properties": {
+            "confidence": "MEDIUM",
+            "escalated": true,
+            "kind": "secret-untrusted-context",
+            "priority": "P0",
+            "rule_family": "R5",
+            "security-severity": "8.0",
+            "untrusted_reachable": true
+          },
+          "ruleId": "secret-untrusted-context",
+          "ruleIndex": 32
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "member",
+                  "name": "apply"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "chain/.github/workflows/reusable-label.yml"
+                },
+                "region": {
+                  "startLine": 14
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[CRITICAL/MEDIUM confidence] Attacker-controllable data reaches a run in job 'apply' indirectly (github.event.pull_request.title → caller input 'title' → inputs.title → run). The intermediate value ${{ inputs.title }} is expanded into the script text before it runs, so routing data through an output, env var or input does not neutralize it. Remediation: Pass the intermediate value to the step through env: and reference it as a quoted shell variable (\"$VALUE\"); never interpolate ${{ steps.*.outputs.* }} / ${{ env.* }} carrying untrusted data into script text."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "4ba058b90e8d4ad8a456"
+          },
+          "properties": {
+            "confidence": "MEDIUM",
+            "escalated": true,
+            "kind": "indirect-injection",
+            "priority": "P0",
+            "rule_family": "R2",
+            "security-severity": "9.5",
+            "untrusted_reachable": true
+          },
+          "ruleId": "indirect-injection",
+          "ruleIndex": 10
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "member",
+                  "name": "apply"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "chain/.github/workflows/reusable-label.yml"
+                },
+                "region": {
+                  "startLine": 10
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[HIGH/HIGH confidence] Job 'apply' can mint OIDC tokens (id-token: write) while reachable from an untrusted trigger (workflow triggered by pull_request_target). Code execution in this job becomes federated cloud access or package-registry trusted publishing — the pivot used in 2026 npm supply-chain compromises. Remediation: Grant id-token: write only to a dedicated job that runs on trusted events (push to a protected branch, release), behind a protected environment, and scope cloud trust policies to that workflow, ref and environment."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "ae4fb0d987cfcfcbaf01"
+          },
+          "properties": {
+            "confidence": "HIGH",
+            "escalated": false,
+            "kind": "oidc-untrusted",
+            "priority": "P0",
+            "rule_family": "R4",
+            "security-severity": "8.0",
+            "untrusted_reachable": true
+          },
+          "ruleId": "oidc-untrusted",
+          "ruleIndex": 28
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "member",
                   "name": "triage"
                 }
               ],
               "physicalLocation": {
                 "artifactLocation": {
-                  "uri": ".github/workflows/vulnerable.yml"
+                  "uri": "github/.github/workflows/vulnerable.yml"
                 },
                 "region": {
                   "startLine": 21
@@ -25,19 +177,21 @@
             }
           ],
           "message": {
-            "text": "[CRITICAL/HIGH confidence] Job 'triage' runs on pull_request_target (secrets and a privileged token available) and checks out PR-head code — attacker-controlled code executes in a privileged context (pwn-request pattern). Remediation: Split the workflow: handle untrusted PR code under the unprivileged pull_request event, and keep pull_request_target jobs from checking out PR-head refs. If PR code must be processed, do it without secrets and with permissions: read-all or less."
+            "text": "[CRITICAL/MEDIUM confidence] Job 'triage' runs on pull_request_target (secrets and a privileged token available) and checks out PR-head code — attacker-controlled code executes in a privileged context (pwn-request pattern). This actions/checkout version carries GitHub's 2026 fork-checkout protection, which refuses fork code here at run time — the job is currently blocked or broken rather than exploitable, but any manual git checkout would bypass it. Remediation: Split the workflow: build/test untrusted PR code under the unprivileged pull_request event and pass results as data; keep privileged jobs from checking out or executing PR-head refs. For comment-triggered workflows, verify the commenter's repository permission (not author_association), pin the exact head SHA, and run without secrets."
           },
           "partialFingerprints": {
-            "portcullisFinding": "R1:pwn-request:.github/workflows/vulnerable.yml:21"
+            "portcullisFinding": "a1df1499ede74bfb1f36"
           },
           "properties": {
-            "confidence": "HIGH",
+            "confidence": "MEDIUM",
             "escalated": true,
             "kind": "pwn-request",
             "priority": "P0",
+            "rule_family": "R1",
+            "security-severity": "9.5",
             "untrusted_reachable": true
           },
-          "ruleId": "R1",
+          "ruleId": "pwn-request",
           "ruleIndex": 1
         },
         {
@@ -52,7 +206,7 @@
               ],
               "physicalLocation": {
                 "artifactLocation": {
-                  "uri": ".github/workflows/vulnerable.yml"
+                  "uri": "github/.github/workflows/vulnerable.yml"
                 },
                 "region": {
                   "startLine": 25
@@ -64,17 +218,19 @@
             "text": "[CRITICAL/HIGH confidence] Untrusted context 'github.event.pull_request.title' is interpolated directly into a run script in job 'triage'. Its value is expanded before the shell parses the line, so crafted input becomes part of the command. Remediation: Route the value through env: and reference it as a quoted shell variable, e.g. env: TITLE: ${{ <expr> }} then run: echo \"$TITLE\". The shell then receives the value as data, never as command text."
           },
           "partialFingerprints": {
-            "portcullisFinding": "R2:expression-injection:.github/workflows/vulnerable.yml:25"
+            "portcullisFinding": "3a26e4090e33d63b5dcc"
           },
           "properties": {
             "confidence": "HIGH",
             "escalated": true,
             "kind": "expression-injection",
             "priority": "P0",
+            "rule_family": "R2",
+            "security-severity": "9.5",
             "untrusted_reachable": true
           },
-          "ruleId": "R2",
-          "ruleIndex": 2
+          "ruleId": "expression-injection",
+          "ruleIndex": 9
         },
         {
           "level": "error",
@@ -88,7 +244,7 @@
               ],
               "physicalLocation": {
                 "artifactLocation": {
-                  "uri": ".github/workflows/vulnerable.yml"
+                  "uri": "github/.github/workflows/vulnerable.yml"
                 },
                 "region": {
                   "startLine": 29
@@ -100,17 +256,19 @@
             "text": "[CRITICAL/HIGH confidence] Third-party action 'example-org/super-linter' is pinned to a mutable reference (@v3). A compromised or retagged release changes what this pipeline executes. Remediation: Pin to a full commit SHA (uses: owner/action@<40-hex-sha> with a version comment) and update via a dependency bot; tags and branches are mutable."
           },
           "partialFingerprints": {
-            "portcullisFinding": "R3:unpinned-third-party:.github/workflows/vulnerable.yml:29"
+            "portcullisFinding": "efaaacea7dc3e97888fa"
           },
           "properties": {
             "confidence": "HIGH",
             "escalated": true,
             "kind": "unpinned-third-party",
             "priority": "P0",
+            "rule_family": "R3",
+            "security-severity": "9.5",
             "untrusted_reachable": true
           },
-          "ruleId": "R3",
-          "ruleIndex": 3
+          "ruleId": "unpinned-third-party",
+          "ruleIndex": 17
         },
         {
           "level": "error",
@@ -124,7 +282,45 @@
               ],
               "physicalLocation": {
                 "artifactLocation": {
-                  "uri": ".github/workflows/vulnerable.yml"
+                  "uri": "github/.github/workflows/vulnerable.yml"
+                },
+                "region": {
+                  "startLine": 15
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[HIGH/HIGH confidence] Job 'triage' can mint OIDC tokens (id-token: write) while reachable from an untrusted trigger (workflow triggered by pull_request_target). Code execution in this job becomes federated cloud access or package-registry trusted publishing — the pivot used in 2026 npm supply-chain compromises. Remediation: Grant id-token: write only to a dedicated job that runs on trusted events (push to a protected branch, release), behind a protected environment, and scope cloud trust policies to that workflow, ref and environment."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "3d16da93a053760cf554"
+          },
+          "properties": {
+            "confidence": "HIGH",
+            "escalated": false,
+            "kind": "oidc-untrusted",
+            "priority": "P0",
+            "rule_family": "R4",
+            "security-severity": "8.0",
+            "untrusted_reachable": true
+          },
+          "ruleId": "oidc-untrusted",
+          "ruleIndex": 28
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "member",
+                  "name": "triage"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "github/.github/workflows/vulnerable.yml"
                 },
                 "region": {
                   "startLine": 27
@@ -136,17 +332,19 @@
             "text": "[CRITICAL/HIGH confidence] Secret(s) FIXTURE_FAKE_WEBHOOK_TOKEN are written to the job log by an echo/print in job 'triage'. Log masking is best-effort and fails on transformed values. Remediation: Never print secret expressions; pass secrets via env: to the consuming process and rely on masked, non-printed usage."
           },
           "partialFingerprints": {
-            "portcullisFinding": "R5:secret-echoed:.github/workflows/vulnerable.yml:27"
+            "portcullisFinding": "f7f7d226012c18d43d24"
           },
           "properties": {
             "confidence": "HIGH",
             "escalated": true,
             "kind": "secret-echoed",
             "priority": "P0",
+            "rule_family": "R5",
+            "security-severity": "9.5",
             "untrusted_reachable": true
           },
-          "ruleId": "R5",
-          "ruleIndex": 5
+          "ruleId": "secret-echoed",
+          "ruleIndex": 30
         },
         {
           "level": "error",
@@ -160,7 +358,7 @@
               ],
               "physicalLocation": {
                 "artifactLocation": {
-                  "uri": ".github/workflows/vulnerable.yml"
+                  "uri": "github/.github/workflows/vulnerable.yml"
                 },
                 "region": {
                   "startLine": 27
@@ -172,17 +370,19 @@
             "text": "[HIGH/MEDIUM confidence] Job 'triage' uses repository secrets while reachable from an untrusted trigger (workflow triggered by pull_request_target). Combined with attacker-influenced execution this is the secret-exfiltration setup. Remediation: Move secret-using work to a workflow that runs only on trusted events, or gate it behind environment protection rules with required review."
           },
           "partialFingerprints": {
-            "portcullisFinding": "R5:secret-untrusted-context:.github/workflows/vulnerable.yml:27"
+            "portcullisFinding": "c048ebd79735cf546223"
           },
           "properties": {
             "confidence": "MEDIUM",
             "escalated": true,
             "kind": "secret-untrusted-context",
             "priority": "P0",
+            "rule_family": "R5",
+            "security-severity": "8.0",
             "untrusted_reachable": true
           },
-          "ruleId": "R5",
-          "ruleIndex": 5
+          "ruleId": "secret-untrusted-context",
+          "ruleIndex": 32
         },
         {
           "level": "error",
@@ -196,7 +396,7 @@
               ],
               "physicalLocation": {
                 "artifactLocation": {
-                  "uri": ".github/workflows/vulnerable.yml"
+                  "uri": "github/.github/workflows/vulnerable.yml"
                 },
                 "region": {
                   "startLine": 31
@@ -208,17 +408,503 @@
             "text": "[HIGH/HIGH confidence] Step 'install tool (unverified remote install; inert example domain)' pipes a remote download directly into an interpreter — the pipeline executes whatever the remote host serves, unverified. Remediation: Download to a file, verify a pinned checksum (sha256sum -c) or signature, then execute; or install from a pinned package."
           },
           "partialFingerprints": {
-            "portcullisFinding": "R6:curl-pipe-shell:.github/workflows/vulnerable.yml:31"
+            "portcullisFinding": "090f7e494387cea97dcc"
           },
           "properties": {
             "confidence": "HIGH",
             "escalated": true,
             "kind": "curl-pipe-shell",
             "priority": "P0",
+            "rule_family": "R6",
+            "security-severity": "8.0",
             "untrusted_reachable": true
           },
-          "ruleId": "R6",
+          "ruleId": "curl-pipe-shell",
+          "ruleIndex": 37
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "member",
+                  "name": "mr_lint"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "gitlab/.gitlab-ci.yml"
+                },
+                "region": {
+                  "startLine": 18
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[CRITICAL/MEDIUM confidence] MR-author-controlled variable $CI_MERGE_REQUEST_TITLE is expanded unquoted in a script line of job 'mr_lint' — word splitting and option injection are possible on crafted titles/branch names. Remediation: Always double-quote the expansion (\"$CI_MERGE_REQUEST_TITLE\") and pass it as data, never build command text from it."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "e80d9cbc02430d232c9d"
+          },
+          "properties": {
+            "confidence": "MEDIUM",
+            "escalated": true,
+            "kind": "variable-injection",
+            "priority": "P0",
+            "rule_family": "R2",
+            "security-severity": "9.5",
+            "untrusted_reachable": true
+          },
+          "ruleId": "variable-injection",
+          "ruleIndex": 14
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "member",
+                  "name": "mr_lint"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "gitlab/.gitlab-ci.yml"
+                },
+                "region": {
+                  "startLine": 19
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[CRITICAL/MEDIUM confidence] Credential-looking variable(s) FIXTURE_FAKE_API_TOKEN are echoed to the job log in 'mr_lint'. CI log masking is best-effort and often bypassed by transformation. Remediation: Do not print credential variables; pass them directly to the consuming tool via the environment."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "9db24624529d50a82d7a"
+          },
+          "properties": {
+            "confidence": "MEDIUM",
+            "escalated": true,
+            "kind": "secret-echoed",
+            "priority": "P0",
+            "rule_family": "R5",
+            "security-severity": "9.5",
+            "untrusted_reachable": true
+          },
+          "ruleId": "secret-echoed",
+          "ruleIndex": 30
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "member",
+                  "name": "mr_lint"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "gitlab/.gitlab-ci.yml"
+                },
+                "region": {
+                  "startLine": 20
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[HIGH/HIGH confidence] Step 'script[2]' pipes a remote download directly into an interpreter — the pipeline executes whatever the remote host serves, unverified. Remediation: Download to a file, verify a pinned checksum (sha256sum -c) or signature, then execute; or install from a pinned package."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "e134a3e984507ad370fd"
+          },
+          "properties": {
+            "confidence": "HIGH",
+            "escalated": true,
+            "kind": "curl-pipe-shell",
+            "priority": "P0",
+            "rule_family": "R6",
+            "security-severity": "8.0",
+            "untrusted_reachable": true
+          },
+          "ruleId": "curl-pipe-shell",
+          "ruleIndex": 37
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "member",
+                  "name": "Build"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "jenkins/Jenkinsfile"
+                },
+                "region": {
+                  "startLine": 19
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[CRITICAL/MEDIUM confidence] 'env.CHANGE_TITLE' is Groovy-interpolated into a double-quoted sh step in stage 'Build': the value is substituted into the command string before the shell runs it (command injection on attacker-controllable change-request values). Remediation: Use a single-quoted Groovy string and read the value as a shell environment variable (sh 'echo \"$CHANGE_TITLE\"'), so the shell receives it as data."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "52a2d1f24981e715d825"
+          },
+          "properties": {
+            "confidence": "MEDIUM",
+            "escalated": true,
+            "kind": "groovy-interpolation",
+            "priority": "P0",
+            "rule_family": "R2",
+            "security-severity": "9.5",
+            "untrusted_reachable": true
+          },
+          "ruleId": "groovy-interpolation",
+          "ruleIndex": 15
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "member",
+                  "name": "Build"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "jenkins/Jenkinsfile"
+                },
+                "region": {
+                  "startLine": 20
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[HIGH/MEDIUM confidence] Step 'sh@20' pipes a remote download directly into an interpreter — the pipeline executes whatever the remote host serves, unverified. Remediation: Download to a file, verify a pinned checksum (sha256sum -c) or signature, then execute; or install from a pinned package."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "8a52f6882e9f5107066a"
+          },
+          "properties": {
+            "confidence": "MEDIUM",
+            "escalated": true,
+            "kind": "curl-pipe-shell",
+            "priority": "P0",
+            "rule_family": "R6",
+            "security-severity": "8.0",
+            "untrusted_reachable": true
+          },
+          "ruleId": "curl-pipe-shell",
+          "ruleIndex": 37
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "member",
+                  "name": "Deploy"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "jenkins/Jenkinsfile"
+                },
+                "region": {
+                  "startLine": 25
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[CRITICAL/MEDIUM confidence] Credential-looking variable(s) FIXTURE_FAKE_DEPLOY_TOKEN are echoed to the job log in 'Deploy'. CI log masking is best-effort and often bypassed by transformation. Remediation: Do not print credential variables; pass them directly to the consuming tool via the environment."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "cabe1de8db294988a7a6"
+          },
+          "properties": {
+            "confidence": "MEDIUM",
+            "escalated": true,
+            "kind": "secret-echoed",
+            "priority": "P0",
+            "rule_family": "R5",
+            "security-severity": "9.5",
+            "untrusted_reachable": true
+          },
+          "ruleId": "secret-echoed",
+          "ruleIndex": 30
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "member",
+                  "name": "build.validate"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "azure/azure-pipelines.yml"
+                },
+                "region": {
+                  "startLine": 15
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[MEDIUM/MEDIUM confidence] Job 'build.validate' runs on a self-hosted runner/agent (pool:SelfHostedPool) in a pipeline reachable from PR validation builds. External code then runs on persistent infrastructure, where it can poison caches and tools used by later trusted jobs (persistence / lateral-movement risk). Remediation: Use ephemeral, hosted runners for PR-triggered work, or isolate PR jobs on a dedicated ephemeral runner group, and require approval for outside contributors."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "6c2f323cb8f2f79449af"
+          },
+          "properties": {
+            "confidence": "MEDIUM",
+            "escalated": false,
+            "kind": "self-hosted-pr",
+            "priority": "P1",
+            "rule_family": "R1",
+            "security-severity": "5.5",
+            "untrusted_reachable": false
+          },
+          "ruleId": "self-hosted-pr",
           "ruleIndex": 6
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "member",
+                  "name": "build.validate"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "azure/azure-pipelines.yml"
+                },
+                "region": {
+                  "startLine": 20
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[HIGH/MEDIUM confidence] Predefined variable 'Build.SourceBranchName' is macro-expanded ($(Build.SourceBranchName)) into an inline script in job 'build.validate'. Azure substitutes macros into the script text before it runs, and a PR author controls this value (branch names may legally contain $, ;, | and backticks). Remediation: Read the value from the environment instead: Azure exposes it as an env var (e.g. \"$BUILD_SOURCEBRANCHNAME\" in bash, $env:BUILD_SOURCEBRANCHNAME in PowerShell), always quoted."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "2bf486f4692b3e1aab0b"
+          },
+          "properties": {
+            "confidence": "MEDIUM",
+            "escalated": false,
+            "kind": "macro-injection",
+            "priority": "P1",
+            "rule_family": "R2",
+            "security-severity": "8.0",
+            "untrusted_reachable": false
+          },
+          "ruleId": "macro-injection",
+          "ruleIndex": 16
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "member",
+                  "name": "build.validate"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "azure/azure-pipelines.yml"
+                },
+                "region": {
+                  "startLine": 22
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[HIGH/HIGH confidence] Predefined variable 'Build.SourceVersionMessage' is macro-expanded ($(Build.SourceVersionMessage)) into an inline script in job 'build.validate'. Azure substitutes macros into the script text before it runs, and a PR author controls this value (branch names may legally contain $, ;, | and backticks). Remediation: Read the value from the environment instead: Azure exposes it as an env var (e.g. \"$BUILD_SOURCEVERSIONMESSAGE\" in bash, $env:BUILD_SOURCEVERSIONMESSAGE in PowerShell), always quoted."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "b7dfbb2aae179cbc16c9"
+          },
+          "properties": {
+            "confidence": "HIGH",
+            "escalated": false,
+            "kind": "macro-injection",
+            "priority": "P1",
+            "rule_family": "R2",
+            "security-severity": "8.0",
+            "untrusted_reachable": false
+          },
+          "ruleId": "macro-injection",
+          "ruleIndex": 16
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "member",
+                  "name": "build.validate"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "azure/azure-pipelines.yml"
+                },
+                "region": {
+                  "startLine": 27
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[MEDIUM/HIGH confidence] Step 'Bash@3' pipes a remote download directly into an interpreter — the pipeline executes whatever the remote host serves, unverified. Remediation: Download to a file, verify a pinned checksum (sha256sum -c) or signature, then execute; or install from a pinned package."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "92c7da961d11e605f3f7"
+          },
+          "properties": {
+            "confidence": "HIGH",
+            "escalated": false,
+            "kind": "curl-pipe-shell",
+            "priority": "P1",
+            "rule_family": "R6",
+            "security-severity": "5.5",
+            "untrusted_reachable": false
+          },
+          "ruleId": "curl-pipe-shell",
+          "ruleIndex": 37
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "logicalLocations": [],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "chain/.github/workflows/deploy.yml"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[HIGH/MEDIUM confidence] Trigger 'workflow_run' runs this workflow with secrets access on attacker-controllable events. No PR-head checkout was detected, but any future step that touches untrusted input inherits this privileged context. Remediation: Prefer the unprivileged pull_request event where possible; otherwise scope permissions to the minimum and never check out or execute PR-controlled content in this workflow."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "c061ff87cd5b69019ca7"
+          },
+          "properties": {
+            "confidence": "MEDIUM",
+            "escalated": false,
+            "kind": "dangerous-trigger",
+            "priority": "P1",
+            "rule_family": "R1",
+            "security-severity": "8.0",
+            "untrusted_reachable": true
+          },
+          "ruleId": "dangerous-trigger",
+          "ruleIndex": 3
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "member",
+                  "name": "deploy"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "chain/.github/workflows/deploy.yml"
+                },
+                "region": {
+                  "startLine": 13
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[MEDIUM/MEDIUM confidence] Job 'deploy' downloads artifacts inside a workflow_run-triggered workflow. Artifacts produced by the triggering (possibly fork PR) run are attacker-controlled input; extracting or executing them in this privileged context is the artifact-poisoning pattern. Remediation: Treat downloaded artifacts as untrusted data: never execute them, extract them outside the workspace, validate structure/paths before use, and keep this workflow's permissions minimal."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "961d4794c230358e8fda"
+          },
+          "properties": {
+            "confidence": "MEDIUM",
+            "escalated": false,
+            "kind": "artifact-poisoning",
+            "priority": "P1",
+            "rule_family": "R1",
+            "security-severity": "5.5",
+            "untrusted_reachable": true
+          },
+          "ruleId": "artifact-poisoning",
+          "ruleIndex": 4
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "logicalLocations": [],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "chain/.github/workflows/triage.yml"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[HIGH/MEDIUM confidence] Trigger 'pull_request_target' runs this workflow with secrets access on attacker-controllable events. No PR-head checkout was detected, but any future step that touches untrusted input inherits this privileged context. Since December 2026, GitHub blocks pull_request_target in public repositories unless an Actions event policy explicitly allows it. Remediation: Prefer the unprivileged pull_request event where possible; otherwise scope permissions to the minimum and never check out or execute PR-controlled content in this workflow."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "8f7a4087712a66a68791"
+          },
+          "properties": {
+            "confidence": "MEDIUM",
+            "escalated": false,
+            "kind": "dangerous-trigger",
+            "priority": "P1",
+            "rule_family": "R1",
+            "security-severity": "8.0",
+            "untrusted_reachable": true
+          },
+          "ruleId": "dangerous-trigger",
+          "ruleIndex": 3
         },
         {
           "level": "error",
@@ -232,7 +918,7 @@
               ],
               "physicalLocation": {
                 "artifactLocation": {
-                  "uri": ".github/workflows/push-injection.yml"
+                  "uri": "github/.github/workflows/push-injection.yml"
                 },
                 "region": {
                   "startLine": 15
@@ -244,17 +930,19 @@
             "text": "[HIGH/HIGH confidence] Untrusted context 'github.event.head_commit' is interpolated directly into a run script in job 'build'. Its value is expanded before the shell parses the line, so crafted input becomes part of the command. Remediation: Route the value through env: and reference it as a quoted shell variable, e.g. env: TITLE: ${{ <expr> }} then run: echo \"$TITLE\". The shell then receives the value as data, never as command text."
           },
           "partialFingerprints": {
-            "portcullisFinding": "R2:expression-injection:.github/workflows/push-injection.yml:15"
+            "portcullisFinding": "f52ca7754eb83ca6073a"
           },
           "properties": {
             "confidence": "HIGH",
             "escalated": false,
             "kind": "expression-injection",
             "priority": "P1",
+            "rule_family": "R2",
+            "security-severity": "8.0",
             "untrusted_reachable": false
           },
-          "ruleId": "R2",
-          "ruleIndex": 2
+          "ruleId": "expression-injection",
+          "ruleIndex": 9
         },
         {
           "level": "error",
@@ -263,7 +951,7 @@
               "logicalLocations": [],
               "physicalLocation": {
                 "artifactLocation": {
-                  "uri": ".github/workflows/vulnerable.yml"
+                  "uri": "github/.github/workflows/vulnerable.yml"
                 },
                 "region": {
                   "startLine": 15
@@ -275,17 +963,19 @@
             "text": "[HIGH/HIGH confidence] permissions: write-all on workflow grants the token every scope (contents, packages, actions, id-token…) — far more than any single job needs. Remediation: Add an explicit least-privilege block, e.g. permissions: { contents: read } at the workflow top level, widening only the scopes a specific job needs."
           },
           "partialFingerprints": {
-            "portcullisFinding": "R4:write-all:.github/workflows/vulnerable.yml:15"
+            "portcullisFinding": "8731a6036e2dd01f1d30"
           },
           "properties": {
             "confidence": "HIGH",
             "escalated": true,
             "kind": "write-all",
             "priority": "P1",
+            "rule_family": "R4",
+            "security-severity": "8.0",
             "untrusted_reachable": true
           },
-          "ruleId": "R4",
-          "ruleIndex": 4
+          "ruleId": "write-all",
+          "ruleIndex": 26
         },
         {
           "level": "error",
@@ -299,7 +989,7 @@
               ],
               "physicalLocation": {
                 "artifactLocation": {
-                  "uri": ".github/workflows/vulnerable.yml"
+                  "uri": "github/.github/workflows/vulnerable.yml"
                 },
                 "region": {
                   "startLine": 39
@@ -311,17 +1001,57 @@
             "text": "[HIGH/HIGH confidence] First-party action 'actions/setup-python' is pinned to a mutable reference (@v5). A compromised or retagged release changes what this pipeline executes. Remediation: Pin to a full commit SHA (uses: owner/action@<40-hex-sha> with a version comment) and update via a dependency bot; tags and branches are mutable."
           },
           "partialFingerprints": {
-            "portcullisFinding": "R3:unpinned-first-party:.github/workflows/vulnerable.yml:39"
+            "portcullisFinding": "65982786264b39765904"
           },
           "properties": {
             "confidence": "HIGH",
             "escalated": true,
             "kind": "unpinned-first-party",
             "priority": "P1",
+            "rule_family": "R3",
+            "security-severity": "8.0",
             "untrusted_reachable": true
           },
-          "ruleId": "R3",
-          "ruleIndex": 3
+          "ruleId": "unpinned-first-party",
+          "ruleIndex": 18
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "member",
+                  "name": "matrix-build"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "github/.github/workflows/vulnerable.yml"
+                },
+                "region": {
+                  "startLine": 15
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[HIGH/HIGH confidence] Job 'matrix-build' can mint OIDC tokens (id-token: write) while reachable from an untrusted trigger (workflow triggered by pull_request_target). Code execution in this job becomes federated cloud access or package-registry trusted publishing — the pivot used in 2026 npm supply-chain compromises. Remediation: Grant id-token: write only to a dedicated job that runs on trusted events (push to a protected branch, release), behind a protected environment, and scope cloud trust policies to that workflow, ref and environment."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "a86b8623b92eec8f3c7d"
+          },
+          "properties": {
+            "confidence": "HIGH",
+            "escalated": false,
+            "kind": "oidc-untrusted",
+            "priority": "P1",
+            "rule_family": "R4",
+            "security-severity": "8.0",
+            "untrusted_reachable": true
+          },
+          "ruleId": "oidc-untrusted",
+          "ruleIndex": 28
         },
         {
           "level": "error",
@@ -335,7 +1065,7 @@
               ],
               "physicalLocation": {
                 "artifactLocation": {
-                  "uri": ".github/workflows/vulnerable.yml"
+                  "uri": "github/.github/workflows/vulnerable.yml"
                 },
                 "region": {
                   "startLine": 21
@@ -347,17 +1077,308 @@
             "text": "[HIGH/HIGH confidence] First-party action 'actions/checkout' is pinned to a mutable reference (@v4). A compromised or retagged release changes what this pipeline executes. Remediation: Pin to a full commit SHA (uses: owner/action@<40-hex-sha> with a version comment) and update via a dependency bot; tags and branches are mutable."
           },
           "partialFingerprints": {
-            "portcullisFinding": "R3:unpinned-first-party:.github/workflows/vulnerable.yml:21"
+            "portcullisFinding": "826552f5e0b180bce694"
           },
           "properties": {
             "confidence": "HIGH",
             "escalated": true,
             "kind": "unpinned-first-party",
             "priority": "P1",
+            "rule_family": "R3",
+            "security-severity": "8.0",
             "untrusted_reachable": true
           },
-          "ruleId": "R3",
-          "ruleIndex": 3
+          "ruleId": "unpinned-first-party",
+          "ruleIndex": 18
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "member",
+                  "name": "mr_lint"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "gitlab/.gitlab-ci.yml"
+                },
+                "region": {
+                  "startLine": 13
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[MEDIUM/MEDIUM confidence] Job 'mr_lint' runs on merge_request_event while the pipeline defines credential-looking variables (FIXTURE_FAKE_API_TOKEN). MR-triggered jobs process attacker-controllable input; exposing credentials to that context is the exfiltration setup. Remediation: Mark sensitive variables as protected (branch-restricted) so MR pipelines cannot read them, or split MR validation into a job without credentials."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "b04c2cead9a1922af7c0"
+          },
+          "properties": {
+            "confidence": "MEDIUM",
+            "escalated": false,
+            "kind": "mr-untrusted-context",
+            "priority": "P1",
+            "rule_family": "R1",
+            "security-severity": "5.5",
+            "untrusted_reachable": true
+          },
+          "ruleId": "mr-untrusted-context",
+          "ruleIndex": 7
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "member",
+                  "name": "mr_lint"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "gitlab/.gitlab-ci.yml"
+                },
+                "region": {
+                  "startLine": 14
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[HIGH/HIGH confidence] Container image 'node:latest' (image) resolves to whatever 'latest'/the untagged default points at — fully mutable supply-chain input to this job. Remediation: Pin the image to an immutable digest: image@sha256:<digest>."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "7bf4be7ce04094f9cc9f"
+          },
+          "properties": {
+            "confidence": "HIGH",
+            "escalated": true,
+            "kind": "image-mutable-latest",
+            "priority": "P1",
+            "rule_family": "R3",
+            "security-severity": "8.0",
+            "untrusted_reachable": true
+          },
+          "ruleId": "image-mutable-latest",
+          "ruleIndex": 19
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "member",
+                  "name": "Build"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "jenkins/Jenkinsfile"
+                },
+                "region": {
+                  "startLine": 17
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[MEDIUM/MEDIUM confidence] Jenkinsfile binds credentials (FIXTURE_FAKE_DEPLOY_TOKEN) while referencing change-request context (CHANGE_*): multibranch PR builds expose these credentials to jobs processing attacker-controllable input. Remediation: Move credential-using stages behind a trusted-branch condition (when { not { changeRequest() } }) or a separate job that does not build PR code."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "0ab8b244488806ef71e0"
+          },
+          "properties": {
+            "confidence": "MEDIUM",
+            "escalated": false,
+            "kind": "pr-context-credentials",
+            "priority": "P1",
+            "rule_family": "R1",
+            "security-severity": "5.5",
+            "untrusted_reachable": true
+          },
+          "ruleId": "pr-context-credentials",
+          "ruleIndex": 8
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "member",
+                  "name": "Build"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "jenkins/Jenkinsfile"
+                },
+                "region": {
+                  "startLine": 11
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[HIGH/MEDIUM confidence] Container image 'node:latest' (agent) resolves to whatever 'latest'/the untagged default points at — fully mutable supply-chain input to this job. Remediation: Pin the image to an immutable digest: image@sha256:<digest>."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "adf86a443b05bf65571e"
+          },
+          "properties": {
+            "confidence": "MEDIUM",
+            "escalated": true,
+            "kind": "image-mutable-latest",
+            "priority": "P1",
+            "rule_family": "R3",
+            "security-severity": "8.0",
+            "untrusted_reachable": true
+          },
+          "ruleId": "image-mutable-latest",
+          "ruleIndex": 19
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "azure/azure-pipelines.yml"
+                },
+                "region": {
+                  "startLine": 6
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[MEDIUM/HIGH confidence] Repository resource 'example-org/pipeline-templates' is consumed at refs/heads/main — templates and steps taken from it change whenever that branch moves. Remediation: Pin the repository resource to a tag (ref: refs/tags/<tag>) and protect it, or vendor the template."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "217522c55d6bd7509dc9"
+          },
+          "properties": {
+            "confidence": "HIGH",
+            "escalated": false,
+            "kind": "unpinned-repository-resource",
+            "priority": "P2",
+            "rule_family": "R3",
+            "security-severity": "5.5",
+            "untrusted_reachable": false
+          },
+          "ruleId": "unpinned-repository-resource",
+          "ruleIndex": 24
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "azure/azure-pipelines.yml"
+                },
+                "region": {
+                  "startLine": 10
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[MEDIUM/HIGH confidence] system.debug is enabled in the committed pipeline definition: Azure system.debug prints variable values and task internals. Every run — including MR/PR runs — writes that detail to logs readable by anyone who can see job output. Remediation: Remove system.debug from the pipeline file; enable debug logging ad hoc for a single manual run when needed."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "fc7ab90509fba878e50b"
+          },
+          "properties": {
+            "confidence": "HIGH",
+            "escalated": false,
+            "kind": "debug-logging",
+            "priority": "P2",
+            "rule_family": "R5",
+            "security-severity": "5.5",
+            "untrusted_reachable": false
+          },
+          "ruleId": "debug-logging",
+          "ruleIndex": 35
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "member",
+                  "name": "build.validate"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "azure/azure-pipelines.yml"
+                },
+                "region": {
+                  "startLine": 18
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[MEDIUM/HIGH confidence] Container image 'example.com/builder:latest' (container) resolves to whatever 'latest'/the untagged default points at — fully mutable supply-chain input to this job. Remediation: Pin the image to an immutable digest: image@sha256:<digest>."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "3b62fee20c9ef9e5d120"
+          },
+          "properties": {
+            "confidence": "HIGH",
+            "escalated": false,
+            "kind": "image-mutable-latest",
+            "priority": "P2",
+            "rule_family": "R3",
+            "security-severity": "5.5",
+            "untrusted_reachable": false
+          },
+          "ruleId": "image-mutable-latest",
+          "ruleIndex": 19
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "gitlab/.gitlab-ci.yml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[MEDIUM/MEDIUM confidence] Variable 'FIXTURE_FAKE_API_TOKEN' holds a high-entropy value hardcoded in the pipeline file and its name suggests a credential. Anyone with read access to the repository can read it. Remediation: Store the value in the CI system's secret store and reference it; rotate the credential if it was real."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "c3e84e0e6cbd588ae2fb"
+          },
+          "properties": {
+            "confidence": "MEDIUM",
+            "escalated": false,
+            "kind": "plaintext-secret",
+            "priority": "P2",
+            "rule_family": "R5",
+            "security-severity": "5.5",
+            "untrusted_reachable": false
+          },
+          "ruleId": "plaintext-secret",
+          "ruleIndex": 36
         },
         {
           "level": "note",
@@ -371,7 +1392,7 @@
               ],
               "physicalLocation": {
                 "artifactLocation": {
-                  "uri": ".github/workflows/vulnerable.yml"
+                  "uri": "github/.github/workflows/vulnerable.yml"
                 },
                 "region": {
                   "startLine": 21
@@ -383,117 +1404,1806 @@
             "text": "[LOW/MEDIUM confidence] actions/checkout in job 'triage' persists the repository token into .git config (the default) in a workflow reachable from PR-driven events — later steps and checked-out tooling can read it from disk. Remediation: Add 'persist-credentials: false' to the checkout step unless a later step genuinely needs the persisted token."
           },
           "partialFingerprints": {
-            "portcullisFinding": "R1:credential-persistence:.github/workflows/vulnerable.yml:21"
+            "portcullisFinding": "1c82fcd086b0202c78ac"
           },
           "properties": {
             "confidence": "MEDIUM",
             "escalated": false,
             "kind": "credential-persistence",
             "priority": "P3",
+            "rule_family": "R1",
+            "security-severity": "3.0",
             "untrusted_reachable": true
           },
-          "ruleId": "R1",
-          "ruleIndex": 1
+          "ruleId": "credential-persistence",
+          "ruleIndex": 5
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "kind": "member",
+                  "name": "build"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "gitlab/.gitlab-ci.yml"
+                },
+                "region": {
+                  "startLine": 23
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[LOW/HIGH confidence] Container image 'python:3.11' (image) uses a version tag; tags are mutable, a digest (@sha256:…) is immutable. Remediation: Pin the image to a digest: image@sha256:<digest>."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "ac1abb0dff78c5a56561"
+          },
+          "properties": {
+            "confidence": "HIGH",
+            "escalated": false,
+            "kind": "image-pinned-tag",
+            "priority": "P3",
+            "rule_family": "R3",
+            "security-severity": "3.0",
+            "untrusted_reachable": false
+          },
+          "ruleId": "image-pinned-tag",
+          "ruleIndex": 20
+        },
+        {
+          "codeFlows": [
+            {
+              "message": {
+                "text": "An outsider opens a pull request, running 'Build' on their code"
+              },
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "kinds": [
+                        "entry"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "An outsider opens a pull request, running 'Build' on their code"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "chain/.github/workflows/build.yml"
+                          },
+                          "region": {
+                            "startLine": 3
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "kinds": [
+                        "foothold"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "Attacker-built output is uploaded as an artifact (job 'build')"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "chain/.github/workflows/build.yml"
+                          },
+                          "region": {
+                            "startLine": 14
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "kinds": [
+                        "pivot"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "Privileged workflow_run job 'deploy' downloads that artifact"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "chain/.github/workflows/deploy.yml"
+                          },
+                          "region": {
+                            "startLine": 13
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "kinds": [
+                        "pivot"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "…and then runs step 'step[1]' in the same workspace"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "chain/.github/workflows/deploy.yml"
+                          },
+                          "region": {
+                            "startLine": 18
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "kinds": [
+                        "capability"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "Reads secrets: FAKE_DEPLOY_TOKEN"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "chain/.github/workflows/deploy.yml"
+                          },
+                          "region": {
+                            "startLine": 18
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "chain/.github/workflows/build.yml"
+                },
+                "region": {
+                  "startLine": 14
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[CRITICAL/MEDIUM confidence] Attack path: artifact poisoning: 'build.yml' -> 'deploy.yml' -> secrets. Impact: exfiltrate the listed secrets."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "AP-1d073eb870"
+          },
+          "properties": {
+            "attack_path_id": "AP-1d073eb870",
+            "finding_fingerprints": [],
+            "security-severity": "9.5"
+          },
+          "ruleId": "attack-path",
+          "ruleIndex": 44
+        },
+        {
+          "codeFlows": [
+            {
+              "message": {
+                "text": "'pull_request_target' event on chain/.github/workflows/triage.yml, which calls this file"
+              },
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "kinds": [
+                        "entry"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "'pull_request_target' event on chain/.github/workflows/triage.yml, which calls this file"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "chain/.github/workflows/triage.yml"
+                          },
+                          "region": {
+                            "startLine": 1
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "kinds": [
+                        "foothold"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "R2 indirect-injection: attacker text reaches a shell through an intermediate value"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "chain/.github/workflows/reusable-label.yml"
+                          },
+                          "region": {
+                            "startLine": 14
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "kinds": [
+                        "capability"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "GITHUB_TOKEN can write: pull-requests"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "chain/.github/workflows/reusable-label.yml"
+                          },
+                          "region": {
+                            "startLine": 10
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "kinds": [
+                        "capability"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "Can mint OIDC tokens (cloud federation / trusted publishing)"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "chain/.github/workflows/reusable-label.yml"
+                          },
+                          "region": {
+                            "startLine": 10
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "chain/.github/workflows/reusable-label.yml"
+                },
+                "region": {
+                  "startLine": 14
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[CRITICAL/MEDIUM confidence] Attack path: indirect-injection in 'apply' -> write-token, oidc. Impact: push code, tags or releases with the job token; obtain cloud credentials / publish packages via OIDC."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "AP-4612776037"
+          },
+          "properties": {
+            "attack_path_id": "AP-4612776037",
+            "finding_fingerprints": [
+              "4ba058b90e8d4ad8a456"
+            ],
+            "security-severity": "9.5"
+          },
+          "ruleId": "attack-path",
+          "ruleIndex": 44
+        },
+        {
+          "codeFlows": [
+            {
+              "message": {
+                "text": "An outsider triggers the 'pull_request_target' event (attacker-controllable input)"
+              },
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "kinds": [
+                        "entry"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "An outsider triggers the 'pull_request_target' event (attacker-controllable input)"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "github/.github/workflows/vulnerable.yml"
+                          },
+                          "region": {
+                            "startLine": 13
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "kinds": [
+                        "foothold"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "R1 pwn-request: attacker-controlled PR code is checked out and executed"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "github/.github/workflows/vulnerable.yml"
+                          },
+                          "region": {
+                            "startLine": 21
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "kinds": [
+                        "foothold"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "R2 expression-injection: attacker text is executed as shell"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "github/.github/workflows/vulnerable.yml"
+                          },
+                          "region": {
+                            "startLine": 25
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "kinds": [
+                        "capability"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "Reads secrets: FIXTURE_FAKE_WEBHOOK_TOKEN"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "github/.github/workflows/vulnerable.yml"
+                          },
+                          "region": {
+                            "startLine": 26
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "kinds": [
+                        "capability"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "GITHUB_TOKEN with write-all"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "github/.github/workflows/vulnerable.yml"
+                          },
+                          "region": {
+                            "startLine": 15
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "kinds": [
+                        "capability"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "Can mint OIDC tokens (cloud federation / trusted publishing)"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "github/.github/workflows/vulnerable.yml"
+                          },
+                          "region": {
+                            "startLine": 15
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "github/.github/workflows/vulnerable.yml"
+                },
+                "region": {
+                  "startLine": 21
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[CRITICAL/MEDIUM confidence] Attack path: pwn-request in 'triage' -> secrets, write-token, oidc. Impact: exfiltrate the listed secrets; push code, tags or releases with the job token; obtain cloud credentials / publish packages via OIDC."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "AP-10692049ae"
+          },
+          "properties": {
+            "attack_path_id": "AP-10692049ae",
+            "finding_fingerprints": [
+              "a1df1499ede74bfb1f36",
+              "3a26e4090e33d63b5dcc"
+            ],
+            "security-severity": "9.5"
+          },
+          "ruleId": "attack-path",
+          "ruleIndex": 44
+        },
+        {
+          "codeFlows": [
+            {
+              "message": {
+                "text": "An outsider triggers a merge request (author controls branch, title, code)"
+              },
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "kinds": [
+                        "entry"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "An outsider triggers a merge request (author controls branch, title, code)"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "gitlab/.gitlab-ci.yml"
+                          },
+                          "region": {
+                            "startLine": 1
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "kinds": [
+                        "foothold"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "R2 variable-injection: MR-author text is expanded unquoted into a script"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "gitlab/.gitlab-ci.yml"
+                          },
+                          "region": {
+                            "startLine": 18
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "kinds": [
+                        "capability"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "Reads secrets: FIXTURE_FAKE_API_TOKEN"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "gitlab/.gitlab-ci.yml"
+                          },
+                          "region": {
+                            "startLine": 13
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "gitlab/.gitlab-ci.yml"
+                },
+                "region": {
+                  "startLine": 18
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[CRITICAL/MEDIUM confidence] Attack path: variable-injection in 'mr_lint' -> secrets. Impact: exfiltrate the listed secrets."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "AP-ce8c30db16"
+          },
+          "properties": {
+            "attack_path_id": "AP-ce8c30db16",
+            "finding_fingerprints": [
+              "e80d9cbc02430d232c9d"
+            ],
+            "security-severity": "9.5"
+          },
+          "ruleId": "attack-path",
+          "ruleIndex": 44
+        },
+        {
+          "codeFlows": [
+            {
+              "message": {
+                "text": "An outsider triggers a multibranch change request (author controls branch, title, code)"
+              },
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "kinds": [
+                        "entry"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "An outsider triggers a multibranch change request (author controls branch, title, code)"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "jenkins/Jenkinsfile"
+                          },
+                          "region": {
+                            "startLine": 1
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "kinds": [
+                        "foothold"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "R2 groovy-interpolation: change-request text is interpolated into a shell command"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "jenkins/Jenkinsfile"
+                          },
+                          "region": {
+                            "startLine": 19
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "kinds": [
+                        "capability"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "Reads secrets: FIXTURE_FAKE_DEPLOY_TOKEN"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "jenkins/Jenkinsfile"
+                          },
+                          "region": {
+                            "startLine": 17
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "jenkins/Jenkinsfile"
+                },
+                "region": {
+                  "startLine": 19
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[CRITICAL/MEDIUM confidence] Attack path: groovy-interpolation in 'Build' -> secrets. Impact: exfiltrate the listed secrets."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "AP-debfa892a2"
+          },
+          "properties": {
+            "attack_path_id": "AP-debfa892a2",
+            "finding_fingerprints": [
+              "52a2d1f24981e715d825"
+            ],
+            "security-severity": "9.5"
+          },
+          "ruleId": "attack-path",
+          "ruleIndex": 44
+        },
+        {
+          "codeFlows": [
+            {
+              "message": {
+                "text": "An outsider triggers a PR validation build (author controls branch, commit message, code)"
+              },
+              "threadFlows": [
+                {
+                  "locations": [
+                    {
+                      "kinds": [
+                        "entry"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "An outsider triggers a PR validation build (author controls branch, commit message, code)"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "azure/azure-pipelines.yml"
+                          },
+                          "region": {
+                            "startLine": 1
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "kinds": [
+                        "foothold"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "R2 macro-injection: PR-author text is macro-expanded into a script"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "azure/azure-pipelines.yml"
+                          },
+                          "region": {
+                            "startLine": 20
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "kinds": [
+                        "foothold"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "R2 macro-injection: PR-author text is macro-expanded into a script"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "azure/azure-pipelines.yml"
+                          },
+                          "region": {
+                            "startLine": 22
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "kinds": [
+                        "capability"
+                      ],
+                      "location": {
+                        "message": {
+                          "text": "Runs on a self-hosted agent pool (pool:SelfHostedPool): persistence"
+                        },
+                        "physicalLocation": {
+                          "artifactLocation": {
+                            "uri": "azure/azure-pipelines.yml"
+                          },
+                          "region": {
+                            "startLine": 15
+                          }
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "azure/azure-pipelines.yml"
+                },
+                "region": {
+                  "startLine": 20
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "[HIGH/MEDIUM confidence] Attack path: macro-injection in 'build.validate' -> runner. Impact: persist on the self-hosted runner and attack later jobs."
+          },
+          "partialFingerprints": {
+            "portcullisFinding": "AP-35bf2454fd"
+          },
+          "properties": {
+            "attack_path_id": "AP-35bf2454fd",
+            "finding_fingerprints": [
+              "2bf486f4692b3e1aab0b",
+              "b7dfbb2aae179cbc16c9"
+            ],
+            "security-severity": "8.0"
+          },
+          "ruleId": "attack-path",
+          "ruleIndex": 44
         }
       ],
       "tool": {
         "driver": {
-          "informationUri": "https://github.com/portcullis-scanner/portcullis",
+          "informationUri": "https://github.com/mk12002/Portcullis",
           "name": "portcullis",
           "rules": [
             {
               "fullDescription": {
-                "text": "A pipeline file that could not be parsed. A malformed workflow is itself a (LOW) finding: it may silently not run, and it hides from analysis."
+                "text": "The file could not be parsed. A malformed pipeline may silently not run and is invisible to analysis."
               },
               "help": {
-                "text": "A pipeline file that could not be parsed. A malformed workflow is itself a (LOW) finding: it may silently not run, and it hides from analysis.\n\nFalse-positive note: Non-pipeline files matching pipeline names (e.g. templates) can trip this."
+                "text": "The file could not be parsed. A malformed pipeline may silently not run and is invisible to analysis.\n\nRule family R0 (Unparseable pipeline file): A pipeline file that could not be parsed. A malformed workflow is itself a (LOW) finding: it may silently not run, and it hides from analysis.\n\nFalse-positive note: Non-pipeline files matching pipeline names (e.g. templates) can trip this.\n\nOWASP: CICD-SEC-7 · CWE-20"
               },
-              "id": "R0",
-              "name": "Unparseablepipelinefile",
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "parse-error",
+              "name": "ParseError",
+              "properties": {
+                "rule_family": "R0",
+                "tags": [
+                  "security",
+                  "R0",
+                  "CICD-SEC-7",
+                  "CWE-20"
+                ]
+              },
               "shortDescription": {
                 "text": "Unparseable pipeline file"
               }
             },
             {
               "fullDescription": {
-                "text": "Privileged workflows processing attacker-controllable input: pull_request_target/workflow_run checking out PR-head code (pwn-request), artifact downloads from untrusted runs (artifact poisoning), checkout credential persistence on PR-driven workflows, self-hosted runners exposed to PRs, and MR-triggered pipelines touching protected credentials."
+                "text": "A pull_request_target / workflow_run / issue_comment job checks out attacker-controlled PR code (actions/checkout ref, fork repository, or manual git/gh fetch) while secrets and a privileged token are available. Confidence drops when a fork/maintainer guard is present or when actions/checkout's 2026 fork protection would block it at run time."
               },
               "help": {
-                "text": "Privileged workflows processing attacker-controllable input: pull_request_target/workflow_run checking out PR-head code (pwn-request), artifact downloads from untrusted runs (artifact poisoning), checkout credential persistence on PR-driven workflows, self-hosted runners exposed to PRs, and MR-triggered pipelines touching protected credentials.\n\nFalse-positive note: pull_request_target is legitimate for labeling/triage that never touches PR code — reachability to a checkout of PR head is what escalates. Verify the job actually uses the untrusted input."
+                "text": "A pull_request_target / workflow_run / issue_comment job checks out attacker-controlled PR code (actions/checkout ref, fork repository, or manual git/gh fetch) while secrets and a privileged token are available. Confidence drops when a fork/maintainer guard is present or when actions/checkout's 2026 fork protection would block it at run time.\n\nRule family R1 (Dangerous triggers): Privileged workflows processing attacker-controllable input: pull_request_target/workflow_run/issue_comment jobs checking out PR-head code (pwn-request, incl. manual git/gh checkouts and allow-unsafe-pr-checkout), artifact downloads from untrusted runs (artifact poisoning), checkout credential persistence on PR-driven workflows, self-hosted runners/agents exposed to PRs, and MR-triggered pipelines touching protected credentials.\n\nFalse-positive note: pull_request_target is legitimate for labeling/triage that never touches PR code — reachability to a checkout of PR head is what escalates. Verify the job actually uses the untrusted input.\n\nOWASP: CICD-SEC-4 · CWE-829"
               },
-              "id": "R1",
-              "name": "Dangeroustriggers",
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "pwn-request",
+              "name": "PwnRequest",
+              "properties": {
+                "rule_family": "R1",
+                "tags": [
+                  "security",
+                  "R1",
+                  "CICD-SEC-4",
+                  "CWE-829"
+                ]
+              },
               "shortDescription": {
-                "text": "Dangerous triggers"
+                "text": "Privileged workflow checks out PR-head code"
               }
             },
             {
               "fullDescription": {
-                "text": "Attacker-controllable context (PR/issue titles and bodies, comments, head refs, commit messages, MR variables, CHANGE_* values) interpolated directly into a shell run/script line."
+                "text": "Explicitly disables actions/checkout's protection against checking out fork code in privileged workflows."
               },
               "help": {
-                "text": "Attacker-controllable context (PR/issue titles and bodies, comments, head refs, commit messages, MR variables, CHANGE_* values) interpolated directly into a shell run/script line.\n\nFalse-positive note: Interpolating trusted context (github.sha, github.repository) is safe and not flagged. The fix is routing the value through env: and referencing it as a quoted shell variable."
+                "text": "Explicitly disables actions/checkout's protection against checking out fork code in privileged workflows.\n\nRule family R1 (Dangerous triggers): Privileged workflows processing attacker-controllable input: pull_request_target/workflow_run/issue_comment jobs checking out PR-head code (pwn-request, incl. manual git/gh checkouts and allow-unsafe-pr-checkout), artifact downloads from untrusted runs (artifact poisoning), checkout credential persistence on PR-driven workflows, self-hosted runners/agents exposed to PRs, and MR-triggered pipelines touching protected credentials.\n\nFalse-positive note: pull_request_target is legitimate for labeling/triage that never touches PR code — reachability to a checkout of PR head is what escalates. Verify the job actually uses the untrusted input.\n\nOWASP: CICD-SEC-4 · CWE-829"
               },
-              "id": "R2",
-              "name": "Expressioninjection",
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "unsafe-checkout-opt-in",
+              "name": "UnsafeCheckoutOptIn",
+              "properties": {
+                "rule_family": "R1",
+                "tags": [
+                  "security",
+                  "R1",
+                  "CICD-SEC-4",
+                  "CWE-829"
+                ]
+              },
               "shortDescription": {
-                "text": "Expression injection"
+                "text": "allow-unsafe-pr-checkout: true"
               }
             },
             {
               "fullDescription": {
-                "text": "Actions and container images referenced by mutable tags or branches instead of commit SHAs / digests — a supply-chain hijack vector, weighted by first- vs third-party publisher."
+                "text": "pull_request_target, workflow_run, issue_comment and similar events run with secrets on events outsiders can cause. Reported only when no pwn-request was found in the file."
               },
               "help": {
-                "text": "Actions and container images referenced by mutable tags or branches instead of commit SHAs / digests — a supply-chain hijack vector, weighted by first- vs third-party publisher.\n\nFalse-positive note: SHA pinning trades away automatic updates; pair it with an update bot. First-party (actions/, github/) references are lower urgency, not zero."
+                "text": "pull_request_target, workflow_run, issue_comment and similar events run with secrets on events outsiders can cause. Reported only when no pwn-request was found in the file.\n\nRule family R1 (Dangerous triggers): Privileged workflows processing attacker-controllable input: pull_request_target/workflow_run/issue_comment jobs checking out PR-head code (pwn-request, incl. manual git/gh checkouts and allow-unsafe-pr-checkout), artifact downloads from untrusted runs (artifact poisoning), checkout credential persistence on PR-driven workflows, self-hosted runners/agents exposed to PRs, and MR-triggered pipelines touching protected credentials.\n\nFalse-positive note: pull_request_target is legitimate for labeling/triage that never touches PR code — reachability to a checkout of PR head is what escalates. Verify the job actually uses the untrusted input.\n\nOWASP: CICD-SEC-4 · CWE-862"
               },
-              "id": "R3",
-              "name": "Action/imagepinning",
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "dangerous-trigger",
+              "name": "DangerousTrigger",
+              "properties": {
+                "rule_family": "R1",
+                "tags": [
+                  "security",
+                  "R1",
+                  "CICD-SEC-4",
+                  "CWE-862"
+                ]
+              },
               "shortDescription": {
-                "text": "Action / image pinning"
+                "text": "Privileged trigger on attacker-controllable events"
               }
             },
             {
               "fullDescription": {
-                "text": "Missing explicit permissions block (broad default on many setups), write-all grants, over-broad write scopes on the job token, and blanket secrets: inherit into reusable workflows."
+                "text": "Artifacts produced by the triggering (possibly fork) run are attacker-controlled; extracting or executing them in the privileged workflow_run context is artifact poisoning."
               },
               "help": {
-                "text": "Missing explicit permissions block (broad default on many setups), write-all grants, over-broad write scopes on the job token, and blanket secrets: inherit into reusable workflows.\n\nFalse-positive note: Some jobs legitimately need contents:write (release automation). The recommendation is an explicit least-privilege block, not removing needed scopes."
+                "text": "Artifacts produced by the triggering (possibly fork) run are attacker-controlled; extracting or executing them in the privileged workflow_run context is artifact poisoning.\n\nRule family R1 (Dangerous triggers): Privileged workflows processing attacker-controllable input: pull_request_target/workflow_run/issue_comment jobs checking out PR-head code (pwn-request, incl. manual git/gh checkouts and allow-unsafe-pr-checkout), artifact downloads from untrusted runs (artifact poisoning), checkout credential persistence on PR-driven workflows, self-hosted runners/agents exposed to PRs, and MR-triggered pipelines touching protected credentials.\n\nFalse-positive note: pull_request_target is legitimate for labeling/triage that never touches PR code — reachability to a checkout of PR head is what escalates. Verify the job actually uses the untrusted input.\n\nOWASP: CICD-SEC-9 · CWE-494"
               },
-              "id": "R4",
-              "name": "Tokenpermissions",
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "artifact-poisoning",
+              "name": "ArtifactPoisoning",
+              "properties": {
+                "rule_family": "R1",
+                "tags": [
+                  "security",
+                  "R1",
+                  "CICD-SEC-9",
+                  "CWE-494"
+                ]
+              },
               "shortDescription": {
-                "text": "Token permissions"
+                "text": "Artifact download in a workflow_run workflow"
               }
             },
             {
               "fullDescription": {
-                "text": "Secrets reachable from untrusted-trigger jobs, secrets echoed to logs or passed as command-line arguments, and plaintext credential-shaped strings hardcoded in pipeline files (redacted in all output)."
+                "text": "actions/checkout writes the token into .git/config unless persist-credentials: false; later steps and checked-out tooling can read it."
               },
               "help": {
-                "text": "Secrets reachable from untrusted-trigger jobs, secrets echoed to logs or passed as command-line arguments, and plaintext credential-shaped strings hardcoded in pipeline files (redacted in all output).\n\nFalse-positive note: High-entropy detection also matches hashes and opaque IDs — such findings carry LOW confidence and surface without blocking. Values are always redacted."
+                "text": "actions/checkout writes the token into .git/config unless persist-credentials: false; later steps and checked-out tooling can read it.\n\nRule family R1 (Dangerous triggers): Privileged workflows processing attacker-controllable input: pull_request_target/workflow_run/issue_comment jobs checking out PR-head code (pwn-request, incl. manual git/gh checkouts and allow-unsafe-pr-checkout), artifact downloads from untrusted runs (artifact poisoning), checkout credential persistence on PR-driven workflows, self-hosted runners/agents exposed to PRs, and MR-triggered pipelines touching protected credentials.\n\nFalse-positive note: pull_request_target is legitimate for labeling/triage that never touches PR code — reachability to a checkout of PR head is what escalates. Verify the job actually uses the untrusted input.\n\nOWASP: CICD-SEC-6 · CWE-522"
               },
-              "id": "R5",
-              "name": "Secretexposure",
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "credential-persistence",
+              "name": "CredentialPersistence",
+              "properties": {
+                "rule_family": "R1",
+                "tags": [
+                  "security",
+                  "R1",
+                  "CICD-SEC-6",
+                  "CWE-522"
+                ]
+              },
               "shortDescription": {
-                "text": "Secret exposure"
+                "text": "Checkout persists the job token to disk"
               }
             },
             {
               "fullDescription": {
-                "text": "curl|bash-style install patterns, tool downloads without checksum verification, remote content piped into interpreters, and opting back into deprecated insecure workflow commands."
+                "text": "Outside code running on persistent infrastructure can poison caches and tools used by later trusted jobs."
               },
               "help": {
-                "text": "curl|bash-style install patterns, tool downloads without checksum verification, remote content piped into interpreters, and opting back into deprecated insecure workflow commands.\n\nFalse-positive note: Legitimate setup scripts use these patterns constantly; the remediation is pinning + checksum verification, not removal."
+                "text": "Outside code running on persistent infrastructure can poison caches and tools used by later trusted jobs.\n\nRule family R1 (Dangerous triggers): Privileged workflows processing attacker-controllable input: pull_request_target/workflow_run/issue_comment jobs checking out PR-head code (pwn-request, incl. manual git/gh checkouts and allow-unsafe-pr-checkout), artifact downloads from untrusted runs (artifact poisoning), checkout credential persistence on PR-driven workflows, self-hosted runners/agents exposed to PRs, and MR-triggered pipelines touching protected credentials.\n\nFalse-positive note: pull_request_target is legitimate for labeling/triage that never touches PR code — reachability to a checkout of PR head is what escalates. Verify the job actually uses the untrusted input.\n\nOWASP: CICD-SEC-7 · CWE-668"
               },
-              "id": "R6",
-              "name": "Stepintegrity",
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "self-hosted-pr",
+              "name": "SelfHostedPr",
+              "properties": {
+                "rule_family": "R1",
+                "tags": [
+                  "security",
+                  "R1",
+                  "CICD-SEC-7",
+                  "CWE-668"
+                ]
+              },
               "shortDescription": {
-                "text": "Step integrity"
+                "text": "Self-hosted runner/agent reachable from PRs"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "A merge-request-triggered job runs in a pipeline that defines credential-looking variables."
+              },
+              "help": {
+                "text": "A merge-request-triggered job runs in a pipeline that defines credential-looking variables.\n\nRule family R1 (Dangerous triggers): Privileged workflows processing attacker-controllable input: pull_request_target/workflow_run/issue_comment jobs checking out PR-head code (pwn-request, incl. manual git/gh checkouts and allow-unsafe-pr-checkout), artifact downloads from untrusted runs (artifact poisoning), checkout credential persistence on PR-driven workflows, self-hosted runners/agents exposed to PRs, and MR-triggered pipelines touching protected credentials.\n\nFalse-positive note: pull_request_target is legitimate for labeling/triage that never touches PR code — reachability to a checkout of PR head is what escalates. Verify the job actually uses the untrusted input.\n\nOWASP: CICD-SEC-4 · CWE-200"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "mr-untrusted-context",
+              "name": "MrUntrustedContext",
+              "properties": {
+                "rule_family": "R1",
+                "tags": [
+                  "security",
+                  "R1",
+                  "CICD-SEC-4",
+                  "CWE-200"
+                ]
+              },
+              "shortDescription": {
+                "text": "MR pipeline with credential variables"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "A Jenkinsfile binds credentials while processing change-request (CHANGE_*) context."
+              },
+              "help": {
+                "text": "A Jenkinsfile binds credentials while processing change-request (CHANGE_*) context.\n\nRule family R1 (Dangerous triggers): Privileged workflows processing attacker-controllable input: pull_request_target/workflow_run/issue_comment jobs checking out PR-head code (pwn-request, incl. manual git/gh checkouts and allow-unsafe-pr-checkout), artifact downloads from untrusted runs (artifact poisoning), checkout credential persistence on PR-driven workflows, self-hosted runners/agents exposed to PRs, and MR-triggered pipelines touching protected credentials.\n\nFalse-positive note: pull_request_target is legitimate for labeling/triage that never touches PR code — reachability to a checkout of PR head is what escalates. Verify the job actually uses the untrusted input.\n\nOWASP: CICD-SEC-4 · CWE-200"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "pr-context-credentials",
+              "name": "PrContextCredentials",
+              "properties": {
+                "rule_family": "R1",
+                "tags": [
+                  "security",
+                  "R1",
+                  "CICD-SEC-4",
+                  "CWE-200"
+                ]
+              },
+              "shortDescription": {
+                "text": "Credentials bound in a change-request build"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "${{ github.event.* }} attacker-controllable values are substituted into run: script text before the shell parses it."
+              },
+              "help": {
+                "text": "${{ github.event.* }} attacker-controllable values are substituted into run: script text before the shell parses it.\n\nRule family R2 (Expression injection): Attacker-controllable context (PR/issue titles and bodies, comments, head refs, commit messages, MR variables, CHANGE_* values, Azure predefined variables) interpolated into a shell run/script line — directly, or indirectly through step outputs, $GITHUB_ENV, job outputs and reusable-workflow/composite inputs.\n\nFalse-positive note: Interpolating trusted context (github.sha, github.repository) is safe and not flagged. The fix is routing the value through env: and referencing it as a quoted shell variable.\n\nOWASP: CICD-SEC-4 · CWE-78"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "expression-injection",
+              "name": "ExpressionInjection",
+              "properties": {
+                "rule_family": "R2",
+                "tags": [
+                  "security",
+                  "R2",
+                  "CICD-SEC-4",
+                  "CWE-78"
+                ]
+              },
+              "shortDescription": {
+                "text": "Untrusted context interpolated into a shell"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "Taint followed through $GITHUB_OUTPUT step outputs, $GITHUB_ENV, env:, job outputs → needs.*.outputs, known actions that emit attacker text (changed-files, branch names) and reusable-workflow / composite-action inputs."
+              },
+              "help": {
+                "text": "Taint followed through $GITHUB_OUTPUT step outputs, $GITHUB_ENV, env:, job outputs → needs.*.outputs, known actions that emit attacker text (changed-files, branch names) and reusable-workflow / composite-action inputs.\n\nRule family R2 (Expression injection): Attacker-controllable context (PR/issue titles and bodies, comments, head refs, commit messages, MR variables, CHANGE_* values, Azure predefined variables) interpolated into a shell run/script line — directly, or indirectly through step outputs, $GITHUB_ENV, job outputs and reusable-workflow/composite inputs.\n\nFalse-positive note: Interpolating trusted context (github.sha, github.repository) is safe and not flagged. The fix is routing the value through env: and referencing it as a quoted shell variable.\n\nOWASP: CICD-SEC-4 · CWE-78"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "indirect-injection",
+              "name": "IndirectInjection",
+              "properties": {
+                "rule_family": "R2",
+                "tags": [
+                  "security",
+                  "R2",
+                  "CICD-SEC-4",
+                  "CWE-78"
+                ]
+              },
+              "shortDescription": {
+                "text": "Untrusted data reaches a shell through an intermediate value"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "A composite action or reusable workflow pastes ${{ inputs.x }} into script text. LOW confidence until a caller in the scanned tree passes untrusted data (then it becomes indirect-injection)."
+              },
+              "help": {
+                "text": "A composite action or reusable workflow pastes ${{ inputs.x }} into script text. LOW confidence until a caller in the scanned tree passes untrusted data (then it becomes indirect-injection).\n\nRule family R2 (Expression injection): Attacker-controllable context (PR/issue titles and bodies, comments, head refs, commit messages, MR variables, CHANGE_* values, Azure predefined variables) interpolated into a shell run/script line — directly, or indirectly through step outputs, $GITHUB_ENV, job outputs and reusable-workflow/composite inputs.\n\nFalse-positive note: Interpolating trusted context (github.sha, github.repository) is safe and not flagged. The fix is routing the value through env: and referencing it as a quoted shell variable.\n\nOWASP: CICD-SEC-4 · CWE-78"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "input-injection",
+              "name": "InputInjection",
+              "properties": {
+                "rule_family": "R2",
+                "tags": [
+                  "security",
+                  "R2",
+                  "CICD-SEC-4",
+                  "CWE-78"
+                ]
+              },
+              "shortDescription": {
+                "text": "Composite/reusable input interpolated into a shell"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "Multi-line attacker input can define arbitrary environment variables or PATH entries for every later step."
+              },
+              "help": {
+                "text": "Multi-line attacker input can define arbitrary environment variables or PATH entries for every later step.\n\nRule family R2 (Expression injection): Attacker-controllable context (PR/issue titles and bodies, comments, head refs, commit messages, MR variables, CHANGE_* values, Azure predefined variables) interpolated into a shell run/script line — directly, or indirectly through step outputs, $GITHUB_ENV, job outputs and reusable-workflow/composite inputs.\n\nFalse-positive note: Interpolating trusted context (github.sha, github.repository) is safe and not flagged. The fix is routing the value through env: and referencing it as a quoted shell variable.\n\nOWASP: CICD-SEC-4 · CWE-74"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "env-injection",
+              "name": "EnvInjection",
+              "properties": {
+                "rule_family": "R2",
+                "tags": [
+                  "security",
+                  "R2",
+                  "CICD-SEC-4",
+                  "CWE-74"
+                ]
+              },
+              "shortDescription": {
+                "text": "Untrusted context written to $GITHUB_ENV/OUTPUT/PATH"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "The value is pasted into JavaScript source before evaluation."
+              },
+              "help": {
+                "text": "The value is pasted into JavaScript source before evaluation.\n\nRule family R2 (Expression injection): Attacker-controllable context (PR/issue titles and bodies, comments, head refs, commit messages, MR variables, CHANGE_* values, Azure predefined variables) interpolated into a shell run/script line — directly, or indirectly through step outputs, $GITHUB_ENV, job outputs and reusable-workflow/composite inputs.\n\nFalse-positive note: Interpolating trusted context (github.sha, github.repository) is safe and not flagged. The fix is routing the value through env: and referencing it as a quoted shell variable.\n\nOWASP: CICD-SEC-4 · CWE-94"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "script-injection",
+              "name": "ScriptInjection",
+              "properties": {
+                "rule_family": "R2",
+                "tags": [
+                  "security",
+                  "R2",
+                  "CICD-SEC-4",
+                  "CWE-94"
+                ]
+              },
+              "shortDescription": {
+                "text": "Untrusted context in a github-script body"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "CI_MERGE_REQUEST_TITLE, branch names and commit messages expanded without quotes allow word splitting and option injection."
+              },
+              "help": {
+                "text": "CI_MERGE_REQUEST_TITLE, branch names and commit messages expanded without quotes allow word splitting and option injection.\n\nRule family R2 (Expression injection): Attacker-controllable context (PR/issue titles and bodies, comments, head refs, commit messages, MR variables, CHANGE_* values, Azure predefined variables) interpolated into a shell run/script line — directly, or indirectly through step outputs, $GITHUB_ENV, job outputs and reusable-workflow/composite inputs.\n\nFalse-positive note: Interpolating trusted context (github.sha, github.repository) is safe and not flagged. The fix is routing the value through env: and referencing it as a quoted shell variable.\n\nOWASP: CICD-SEC-4 · CWE-78"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "variable-injection",
+              "name": "VariableInjection",
+              "properties": {
+                "rule_family": "R2",
+                "tags": [
+                  "security",
+                  "R2",
+                  "CICD-SEC-4",
+                  "CWE-78"
+                ]
+              },
+              "shortDescription": {
+                "text": "MR-author variable expanded unquoted"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "A double-quoted Groovy string substitutes CHANGE_*/params values into the command before the shell runs."
+              },
+              "help": {
+                "text": "A double-quoted Groovy string substitutes CHANGE_*/params values into the command before the shell runs.\n\nRule family R2 (Expression injection): Attacker-controllable context (PR/issue titles and bodies, comments, head refs, commit messages, MR variables, CHANGE_* values, Azure predefined variables) interpolated into a shell run/script line — directly, or indirectly through step outputs, $GITHUB_ENV, job outputs and reusable-workflow/composite inputs.\n\nFalse-positive note: Interpolating trusted context (github.sha, github.repository) is safe and not flagged. The fix is routing the value through env: and referencing it as a quoted shell variable.\n\nOWASP: CICD-SEC-4 · CWE-78"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "groovy-interpolation",
+              "name": "GroovyInterpolation",
+              "properties": {
+                "rule_family": "R2",
+                "tags": [
+                  "security",
+                  "R2",
+                  "CICD-SEC-4",
+                  "CWE-78"
+                ]
+              },
+              "shortDescription": {
+                "text": "Change-request value Groovy-interpolated into sh"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "$(Build.SourceBranch), $(Build.SourceVersionMessage) and similar are substituted into inline scripts before they run."
+              },
+              "help": {
+                "text": "$(Build.SourceBranch), $(Build.SourceVersionMessage) and similar are substituted into inline scripts before they run.\n\nRule family R2 (Expression injection): Attacker-controllable context (PR/issue titles and bodies, comments, head refs, commit messages, MR variables, CHANGE_* values, Azure predefined variables) interpolated into a shell run/script line — directly, or indirectly through step outputs, $GITHUB_ENV, job outputs and reusable-workflow/composite inputs.\n\nFalse-positive note: Interpolating trusted context (github.sha, github.repository) is safe and not flagged. The fix is routing the value through env: and referencing it as a quoted shell variable.\n\nOWASP: CICD-SEC-4 · CWE-78"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "macro-injection",
+              "name": "MacroInjection",
+              "properties": {
+                "rule_family": "R2",
+                "tags": [
+                  "security",
+                  "R2",
+                  "CICD-SEC-4",
+                  "CWE-78"
+                ]
+              },
+              "shortDescription": {
+                "text": "Azure predefined variable macro-expanded into a script"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "A tag or branch can be moved to malicious code (tj-actions, 2025)."
+              },
+              "help": {
+                "text": "A tag or branch can be moved to malicious code (tj-actions, 2025).\n\nRule family R3 (Action / image pinning): Actions, container images, GitLab includes/components, Jenkins shared libraries and Azure repository resources referenced by mutable tags or branches instead of commit SHAs / digests — a supply-chain hijack vector, weighted by first- vs third-party publisher.\n\nFalse-positive note: SHA pinning trades away automatic updates; pair it with an update bot. First-party (actions/, github/) references are lower urgency, not zero.\n\nOWASP: CICD-SEC-3 · CWE-829"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "unpinned-third-party",
+              "name": "UnpinnedThirdParty",
+              "properties": {
+                "rule_family": "R3",
+                "tags": [
+                  "security",
+                  "R3",
+                  "CICD-SEC-3",
+                  "CWE-829"
+                ]
+              },
+              "shortDescription": {
+                "text": "Third-party action on a mutable ref"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "Lower urgency than third-party, not zero."
+              },
+              "help": {
+                "text": "Lower urgency than third-party, not zero.\n\nRule family R3 (Action / image pinning): Actions, container images, GitLab includes/components, Jenkins shared libraries and Azure repository resources referenced by mutable tags or branches instead of commit SHAs / digests — a supply-chain hijack vector, weighted by first- vs third-party publisher.\n\nFalse-positive note: SHA pinning trades away automatic updates; pair it with an update bot. First-party (actions/, github/) references are lower urgency, not zero.\n\nOWASP: CICD-SEC-3 · CWE-829"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "unpinned-first-party",
+              "name": "UnpinnedFirstParty",
+              "properties": {
+                "rule_family": "R3",
+                "tags": [
+                  "security",
+                  "R3",
+                  "CICD-SEC-3",
+                  "CWE-829"
+                ]
+              },
+              "shortDescription": {
+                "text": "First-party action on a mutable ref"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "Fully mutable supply-chain input to the job."
+              },
+              "help": {
+                "text": "Fully mutable supply-chain input to the job.\n\nRule family R3 (Action / image pinning): Actions, container images, GitLab includes/components, Jenkins shared libraries and Azure repository resources referenced by mutable tags or branches instead of commit SHAs / digests — a supply-chain hijack vector, weighted by first- vs third-party publisher.\n\nFalse-positive note: SHA pinning trades away automatic updates; pair it with an update bot. First-party (actions/, github/) references are lower urgency, not zero.\n\nOWASP: CICD-SEC-3 · CWE-829"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "image-mutable-latest",
+              "name": "ImageMutableLatest",
+              "properties": {
+                "rule_family": "R3",
+                "tags": [
+                  "security",
+                  "R3",
+                  "CICD-SEC-3",
+                  "CWE-829"
+                ]
+              },
+              "shortDescription": {
+                "text": "Container image untagged or :latest"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "Tags are mutable; digests are not."
+              },
+              "help": {
+                "text": "Tags are mutable; digests are not.\n\nRule family R3 (Action / image pinning): Actions, container images, GitLab includes/components, Jenkins shared libraries and Azure repository resources referenced by mutable tags or branches instead of commit SHAs / digests — a supply-chain hijack vector, weighted by first- vs third-party publisher.\n\nFalse-positive note: SHA pinning trades away automatic updates; pair it with an update bot. First-party (actions/, github/) references are lower urgency, not zero.\n\nOWASP: CICD-SEC-3 · CWE-829"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "image-pinned-tag",
+              "name": "ImagePinnedTag",
+              "properties": {
+                "rule_family": "R3",
+                "tags": [
+                  "security",
+                  "R3",
+                  "CICD-SEC-3",
+                  "CWE-829"
+                ]
+              },
+              "shortDescription": {
+                "text": "Container image pinned by tag, not digest"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "Whoever controls the URL controls every job definition."
+              },
+              "help": {
+                "text": "Whoever controls the URL controls every job definition.\n\nRule family R3 (Action / image pinning): Actions, container images, GitLab includes/components, Jenkins shared libraries and Azure repository resources referenced by mutable tags or branches instead of commit SHAs / digests — a supply-chain hijack vector, weighted by first- vs third-party publisher.\n\nFalse-positive note: SHA pinning trades away automatic updates; pair it with an update bot. First-party (actions/, github/) references are lower urgency, not zero.\n\nOWASP: CICD-SEC-3 · CWE-829"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "include-remote",
+              "name": "IncludeRemote",
+              "properties": {
+                "rule_family": "R3",
+                "tags": [
+                  "security",
+                  "R3",
+                  "CICD-SEC-3",
+                  "CWE-829"
+                ]
+              },
+              "shortDescription": {
+                "text": "Pipeline config included from a remote URL"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "include: project without a SHA ref, or a component at ~latest/branch."
+              },
+              "help": {
+                "text": "include: project without a SHA ref, or a component at ~latest/branch.\n\nRule family R3 (Action / image pinning): Actions, container images, GitLab includes/components, Jenkins shared libraries and Azure repository resources referenced by mutable tags or branches instead of commit SHAs / digests — a supply-chain hijack vector, weighted by first- vs third-party publisher.\n\nFalse-positive note: SHA pinning trades away automatic updates; pair it with an update bot. First-party (actions/, github/) references are lower urgency, not zero.\n\nOWASP: CICD-SEC-3 · CWE-829"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "include-unpinned",
+              "name": "IncludeUnpinned",
+              "properties": {
+                "rule_family": "R3",
+                "tags": [
+                  "security",
+                  "R3",
+                  "CICD-SEC-3",
+                  "CWE-829"
+                ]
+              },
+              "shortDescription": {
+                "text": "Project include / CI component on a moving ref"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "Library code runs in every pipeline that loads it."
+              },
+              "help": {
+                "text": "Library code runs in every pipeline that loads it.\n\nRule family R3 (Action / image pinning): Actions, container images, GitLab includes/components, Jenkins shared libraries and Azure repository resources referenced by mutable tags or branches instead of commit SHAs / digests — a supply-chain hijack vector, weighted by first- vs third-party publisher.\n\nFalse-positive note: SHA pinning trades away automatic updates; pair it with an update bot. First-party (actions/, github/) references are lower urgency, not zero.\n\nOWASP: CICD-SEC-3 · CWE-829"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "unpinned-library",
+              "name": "UnpinnedLibrary",
+              "properties": {
+                "rule_family": "R3",
+                "tags": [
+                  "security",
+                  "R3",
+                  "CICD-SEC-3",
+                  "CWE-829"
+                ]
+              },
+              "shortDescription": {
+                "text": "Jenkins shared library on a branch/default version"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "Templates taken from a branch change whenever it moves."
+              },
+              "help": {
+                "text": "Templates taken from a branch change whenever it moves.\n\nRule family R3 (Action / image pinning): Actions, container images, GitLab includes/components, Jenkins shared libraries and Azure repository resources referenced by mutable tags or branches instead of commit SHAs / digests — a supply-chain hijack vector, weighted by first- vs third-party publisher.\n\nFalse-positive note: SHA pinning trades away automatic updates; pair it with an update bot. First-party (actions/, github/) references are lower urgency, not zero.\n\nOWASP: CICD-SEC-3 · CWE-829"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "unpinned-repository-resource",
+              "name": "UnpinnedRepositoryResource",
+              "properties": {
+                "rule_family": "R3",
+                "tags": [
+                  "security",
+                  "R3",
+                  "CICD-SEC-3",
+                  "CWE-829"
+                ]
+              },
+              "shortDescription": {
+                "text": "Azure repository resource on a branch"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "The token falls back to the repository default, often broad write."
+              },
+              "help": {
+                "text": "The token falls back to the repository default, often broad write.\n\nRule family R4 (Token permissions): Missing explicit permissions block (broad default on many setups), write-all grants, over-broad write scopes on the job token, OIDC id-token: write reachable from untrusted triggers, and blanket secrets: inherit into reusable workflows.\n\nFalse-positive note: Some jobs legitimately need contents:write (release automation). The recommendation is an explicit least-privilege block, not removing needed scopes.\n\nOWASP: CICD-SEC-5 · CWE-250"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "missing-permissions",
+              "name": "MissingPermissions",
+              "properties": {
+                "rule_family": "R4",
+                "tags": [
+                  "security",
+                  "R4",
+                  "CICD-SEC-5",
+                  "CWE-250"
+                ]
+              },
+              "shortDescription": {
+                "text": "No explicit token permissions"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "Every scope granted to the token."
+              },
+              "help": {
+                "text": "Every scope granted to the token.\n\nRule family R4 (Token permissions): Missing explicit permissions block (broad default on many setups), write-all grants, over-broad write scopes on the job token, OIDC id-token: write reachable from untrusted triggers, and blanket secrets: inherit into reusable workflows.\n\nFalse-positive note: Some jobs legitimately need contents:write (release automation). The recommendation is an explicit least-privilege block, not removing needed scopes.\n\nOWASP: CICD-SEC-5 · CWE-250"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "write-all",
+              "name": "WriteAll",
+              "properties": {
+                "rule_family": "R4",
+                "tags": [
+                  "security",
+                  "R4",
+                  "CICD-SEC-5",
+                  "CWE-250"
+                ]
+              },
+              "shortDescription": {
+                "text": "permissions: write-all"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "Wider than most jobs need."
+              },
+              "help": {
+                "text": "Wider than most jobs need.\n\nRule family R4 (Token permissions): Missing explicit permissions block (broad default on many setups), write-all grants, over-broad write scopes on the job token, OIDC id-token: write reachable from untrusted triggers, and blanket secrets: inherit into reusable workflows.\n\nFalse-positive note: Some jobs legitimately need contents:write (release automation). The recommendation is an explicit least-privilege block, not removing needed scopes.\n\nOWASP: CICD-SEC-5 · CWE-250"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "broad-write",
+              "name": "BroadWrite",
+              "properties": {
+                "rule_family": "R4",
+                "tags": [
+                  "security",
+                  "R4",
+                  "CICD-SEC-5",
+                  "CWE-250"
+                ]
+              },
+              "shortDescription": {
+                "text": "Write on three or more scopes"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "Code execution in the job becomes cloud access or registry trusted publishing."
+              },
+              "help": {
+                "text": "Code execution in the job becomes cloud access or registry trusted publishing.\n\nRule family R4 (Token permissions): Missing explicit permissions block (broad default on many setups), write-all grants, over-broad write scopes on the job token, OIDC id-token: write reachable from untrusted triggers, and blanket secrets: inherit into reusable workflows.\n\nFalse-positive note: Some jobs legitimately need contents:write (release automation). The recommendation is an explicit least-privilege block, not removing needed scopes.\n\nOWASP: CICD-SEC-2 · CWE-269"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "oidc-untrusted",
+              "name": "OidcUntrusted",
+              "properties": {
+                "rule_family": "R4",
+                "tags": [
+                  "security",
+                  "R4",
+                  "CICD-SEC-2",
+                  "CWE-269"
+                ]
+              },
+              "shortDescription": {
+                "text": "id-token: write reachable from untrusted triggers"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "Every secret is forwarded to the called workflow."
+              },
+              "help": {
+                "text": "Every secret is forwarded to the called workflow.\n\nRule family R4 (Token permissions): Missing explicit permissions block (broad default on many setups), write-all grants, over-broad write scopes on the job token, OIDC id-token: write reachable from untrusted triggers, and blanket secrets: inherit into reusable workflows.\n\nFalse-positive note: Some jobs legitimately need contents:write (release automation). The recommendation is an explicit least-privilege block, not removing needed scopes.\n\nOWASP: CICD-SEC-6 · CWE-200"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "secrets-inherit",
+              "name": "SecretsInherit",
+              "properties": {
+                "rule_family": "R4",
+                "tags": [
+                  "security",
+                  "R4",
+                  "CICD-SEC-6",
+                  "CWE-200"
+                ]
+              },
+              "shortDescription": {
+                "text": "secrets: inherit into a reusable workflow"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "Log masking is best-effort and fails on transformed values."
+              },
+              "help": {
+                "text": "Log masking is best-effort and fails on transformed values.\n\nRule family R5 (Secret exposure): Secrets reachable from untrusted-trigger jobs, secrets echoed to logs or passed as command-line arguments, the whole secrets context exposed (toJSON(secrets)), unredacted structured secrets, debug logging committed to pipelines, and plaintext credential-shaped strings hardcoded in pipeline files (redacted in all output).\n\nFalse-positive note: High-entropy detection also matches hashes and opaque IDs — such findings carry LOW confidence and surface without blocking. Values are always redacted.\n\nOWASP: CICD-SEC-6 · CWE-532"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "secret-echoed",
+              "name": "SecretEchoed",
+              "properties": {
+                "rule_family": "R5",
+                "tags": [
+                  "security",
+                  "R5",
+                  "CICD-SEC-6",
+                  "CWE-532"
+                ]
+              },
+              "shortDescription": {
+                "text": "Secret written to the job log"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "Visible in process listings and error output."
+              },
+              "help": {
+                "text": "Visible in process listings and error output.\n\nRule family R5 (Secret exposure): Secrets reachable from untrusted-trigger jobs, secrets echoed to logs or passed as command-line arguments, the whole secrets context exposed (toJSON(secrets)), unredacted structured secrets, debug logging committed to pipelines, and plaintext credential-shaped strings hardcoded in pipeline files (redacted in all output).\n\nFalse-positive note: High-entropy detection also matches hashes and opaque IDs — such findings carry LOW confidence and surface without blocking. Values are always redacted.\n\nOWASP: CICD-SEC-6 · CWE-214"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "secret-cli-arg",
+              "name": "SecretCliArg",
+              "properties": {
+                "rule_family": "R5",
+                "tags": [
+                  "security",
+                  "R5",
+                  "CICD-SEC-6",
+                  "CWE-214"
+                ]
+              },
+              "shortDescription": {
+                "text": "Secret passed on a command line"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "The exfiltration setup when combined with attacker execution."
+              },
+              "help": {
+                "text": "The exfiltration setup when combined with attacker execution.\n\nRule family R5 (Secret exposure): Secrets reachable from untrusted-trigger jobs, secrets echoed to logs or passed as command-line arguments, the whole secrets context exposed (toJSON(secrets)), unredacted structured secrets, debug logging committed to pipelines, and plaintext credential-shaped strings hardcoded in pipeline files (redacted in all output).\n\nFalse-positive note: High-entropy detection also matches hashes and opaque IDs — such findings carry LOW confidence and surface without blocking. Values are always redacted.\n\nOWASP: CICD-SEC-6 · CWE-200"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "secret-untrusted-context",
+              "name": "SecretUntrustedContext",
+              "properties": {
+                "rule_family": "R5",
+                "tags": [
+                  "security",
+                  "R5",
+                  "CICD-SEC-6",
+                  "CWE-200"
+                ]
+              },
+              "shortDescription": {
+                "text": "Secrets used in an untrusted-reachable job"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "toJSON(secrets) or secrets[...] hands every secret to one step."
+              },
+              "help": {
+                "text": "toJSON(secrets) or secrets[...] hands every secret to one step.\n\nRule family R5 (Secret exposure): Secrets reachable from untrusted-trigger jobs, secrets echoed to logs or passed as command-line arguments, the whole secrets context exposed (toJSON(secrets)), unredacted structured secrets, debug logging committed to pipelines, and plaintext credential-shaped strings hardcoded in pipeline files (redacted in all output).\n\nFalse-positive note: High-entropy detection also matches hashes and opaque IDs — such findings carry LOW confidence and surface without blocking. Values are always redacted.\n\nOWASP: CICD-SEC-6 · CWE-200"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "overprovisioned-secrets",
+              "name": "OverprovisionedSecrets",
+              "properties": {
+                "rule_family": "R5",
+                "tags": [
+                  "security",
+                  "R5",
+                  "CICD-SEC-6",
+                  "CWE-200"
+                ]
+              },
+              "shortDescription": {
+                "text": "Whole secrets context exposed"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "fromJSON(secrets.X).field is not known to log masking."
+              },
+              "help": {
+                "text": "fromJSON(secrets.X).field is not known to log masking.\n\nRule family R5 (Secret exposure): Secrets reachable from untrusted-trigger jobs, secrets echoed to logs or passed as command-line arguments, the whole secrets context exposed (toJSON(secrets)), unredacted structured secrets, debug logging committed to pipelines, and plaintext credential-shaped strings hardcoded in pipeline files (redacted in all output).\n\nFalse-positive note: High-entropy detection also matches hashes and opaque IDs — such findings carry LOW confidence and surface without blocking. Values are always redacted.\n\nOWASP: CICD-SEC-6 · CWE-532"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "unredacted-secrets",
+              "name": "UnredactedSecrets",
+              "properties": {
+                "rule_family": "R5",
+                "tags": [
+                  "security",
+                  "R5",
+                  "CICD-SEC-6",
+                  "CWE-532"
+                ]
+              },
+              "shortDescription": {
+                "text": "Field extracted from a structured secret"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "CI_DEBUG_TRACE / ACTIONS_STEP_DEBUG / system.debug print sensitive detail on every run."
+              },
+              "help": {
+                "text": "CI_DEBUG_TRACE / ACTIONS_STEP_DEBUG / system.debug print sensitive detail on every run.\n\nRule family R5 (Secret exposure): Secrets reachable from untrusted-trigger jobs, secrets echoed to logs or passed as command-line arguments, the whole secrets context exposed (toJSON(secrets)), unredacted structured secrets, debug logging committed to pipelines, and plaintext credential-shaped strings hardcoded in pipeline files (redacted in all output).\n\nFalse-positive note: High-entropy detection also matches hashes and opaque IDs — such findings carry LOW confidence and surface without blocking. Values are always redacted.\n\nOWASP: CICD-SEC-10 · CWE-532"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "debug-logging",
+              "name": "DebugLogging",
+              "properties": {
+                "rule_family": "R5",
+                "tags": [
+                  "security",
+                  "R5",
+                  "CICD-SEC-10",
+                  "CWE-532"
+                ]
+              },
+              "shortDescription": {
+                "text": "Debug logging committed to the pipeline"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "Values are always redacted in output; LOW confidence when only entropy suggests a secret."
+              },
+              "help": {
+                "text": "Values are always redacted in output; LOW confidence when only entropy suggests a secret.\n\nRule family R5 (Secret exposure): Secrets reachable from untrusted-trigger jobs, secrets echoed to logs or passed as command-line arguments, the whole secrets context exposed (toJSON(secrets)), unredacted structured secrets, debug logging committed to pipelines, and plaintext credential-shaped strings hardcoded in pipeline files (redacted in all output).\n\nFalse-positive note: High-entropy detection also matches hashes and opaque IDs — such findings carry LOW confidence and surface without blocking. Values are always redacted.\n\nOWASP: CICD-SEC-6 · CWE-798"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "plaintext-secret",
+              "name": "PlaintextSecret",
+              "properties": {
+                "rule_family": "R5",
+                "tags": [
+                  "security",
+                  "R5",
+                  "CICD-SEC-6",
+                  "CWE-798"
+                ]
+              },
+              "shortDescription": {
+                "text": "Credential-shaped value hardcoded"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "Executes whatever the remote host serves, unverified."
+              },
+              "help": {
+                "text": "Executes whatever the remote host serves, unverified.\n\nRule family R6 (Step integrity): curl|bash-style install patterns, tool downloads without checksum verification, remote content piped into interpreters, caches restored into release/publish jobs (cache poisoning), and opting back into deprecated insecure workflow commands.\n\nFalse-positive note: Legitimate setup scripts use these patterns constantly; the remediation is pinning + checksum verification, not removal.\n\nOWASP: CICD-SEC-9 · CWE-494"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "curl-pipe-shell",
+              "name": "CurlPipeShell",
+              "properties": {
+                "rule_family": "R6",
+                "tags": [
+                  "security",
+                  "R6",
+                  "CICD-SEC-9",
+                  "CWE-494"
+                ]
+              },
+              "shortDescription": {
+                "text": "Remote script piped into an interpreter"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "LOW confidence: verification may happen elsewhere."
+              },
+              "help": {
+                "text": "LOW confidence: verification may happen elsewhere.\n\nRule family R6 (Step integrity): curl|bash-style install patterns, tool downloads without checksum verification, remote content piped into interpreters, caches restored into release/publish jobs (cache poisoning), and opting back into deprecated insecure workflow commands.\n\nFalse-positive note: Legitimate setup scripts use these patterns constantly; the remediation is pinning + checksum verification, not removal.\n\nOWASP: CICD-SEC-9 · CWE-494"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "unverified-download",
+              "name": "UnverifiedDownload",
+              "properties": {
+                "rule_family": "R6",
+                "tags": [
+                  "security",
+                  "R6",
+                  "CICD-SEC-9",
+                  "CWE-494"
+                ]
+              },
+              "shortDescription": {
+                "text": "Download without checksum verification"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "A poisoned branch cache flows into what gets shipped (Ultralytics 2024, TanStack 2026)."
+              },
+              "help": {
+                "text": "A poisoned branch cache flows into what gets shipped (Ultralytics 2024, TanStack 2026).\n\nRule family R6 (Step integrity): curl|bash-style install patterns, tool downloads without checksum verification, remote content piped into interpreters, caches restored into release/publish jobs (cache poisoning), and opting back into deprecated insecure workflow commands.\n\nFalse-positive note: Legitimate setup scripts use these patterns constantly; the remediation is pinning + checksum verification, not removal.\n\nOWASP: CICD-SEC-9 · CWE-345"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "cache-poisoning",
+              "name": "CachePoisoning",
+              "properties": {
+                "rule_family": "R6",
+                "tags": [
+                  "security",
+                  "R6",
+                  "CICD-SEC-9",
+                  "CWE-345"
+                ]
+              },
+              "shortDescription": {
+                "text": "Cache restored in a release/publish job"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "Re-enables set-env/add-path workflow commands."
+              },
+              "help": {
+                "text": "Re-enables set-env/add-path workflow commands.\n\nRule family R6 (Step integrity): curl|bash-style install patterns, tool downloads without checksum verification, remote content piped into interpreters, caches restored into release/publish jobs (cache poisoning), and opting back into deprecated insecure workflow commands.\n\nFalse-positive note: Legitimate setup scripts use these patterns constantly; the remediation is pinning + checksum verification, not removal.\n\nOWASP: CICD-SEC-7 · CWE-77"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "unsecure-commands",
+              "name": "UnsecureCommands",
+              "properties": {
+                "rule_family": "R6",
+                "tags": [
+                  "security",
+                  "R6",
+                  "CICD-SEC-7",
+                  "CWE-77"
+                ]
+              },
+              "shortDescription": {
+                "text": "ACTIONS_ALLOW_UNSECURE_COMMANDS enabled"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "Block scalars and text outside a single ${{ }} make if: a non-empty string."
+              },
+              "help": {
+                "text": "Block scalars and text outside a single ${{ }} make if: a non-empty string.\n\nRule family R7 (Unsound conditions): if: gates that never gate: always-true conditions (block scalars, text outside a single ${{ }}), spoofable bot-actor checks, and substring contains() tests on attacker-influenced values.\n\nFalse-positive note: An always-true condition on a cosmetic step is harmless; severity is raised only when the condition reads like a security gate (actor, association, fork, event or label checks).\n\nOWASP: CICD-SEC-1 · CWE-571"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "unsound-condition",
+              "name": "UnsoundCondition",
+              "properties": {
+                "rule_family": "R7",
+                "tags": [
+                  "security",
+                  "R7",
+                  "CICD-SEC-1",
+                  "CWE-571"
+                ]
+              },
+              "shortDescription": {
+                "text": "if: condition that is always true"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "The actor is whoever caused the latest event, not the author."
+              },
+              "help": {
+                "text": "The actor is whoever caused the latest event, not the author.\n\nRule family R7 (Unsound conditions): if: gates that never gate: always-true conditions (block scalars, text outside a single ${{ }}), spoofable bot-actor checks, and substring contains() tests on attacker-influenced values.\n\nFalse-positive note: An always-true condition on a cosmetic step is harmless; severity is raised only when the condition reads like a security gate (actor, association, fork, event or label checks).\n\nOWASP: CICD-SEC-1 · CWE-290"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "spoofable-bot-check",
+              "name": "SpoofableBotCheck",
+              "properties": {
+                "rule_family": "R7",
+                "tags": [
+                  "security",
+                  "R7",
+                  "CICD-SEC-1",
+                  "CWE-290"
+                ]
+              },
+              "shortDescription": {
+                "text": "Gate trusts github.actor == '<bot>[bot]'"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "A substring test: any substring of the literal passes."
+              },
+              "help": {
+                "text": "A substring test: any substring of the literal passes.\n\nRule family R7 (Unsound conditions): if: gates that never gate: always-true conditions (block scalars, text outside a single ${{ }}), spoofable bot-actor checks, and substring contains() tests on attacker-influenced values.\n\nFalse-positive note: An always-true condition on a cosmetic step is harmless; severity is raised only when the condition reads like a security gate (actor, association, fork, event or label checks).\n\nOWASP: CICD-SEC-1 · CWE-697"
+              },
+              "helpUri": "https://github.com/mk12002/Portcullis/blob/main/docs/architecture/detection-rules.md",
+              "id": "unsound-contains",
+              "name": "UnsoundContains",
+              "properties": {
+                "rule_family": "R7",
+                "tags": [
+                  "security",
+                  "R7",
+                  "CICD-SEC-1",
+                  "CWE-697"
+                ]
+              },
+              "shortDescription": {
+                "text": "contains() on a string literal"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "An untrusted entry chained to a code-execution foothold and the secrets, tokens or publishing capability it can reach."
+              },
+              "help": {
+                "text": "See the linked findings; fixing the foothold breaks the path."
+              },
+              "id": "attack-path",
+              "name": "AttackPath",
+              "properties": {
+                "rule_family": "AP",
+                "tags": [
+                  "security",
+                  "attack-path"
+                ]
+              },
+              "shortDescription": {
+                "text": "End-to-end attack path"
               }
             }
           ],
-          "version": "0.1.0"
+          "version": "0.2.0"
         }
       }
     }

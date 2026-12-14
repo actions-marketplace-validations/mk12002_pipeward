@@ -18,6 +18,7 @@ from portcullis.core.models import (
     ScanConfig,
     Severity,
 )
+from portcullis.platforms.github_actions import publishes, uses_cache
 from portcullis.rules.common import capped_confidence
 
 RULES = [
@@ -27,6 +28,7 @@ RULES = [
         summary=(
             "curl|bash-style install patterns, tool downloads without "
             "checksum verification, remote content piped into interpreters, "
+            "caches restored into release/publish jobs (cache poisoning), "
             "and opting back into deprecated insecure workflow commands."
         ),
         fp_note=(
@@ -54,7 +56,7 @@ def check(pipeline: Pipeline, config: ScanConfig) -> list[Finding]:
     findings: list[Finding] = []
     any_reachable = any(j.reachable_from_untrusted for j in pipeline.jobs)
     env_scopes: list[tuple[dict, str, int, str | None, str | None, bool]] = [
-        (pipeline.env, "env", 1, None, None, any_reachable)
+        (pipeline.env, "env", pipeline.env_line, None, None, any_reachable)
     ]
     for job in pipeline.jobs:
         env_scopes.append(
@@ -98,6 +100,9 @@ def check(pipeline: Pipeline, config: ScanConfig) -> list[Finding]:
                     untrusted_reachable=reachable,
                 )
             )
+
+    if pipeline.platform == "github":
+        findings.extend(_cache_poisoning(pipeline))
 
     for job in pipeline.jobs:
         for step in job.steps:
@@ -162,4 +167,43 @@ def check(pipeline: Pipeline, config: ScanConfig) -> list[Finding]:
                             untrusted_reachable=job.reachable_from_untrusted,
                         )
                     )
+    return findings
+
+
+def _cache_poisoning(pipeline: Pipeline) -> list[Finding]:
+    findings: list[Finding] = []
+    for job in pipeline.jobs:
+        if not publishes(job):
+            continue
+        for step in job.steps:
+            if not uses_cache(step):
+                continue
+            findings.append(
+                Finding(
+                    rule_id="R6",
+                    kind="cache-poisoning",
+                    message=(
+                        f"Job '{job.name}' publishes a release/package and restores a "
+                        f"cache in step '{step.name}'. Caches are shared across "
+                        "workflows on the same branch scope: any earlier code execution "
+                        "that can write that cache (an injection in an issue/comment "
+                        "workflow, a compromised build tool) poisons what gets shipped "
+                        "— the Ultralytics and TanStack compromises both pivoted this way."
+                    ),
+                    remediation=(
+                        "Do not restore caches in release/publish jobs: build release "
+                        "artifacts from a clean environment (disable setup-* cache "
+                        "inputs, drop actions/cache) and verify lockfile integrity."
+                    ),
+                    file_path=pipeline.file_path,
+                    line=step.line,
+                    key_path=step.key_path,
+                    job_name=job.name,
+                    step_name=step.name,
+                    base_severity=Severity.MEDIUM,
+                    confidence=Confidence.MEDIUM,
+                    evidence=f"publishing job + cache restore: {step.uses.raw if step.uses else step.name}",
+                    untrusted_reachable=job.reachable_from_untrusted,
+                )
+            )
     return findings

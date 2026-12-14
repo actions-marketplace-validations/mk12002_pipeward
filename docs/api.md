@@ -1,7 +1,7 @@
 # Python API
 
-Portcullis is usable as a library, not just a CLI. The package ships type hints
-(`py.typed`), so your editor and `mypy` see the full API.
+Portcullis can be used as a library as well as a CLI. The package ships type
+hints (`py.typed`), so your editor and `mypy` see the full API.
 
 ## Scan a path
 
@@ -10,47 +10,83 @@ from pathlib import Path
 from portcullis.core.engine import scan
 from portcullis.core.models import ScanConfig
 
-config = ScanConfig(
-    platforms=frozenset({"github", "gitlab", "jenkins"}),
-    trusted_action_prefixes=("myorg/",),   # optional
+config = ScanConfig(                        # every field is optional
+    trusted_action_prefixes=("myorg/",),
+    exclude=("tests/fixtures/**",),
+    disabled=frozenset({"r6", "image-pinned-tag"}),   # lowercase rule ids or kinds
 )
 report = scan(Path("."), config)
 
-print(report.score, report.priority_counts)
+print(report.score, report.grade, report.priority_counts)
 for f in report.findings:
-    sev = (f.severity or f.base_severity).name
-    print(f.rule_id, f.kind, f"{f.file_path}:{f.line}", sev, f.confidence.name)
+    print(f.rule_id, f.kind, f"{f.file_path}:{f.line}", f.severity.name, f.confidence.name)
+for ap in report.attack_paths:
+    print(ap.id, ap.severity.name, ap.title)
 ```
+
+`ScanConfig` fields:
+
+| Field | Default | Meaning |
+|---|---|---|
+| `platforms` | all six | `frozenset` of `github, gitlab, jenkins, azure, forgejo, gitea` |
+| `trusted_action_prefixes` | `()` | `uses:` prefixes treated as first-party |
+| `exclude` | `()` | Repo-relative globs that are not read |
+| `disabled` | `frozenset()` | Lowercase rule ids (`r6`) or check kinds to skip |
+| `baseline` | `frozenset()` | Fingerprints to treat as baselined (see `core.baseline.load_baseline`) |
 
 ## Render any format
 
 Every emitter is a pure function of the `Report`:
 
 ```python
-from portcullis.emitters import emit_json, emit_html, emit_sarif, emit_markdown
+from portcullis.emitters import (
+    emit_json, emit_html, emit_sarif, emit_markdown, emit_github, emit_codequality,
+)
 
-json_text  = emit_json(report)      # canonical, deterministic
-html_text  = emit_html(report)      # self-contained, CSP-hardened
-sarif_text = emit_sarif(report)     # SARIF 2.1.0 (schema-validated)
-md_text    = emit_markdown(report)  # PR-comment sized
+json_text  = emit_json(report)          # canonical, deterministic
+html_text  = emit_html(report)          # self-contained, CSP-hardened
+sarif_text = emit_sarif(report)         # SARIF 2.1.0 (schema-validated)
+md_text    = emit_markdown(report)      # PR-comment sized
+gh_text    = emit_github(report)        # ::error workflow annotations
+cq_text    = emit_codequality(report)   # GitLab Code Quality JSON
+```
+
+## Baselines and autofix
+
+```python
+from portcullis.core.baseline import load_baseline, render_baseline
+from portcullis.fix import fix_text, fix_tree
+
+Path(".portcullis-baseline.json").write_text(render_baseline(report), encoding="utf-8")
+accepted = load_baseline(Path(".portcullis-baseline.json"))
+report = scan(Path("."), ScanConfig(baseline=accepted))   # accepted -> report.baselined
+
+result = fix_text(workflow_text, ".github/workflows/ci.yml")   # verified fixes
+print(result.applied, result.skipped)
+print(result.diff())
 ```
 
 ## Key types
 
-- `portcullis.core.models.Report` — the scan result (`findings`, `score`,
-  `priority_counts`, `files_scanned`, `skipped`, `suppressed`).
-- `portcullis.core.models.Finding` — one traceable finding (`rule_id`, `kind`,
-  `file_path`, `line`, `base_severity`, `severity`, `escalated`, `confidence`,
-  `priority`, `message`, `remediation`, `evidence`).
-- `portcullis.core.models.ScanConfig` — scan options.
-- Enums: `Severity`, `Confidence`, `Priority` (all `IntEnum`; note **`Priority.P0 == 0`**
-  is falsy — always compare `priority is not None`).
+- `Report`: `findings`, `baselined`, `suppressed`, `attack_paths`, `score`,
+  `grade`, `file_scores`, `priority_counts`, `files_scanned`, `skipped`,
+  `score_formula`.
+- `Finding`: `rule_id`, `kind`, `file_path`, `line`, `key_path`, `job_name`,
+  `base_severity`, `severity`, `escalated`, `confidence`, `priority`,
+  `message`, `remediation`, `evidence`, and the `fingerprint` property (stable
+  and independent of line numbers).
+- `AttackPath`: `id`, `title`, `severity`, `confidence`, `entry`, `hops`
+  (`PathHop(label, description, file_path, line)`), `impact`,
+  `finding_fingerprints`.
+- `portcullis.rules.catalog`: `CHECKS`, `BY_KIND[kind]` → `CheckInfo` (rule,
+  title, platforms, OWASP, CWE, explanation, autofix).
+- Enums: `Severity`, `Confidence`, `Priority`, all `IntEnum`. Note that
+  **`Priority.P0 == 0` is falsy**, so always compare `priority is not None`.
 
-A complete, runnable script is at [`examples/python_api.py`](examples.md).
+A complete, runnable script is in [`examples/python_api.py`](examples.md).
 
-## Determinism & safety
+## Determinism and safety
 
-The API inherits the tool's guarantees: it never executes pipeline content,
-performs no network access, and returns deterministic results (the `now`
-parameter to `scan()` lets you pin the timestamp for reproducible output in
-tests).
+The API has the same guarantees as the CLI. It never executes pipeline
+content, makes no network access, and returns deterministic results. Pass
+`now=` to `scan()` to pin the timestamp for reproducible output in tests.

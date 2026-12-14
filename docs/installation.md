@@ -20,6 +20,13 @@ Once published:
 pip install portcullis-scanner
 ```
 
+## Without installing Python
+
+- **GitHub Action:** `uses: mk12002/Portcullis@<sha>`. See [Integrations](integrations.md).
+- **Docker:** `docker build -t portcullis .`, then
+  `docker run --rm -v "$PWD:/repo" portcullis scan .`
+- **pre-commit:** add the `portcullis` hook from this repository.
+
 ## Development install
 
 ```bash
@@ -30,18 +37,21 @@ pip install -e ".[docs]"   # adds mkdocs + mkdocs-material for the docs site
 Run the checks:
 
 ```bash
-pytest                     # 175 tests
+pytest --cov=portcullis    # 337 tests, coverage gate 90% in CI
 ruff check . && ruff format --check .
 mypy src/portcullis
+portcullis scan .          # dogfood: the repository must scan 100/100
 ```
 
 ## Verify it works
 
 ```bash
 portcullis scan examples/vulnerable-repo --format all --out ./demo-report
-# → a low score with P0 findings; open demo-report/report.html
+# -> 0/100 (grade F), P0 findings and an attack path; open demo-report/report.html
 portcullis scan examples/clean-repo
-# → 100/100
+# -> 100/100 (grade A)
+portcullis fix examples/vulnerable-repo
+# -> a diff of verified fixes (nothing is written without --write)
 ```
 
 ## Requirements files

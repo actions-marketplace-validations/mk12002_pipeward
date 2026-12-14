@@ -78,12 +78,54 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@0000000000000000000000000000000000000001
+        with:
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
       - run: echo processed
 """,
     )
     ks = kinds(report)
     assert "artifact-poisoning" in ks
     assert ks["artifact-poisoning"][0].untrusted_reachable
+
+
+def test_same_run_artifact_download_is_not_poisoning(tmp_path):
+    # Without run-id, download-artifact only fetches this run's own artifacts.
+    report = _scan(
+        tmp_path,
+        """name: t
+on: workflow_run
+permissions: {contents: read}
+jobs:
+  comment:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@0000000000000000000000000000000000000001
+        with:
+          name: own-build
+      - run: echo processed
+""",
+    )
+    assert "artifact-poisoning" not in kinds(report)
+
+
+def test_github_script_cross_run_download_is_poisoning(tmp_path):
+    report = _scan(
+        tmp_path,
+        """name: t
+on: workflow_run
+permissions: {contents: read}
+jobs:
+  comment:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@0000000000000000000000000000000000000001
+        with:
+          script: |
+            const arts = await github.rest.actions.listWorkflowRunArtifacts({run_id: 1});
+""",
+    )
+    assert "artifact-poisoning" in kinds(report)
 
 
 def test_no_artifact_poisoning_on_push(tmp_path):

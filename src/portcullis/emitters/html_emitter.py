@@ -54,13 +54,28 @@ th { color:var(--muted); font-weight:600; font-size:12px; text-transform:upperca
 footer { margin-top:48px; color:var(--muted); font-size:12.5px; border-top:1px solid var(--line); padding-top:16px; }
 footer ul { margin:6px 0 0 18px; padding:0; }
 .scroll { overflow-x:auto; }
+.grade { display:inline-block; margin-left:8px; font-size:20px; font-weight:700; padding:0 10px;
+  border-radius:8px; background:var(--line); vertical-align:middle; }
+.path { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 18px; margin:14px 0; }
+.path .ptitle { font-weight:600; margin-bottom:10px; }
+.chain { display:flex; flex-wrap:wrap; align-items:stretch; gap:6px; }
+.hop { flex:1 1 170px; max-width:260px; border:1px solid var(--line); border-radius:8px; padding:8px 10px;
+  background:#10131a; font-size:12.5px; }
+.hop .lbl { text-transform:uppercase; font-size:10.5px; letter-spacing:.08em; font-weight:700; }
+.hop.entry .lbl{color:var(--p1);} .hop.foothold .lbl{color:var(--p0);} .hop.pivot .lbl{color:var(--p2);}
+.hop.capability .lbl{color:var(--accent);}
+.hop .where { font-family:Consolas,Menlo,monospace; color:var(--muted); font-size:11px; margin-top:4px; word-break:break-all; }
+.arrow { align-self:center; color:var(--muted); font-size:18px; }
+.impact { margin-top:10px; color:var(--muted); font-size:13px; }
 """
 
 _LIMITATIONS = [
     "Static YAML/structure analysis cannot always prove that untrusted input "
     "actually reaches a sink at runtime — confidence levels mark that honestly.",
-    "Reusable/called workflows are followed shallowly: the reference is "
-    "analyzed, not the called workflow's content.",
+    "Local reusable workflows and composite actions are followed across files; "
+    "remote ones (owner/repo/...@ref) are analyzed by reference only.",
+    "Taint tracking follows step outputs, $GITHUB_ENV, env:, job outputs and "
+    "inputs, but not data flowing through files or arbitrary programs.",
     "Jenkinsfile (Groovy) parsing is best-effort structural extraction; "
     "findings there are capped at MEDIUM confidence.",
     "High-entropy plaintext-secret detection has false positives (hashes, "
@@ -113,12 +128,38 @@ def emit_html(report: Report) -> str:
     )
     parts.append(
         '<div class="band">'
-        f'<div class="card score"><div class="num">{report.score}<span style="font-size:18px;color:var(--muted)">/100</span></div>'
-        "<div>pipeline security score</div>"
+        f'<div class="card score"><div class="num">{report.score}'
+        '<span style="font-size:18px;color:var(--muted)">/100</span>'
+        f'<span class="grade">{_esc(report.grade or "-")}</span></div>'
+        "<div>pipeline security score (weakest file)</div>"
         f'<div class="formula">{_esc(report.score_formula)}</div></div>'
         f'<div class="card headline"><div class="counts">{pills}</div>'
         f'<p class="lead">{_esc(_headline(report))}</p></div></div>'
     )
+
+    if report.attack_paths:
+        parts.append(
+            f"<h2>Attack paths ({len(report.attack_paths)})</h2>"
+            '<p style="color:var(--muted);font-size:13px">End-to-end routes from an '
+            "untrusted entry through a code-execution foothold to what it can reach. "
+            "Fix the foothold to break the path.</p>"
+        )
+        for ap in report.attack_paths:
+            hops = '<span class="arrow">&#8594;</span>'.join(
+                f'<div class="hop {_esc(h.label)}"><div class="lbl">{_esc(h.label)}</div>'
+                f"{_esc(h.description)}"
+                f'<div class="where">{_esc(h.file_path)}:{h.line}</div></div>'
+                for h in ap.hops
+            )
+            parts.append(
+                f'<div class="path"><div class="ptitle"><span class="pill bg-'
+                f'{"P0" if ap.severity.name == "CRITICAL" else "P1"}">{_esc(ap.severity.name)}</span> '
+                f"{_esc(ap.title)} "
+                f'<span style="color:var(--muted);font-size:12px">{_esc(ap.id)} · '
+                f"{_esc(ap.confidence.name)} confidence</span></div>"
+                f'<div class="chain">{hops}</div>'
+                f'<div class="impact"><b>Impact:</b> {_esc("; ".join(ap.impact))}</div></div>'
+            )
 
     # Priority table
     parts.append(
@@ -154,7 +195,7 @@ def emit_html(report: Report) -> str:
         by_file[f.file_path].append(f)
     parts.append(
         '<h2>Per-file breakdown</h2><div class="scroll"><table><thead><tr>'
-        "<th>File</th><th>P0</th><th>P1</th><th>P2</th><th>P3</th></tr></thead><tbody>"
+        "<th>File</th><th>Score</th><th>P0</th><th>P1</th><th>P2</th><th>P3</th></tr></thead><tbody>"
     )
     for path in report.files_scanned:
         fs = by_file.get(path, [])
@@ -164,6 +205,7 @@ def emit_html(report: Report) -> str:
         }
         parts.append(
             f"<tr><td><code>{_esc(path)}</code></td>"
+            f"<td>{report.file_scores.get(path, 100)}</td>"
             + "".join(f"<td>{row[p] or '·'}</td>" for p in ("P0", "P1", "P2", "P3"))
             + "</tr>"
         )
@@ -196,6 +238,19 @@ def emit_html(report: Report) -> str:
             + f'<p class="rem"><b>Remediation:</b> {_esc(f.remediation)}</p></div>'
         )
 
+    if report.baselined:
+        parts.append(
+            f"<h2>Accepted by baseline ({len(report.baselined)})</h2>"
+            '<p style="color:var(--muted);font-size:13px">Known findings recorded in the '
+            "baseline file: reported, not scored or gated.</p><ul>"
+        )
+        for f in report.baselined:
+            parts.append(
+                f"<li>{_esc(f.rule_id)} {_esc(f.kind)} at <code>{_esc(f.file_path)}:{f.line}</code>"
+                f" — {_esc(f.message)}</li>"
+            )
+        parts.append("</ul>")
+
     if report.skipped or report.suppressed:
         parts.append("<h2>Warnings &amp; notes</h2><ul>")
         for entry in report.skipped:
@@ -210,7 +265,8 @@ def emit_html(report: Report) -> str:
     parts.append(
         "<footer><b>Methodology.</b> Portcullis statically parses pipeline "
         "definitions into a normalized model (triggers, permissions, jobs, "
-        "steps) and evaluates platform-agnostic rules R1–R6 against it. "
+        "steps) and evaluates platform-agnostic rules R1–R7 against it, following "
+        "local reusable workflows and composite actions across files. "
         "Findings inside jobs reachable from untrusted triggers are escalated "
         "one severity level (marked ↑) — the same misconfiguration is more "
         "dangerous where attacker-controllable input can reach it. Pipeline "

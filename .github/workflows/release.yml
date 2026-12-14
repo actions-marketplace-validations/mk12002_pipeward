@@ -1,23 +1,29 @@
-# Release — build and publish to PyPI on a version tag.
-# Uses only SHA-pinned first-party actions; publishing is done with `twine`
-# via run: steps so no extra third-party action is introduced. Configure a
-# PYPI_API_TOKEN secret (or switch to PyPI Trusted Publishing / OIDC).
+# Release — build once, publish to PyPI with Trusted Publishing (OIDC, no
+# long-lived token), then create the GitHub release.
+#
+# One-time setup: on pypi.org add a trusted publisher for this repository,
+# workflow "release.yml", environment "pypi"; create the "pypi" environment in
+# the repository settings (optionally with required reviewers).
+#
+# Least privilege: the workflow default is read-only; id-token: write exists
+# only on the publish job, which runs on a trusted tag push and restores no
+# cache (passes Portcullis R4 oidc-untrusted and R6 cache-poisoning).
 name: release
 on:
   push:
     tags: ["v*"]
 
 permissions:
-  contents: write # to create the GitHub release with `gh`
+  contents: read
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@0a5c61591373683505ea898e09a3ea4f39ef2b9c # v5.0.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       - name: build + verify
@@ -25,15 +31,39 @@ jobs:
           python -m pip install build twine
           python -m build
           python -m twine check dist/*
-      - name: publish to PyPI
-        if: ${{ env.PYPI_API_TOKEN != '' }}
-        env:
-          TWINE_USERNAME: __token__
-          TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
-          PYPI_API_TOKEN: ${{ secrets.PYPI_API_TOKEN }}
-        run: python -m twine upload dist/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+
+  publish-pypi:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/portcullis-scanner
+    permissions:
+      id-token: write # PyPI Trusted Publishing
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  github-release:
+    needs: publish-pypi
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the release
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
       - name: create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" dist/* --title "$TAG" --generate-notes
+          REPO: ${{ github.repository }}
+        run: gh release create "$TAG" dist/* --repo "$REPO" --title "$TAG" --generate-notes

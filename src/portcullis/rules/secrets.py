@@ -35,7 +35,9 @@ RULES = [
         name="Secret exposure",
         summary=(
             "Secrets reachable from untrusted-trigger jobs, secrets echoed to "
-            "logs or passed as command-line arguments, and plaintext "
+            "logs or passed as command-line arguments, the whole secrets "
+            "context exposed (toJSON(secrets)), unredacted structured "
+            "secrets, debug logging committed to pipelines, and plaintext "
             "credential-shaped strings hardcoded in pipeline files (redacted "
             "in all output)."
         ),
@@ -63,6 +65,134 @@ def check(pipeline: Pipeline, config: ScanConfig) -> list[Finding]:
         else:
             findings.extend(_shell_echo_job(pipeline, job))
     findings.extend(_plaintext(pipeline))
+    findings.extend(_debug_logging(pipeline))
+    if pipeline.platform == "github":
+        findings.extend(_secrets_context(pipeline))
+    return findings
+
+
+OVERPROVISIONED_RE = re.compile(r"toJSON\(\s*secrets\s*\)|\bsecrets\s*\[", re.IGNORECASE)
+UNREDACTED_RE = re.compile(r"fromJSON\(\s*secrets\.[A-Za-z0-9_]+\s*\)", re.IGNORECASE)
+DEBUG_KEYS = {
+    "CI_DEBUG_TRACE": "GitLab CI_DEBUG_TRACE prints every command and variable, "
+    "including masked-variable values in some contexts",
+    "CI_DEBUG_SERVICES": "GitLab CI_DEBUG_SERVICES streams service-container logs into the job log",
+    "ACTIONS_STEP_DEBUG": "GitHub step debug logging prints expression evaluation details",
+    "ACTIONS_RUNNER_DEBUG": "GitHub runner debug logging prints runner internals",
+    "system.debug": "Azure system.debug prints variable values and task internals",
+}
+
+
+def _texts(pipeline: Pipeline):
+    """(job, step, line, text, where) for every expression-bearing value."""
+    for job in pipeline.jobs:
+        for step in job.steps:
+            for line_no, text in step.run_lines():
+                yield job, step, line_no, text, ".run"
+            for key, value in list(step.env.items()) + list(step.with_.items()):
+                yield job, step, step.line, f"{key}: {value}", ".env/with"
+        for key, value in job.env.items():
+            yield job, None, job.line, f"{key}: {value}", ".env"
+
+
+def _secrets_context(pipeline: Pipeline) -> list[Finding]:
+    findings: list[Finding] = []
+    for job, step, line_no, text, where in _texts(pipeline):
+        key_path = (step.key_path if step else job.key_path) + where
+        if OVERPROVISIONED_RE.search(text):
+            findings.append(
+                Finding(
+                    rule_id="R5",
+                    kind="overprovisioned-secrets",
+                    message=(
+                        f"Job '{job.name}' materializes the whole secrets context "
+                        "(toJSON(secrets) or a dynamic secrets[...] index) — every "
+                        "repository and organization secret is handed to this step, "
+                        "not just the ones it needs."
+                    ),
+                    remediation=(
+                        "Reference only the specific secrets the step needs "
+                        "(${{ secrets.NAME }}), passed through env:."
+                    ),
+                    file_path=pipeline.file_path,
+                    line=line_no,
+                    key_path=key_path,
+                    job_name=job.name,
+                    step_name=step.name if step else None,
+                    base_severity=Severity.MEDIUM,
+                    confidence=Confidence.HIGH,
+                    evidence=text.strip()[:200],
+                    untrusted_reachable=job.reachable_from_untrusted,
+                )
+            )
+        if UNREDACTED_RE.search(text):
+            findings.append(
+                Finding(
+                    rule_id="R5",
+                    kind="unredacted-secrets",
+                    message=(
+                        f"Job '{job.name}' extracts a field from a structured secret "
+                        "with fromJSON(secrets.X). Log masking only knows the whole "
+                        "secret value, so the extracted field is printed unmasked if "
+                        "it ever reaches the log."
+                    ),
+                    remediation=(
+                        "Store each sensitive field as its own secret, or mask the "
+                        'derived value explicitly (echo "::add-mask::$VALUE") before use.'
+                    ),
+                    file_path=pipeline.file_path,
+                    line=line_no,
+                    key_path=key_path,
+                    job_name=job.name,
+                    step_name=step.name if step else None,
+                    base_severity=Severity.MEDIUM,
+                    confidence=Confidence.MEDIUM,
+                    evidence=text.strip()[:200],
+                    untrusted_reachable=job.reachable_from_untrusted,
+                )
+            )
+    return findings
+
+
+def _truthy(value: object) -> bool:
+    return str(value).strip().lower() in ("true", "1", "yes", "on")
+
+
+def _debug_logging(pipeline: Pipeline) -> list[Finding]:
+    findings: list[Finding] = []
+    scopes: list[tuple[dict, str, int, Job | None]] = [
+        (pipeline.env, "variables", pipeline.env_line, None)
+    ]
+    for job in pipeline.jobs:
+        scopes.append((job.env, f"{job.key_path}.variables", job.line, job))
+    for env, key_path, line, scope_job in scopes:
+        for key, why in DEBUG_KEYS.items():
+            match = next((k for k in env if k.lower() == key.lower()), None)
+            if match is None or not _truthy(env[match]):
+                continue
+            findings.append(
+                Finding(
+                    rule_id="R5",
+                    kind="debug-logging",
+                    message=(
+                        f"{match} is enabled in the committed pipeline definition: "
+                        f"{why}. Every run — including MR/PR runs — writes that "
+                        "detail to logs readable by anyone who can see job output."
+                    ),
+                    remediation=(
+                        f"Remove {match} from the pipeline file; enable debug "
+                        "logging ad hoc for a single manual run when needed."
+                    ),
+                    file_path=pipeline.file_path,
+                    line=line,
+                    key_path=f"{key_path}.{match}",
+                    job_name=scope_job.name if scope_job else None,
+                    base_severity=Severity.MEDIUM,
+                    confidence=Confidence.HIGH,
+                    evidence=f"{match}: {env[match]}",
+                    untrusted_reachable=scope_job.reachable_from_untrusted if scope_job else False,
+                )
+            )
     return findings
 
 

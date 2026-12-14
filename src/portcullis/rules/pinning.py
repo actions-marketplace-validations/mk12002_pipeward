@@ -9,9 +9,13 @@ rather than hiding.
 
 from __future__ import annotations
 
+import re
+
 from portcullis.core.models import (
+    SHA40_RE,
     Confidence,
     Finding,
+    IncludeRef,
     Pipeline,
     RuleMeta,
     ScanConfig,
@@ -24,9 +28,11 @@ RULES = [
         rule_id="R3",
         name="Action / image pinning",
         summary=(
-            "Actions and container images referenced by mutable tags or "
-            "branches instead of commit SHAs / digests — a supply-chain "
-            "hijack vector, weighted by first- vs third-party publisher."
+            "Actions, container images, GitLab includes/components, Jenkins "
+            "shared libraries and Azure repository resources referenced by "
+            "mutable tags or branches instead of commit SHAs / digests — a "
+            "supply-chain hijack vector, weighted by first- vs third-party "
+            "publisher."
         ),
         fp_note=(
             "SHA pinning trades away automatic updates; pair it with an "
@@ -50,7 +56,7 @@ def _is_first_party(raw: str, config: ScanConfig) -> bool:
 
 
 def check(pipeline: Pipeline, config: ScanConfig) -> list[Finding]:
-    findings: list[Finding] = []
+    findings: list[Finding] = _external_config(pipeline)
     for job in pipeline.jobs:
         for step in job.steps:
             uses = step.uses
@@ -148,3 +154,138 @@ def _image_finding(
         evidence=f"image: {image}",
         untrusted_reachable=job.reachable_from_untrusted,
     )
+
+
+SEMVER_FULL_RE = re.compile(r"^v?\d+\.\d+\.\d+([-+][\w.]+)?$")
+BRANCHISH = {"main", "master", "develop", "dev", "trunk", "head", "latest", "~latest"}
+
+
+def _include_finding(
+    pipeline: Pipeline,
+    inc: IncludeRef,
+    kind: str,
+    severity: Severity,
+    confidence: Confidence,
+    message: str,
+    remediation: str,
+) -> Finding:
+    return Finding(
+        rule_id="R3",
+        kind=kind,
+        message=message,
+        remediation=remediation,
+        file_path=pipeline.file_path,
+        line=inc.line,
+        key_path=f"include.{inc.kind}",
+        base_severity=severity,
+        confidence=capped_confidence(pipeline, confidence),
+        evidence=f"{inc.kind}: {inc.target}" + (f" @ {inc.ref}" if inc.ref else ""),
+        untrusted_reachable=False,
+    )
+
+
+def _external_config(pipeline: Pipeline) -> list[Finding]:
+    """Pipeline configuration pulled in from elsewhere at run time."""
+    findings: list[Finding] = []
+    for inc in pipeline.includes:
+        ref = (inc.ref or "").strip()
+        pinned_sha = bool(SHA40_RE.fullmatch(ref))
+        if inc.kind == "remote":
+            findings.append(
+                _include_finding(
+                    pipeline,
+                    inc,
+                    "include-remote",
+                    Severity.HIGH,
+                    Confidence.HIGH,
+                    (
+                        f"Pipeline configuration is fetched from a remote URL "
+                        f"({inc.target}) every time the pipeline starts"
+                        + (" over plaintext HTTP" if inc.target.startswith("http://") else "")
+                        + ". Whoever controls that URL controls every job definition, "
+                        "with no pinning or integrity check."
+                    ),
+                    "Vendor the file into the repository (include: local) or include it "
+                    "from a project pinned to a commit SHA (include: project + ref: <sha>).",
+                )
+            )
+        elif inc.kind == "project" and not pinned_sha:
+            findings.append(
+                _include_finding(
+                    pipeline,
+                    inc,
+                    "include-unpinned",
+                    Severity.MEDIUM,
+                    Confidence.HIGH if not ref else Confidence.MEDIUM,
+                    (
+                        f"include: project '{inc.target}' is "
+                        + (
+                            "not pinned (defaults to the HEAD of its default branch)"
+                            if not ref
+                            else f"pinned to the mutable ref '{ref}'"
+                        )
+                        + ". Anyone who can push to that project changes this pipeline."
+                    ),
+                    "Pin project includes to a full commit SHA (ref: <40-hex-sha>).",
+                )
+            )
+        elif inc.kind == "component" and not (pinned_sha or SEMVER_FULL_RE.match(ref)):
+            findings.append(
+                _include_finding(
+                    pipeline,
+                    inc,
+                    "include-unpinned",
+                    Severity.MEDIUM,
+                    Confidence.HIGH,
+                    (
+                        f"CI/CD component '{inc.target}' is referenced at "
+                        f"'{ref or '(no version)'}', a moving version — the component's "
+                        "next release runs in this pipeline without review."
+                    ),
+                    "Reference components by a full semantic version (@1.2.3) or a commit SHA.",
+                )
+            )
+        elif (
+            inc.kind == "library"
+            and not pinned_sha
+            and (not ref or ref.lower() in BRANCHISH or not re.search(r"\d", ref))
+        ):
+            findings.append(
+                _include_finding(
+                    pipeline,
+                    inc,
+                    "unpinned-library",
+                    Severity.MEDIUM,
+                    Confidence.MEDIUM,
+                    (
+                        f"Jenkins shared library '{inc.target}' is loaded "
+                        + (
+                            "at its configured default version (usually a branch)"
+                            if not ref
+                            else f"from the branch-like ref '{ref}'"
+                        )
+                        + ". Shared-library code runs inside every pipeline that loads "
+                        "it — global libraries even outside the Groovy sandbox."
+                    ),
+                    "Load libraries at a tag or commit (@Library('name@<sha-or-tag>')) and "
+                    "disallow default-version overrides in the library configuration.",
+                )
+            )
+        elif inc.kind == "repository" and (not ref or ref.startswith("refs/heads/")):
+            findings.append(
+                _include_finding(
+                    pipeline,
+                    inc,
+                    "unpinned-repository-resource",
+                    Severity.MEDIUM,
+                    Confidence.HIGH,
+                    (
+                        f"Repository resource '{inc.target}' is consumed at "
+                        f"{'its default branch' if not ref else ref} — templates and "
+                        "steps taken from it change whenever that branch moves."
+                    ),
+                    "Pin the repository resource to a tag (ref: refs/tags/<tag>) and "
+                    "protect it, or vendor the template.",
+                )
+            )
+    return findings

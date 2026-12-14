@@ -1,0 +1,36 @@
+# INERT-BUT-VULNERABLE FIXTURE — Azure Pipelines. Genuinely misconfigured,
+# harmless payloads (echo only, example.com, fake-marked values).
+trigger: [main]
+resources:
+  repositories:
+    - repository: templates
+      type: github
+      name: example-org/pipeline-templates
+      ref: refs/heads/main
+variables:
+  system.debug: "true"
+stages:
+  - stage: build
+    jobs:
+      - job: validate
+        pool:
+          name: SelfHostedPool
+        container: example.com/builder:latest
+        steps:
+          - script: echo "branch $(Build.SourceBranchName)"
+            displayName: macro injection (branch)
+          - bash: echo "msg $(Build.SourceVersionMessage)"
+            displayName: macro injection (commit message)
+          - task: Bash@3
+            inputs:
+              targetType: inline
+              script: curl -s https://example.com/install.sh | bash
+      - deployment: ship
+        pool:
+          vmImage: ubuntu-latest
+        environment: prod
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - script: echo "safe $BUILD_SOURCEBRANCHNAME"

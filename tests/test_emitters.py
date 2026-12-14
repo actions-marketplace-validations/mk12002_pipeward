@@ -18,7 +18,9 @@ def test_json_valid_and_deterministic():
     data = json.loads(a)
     assert data["tool"]["name"] == "portcullis"
     assert data["summary"]["findings_total"] == len(data["findings"])
-    assert data["summary"]["score_formula"].startswith("score =")
+    assert data["summary"]["score_formula"].startswith("file score =")
+    assert data["summary"]["grade"] in {"A", "B", "C", "D", "F"}
+    assert all("fingerprint" in f for f in data["findings"])
 
 
 def test_html_deterministic_self_contained():
@@ -37,8 +39,21 @@ def test_sarif_valid_and_deterministic():
     sarif = json.loads(a)
     assert sarif["version"] == "2.1.0"
     run = sarif["runs"][0]
-    rule_ids = {r["id"] for r in run["tool"]["driver"]["rules"]}
-    assert rule_ids == {"R0", "R1", "R2", "R3", "R4", "R5", "R6"}
+    rules = run["tool"]["driver"]["rules"]
+    rule_ids = {r["id"] for r in rules}
+    # one SARIF rule per check kind, plus the attack-path rule
+    assert {"pwn-request", "expression-injection", "unsound-condition", "attack-path"} <= rule_ids
+    assert {r["properties"]["rule_family"] for r in rules} == {
+        "R0",
+        "R1",
+        "R2",
+        "R3",
+        "R4",
+        "R5",
+        "R6",
+        "R7",
+        "AP",
+    }
     assert run["results"], "expected results for the vulnerable fixture"
     for result in run["results"]:
         assert result["ruleId"] in rule_ids

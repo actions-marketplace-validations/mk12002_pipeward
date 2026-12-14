@@ -22,7 +22,7 @@ def emit_markdown(report: Report) -> str:
     lines.append("## 🛡️ Portcullis — pipeline security report")
     lines.append("")
     lines.append(
-        f"**Score: {report.score}/100** · "
+        f"**Score: {report.score}/100 (grade {report.grade or '—'})** · "
         f"P0: **{counts['P0']}** · P1: **{counts['P1']}** · "
         f"P2: {counts['P2']} · P3: {counts['P3']} · "
         f"files scanned: {len(report.files_scanned)}"
@@ -33,6 +33,24 @@ def emit_markdown(report: Report) -> str:
         f"portcullis v{report.version} · {report.score_formula}</sub>"
     )
     lines.append("")
+
+    if report.attack_paths:
+        lines.append(f"### ⛓️ Attack paths ({len(report.attack_paths)})")
+        lines.append("")
+        for path in report.attack_paths[:10]:
+            lines.append(
+                f"- **{path.severity.name}** · `{path.id}` · {_cell(path.title)} "
+                f"({path.confidence.name} confidence)"
+            )
+            for hop in path.hops:
+                lines.append(
+                    f"  - *{hop.label}* — {_cell(hop.description)} "
+                    f"(`{_cell(hop.file_path)}:{hop.line}`)"
+                )
+            lines.append(f"  - **impact:** {_cell('; '.join(path.impact))}")
+        if len(report.attack_paths) > 10:
+            lines.append(f"- *…and {len(report.attack_paths) - 10} more in the JSON/HTML report.*")
+        lines.append("")
 
     if not report.findings:
         lines.append(
@@ -70,6 +88,12 @@ def emit_markdown(report: Report) -> str:
         lines.append("")
         lines.append("</details>")
 
+    if report.baselined:
+        lines.append("")
+        lines.append(
+            f"<sub>{len(report.baselined)} known finding(s) accepted by the baseline "
+            "(reported in JSON/HTML, not scored or gated).</sub>"
+        )
     if report.suppressed:
         lines.append("")
         lines.append(

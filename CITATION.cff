@@ -8,22 +8,25 @@ repository-code: "https://github.com/mk12002/Portcullis"
 url: "https://github.com/mk12002/Portcullis"
 abstract: >-
   Portcullis is a static, offline security analyzer for CI/CD pipeline
-  definitions across GitHub Actions, GitLab CI, and Jenkins. It normalizes each
-  platform into a shared model and applies platform-agnostic detection rules for
-  dangerous triggers (pwn-requests), expression injection, action/image pinning,
-  token permissions, secret exposure, and step integrity. Its distinguishing
-  feature is trigger-context escalation: findings inside jobs reachable from an
-  untrusted trigger are ranked more severe, reserving the merge-blocking priority
-  for attacker-reachable criticals.
+  definitions across GitHub Actions, GitLab CI, Jenkins, Azure Pipelines and
+  Forgejo/Gitea Actions. It normalizes each platform into a shared model and
+  applies platform-agnostic detection rules for dangerous triggers
+  (pwn-requests), direct and indirect injection, supply-chain pinning, token
+  permissions, secret exposure, step integrity and unsound conditions. Findings
+  are ranked by trigger-context reachability, and cross-file taint analysis
+  links footholds to the capabilities they reach (secrets, write tokens, OIDC,
+  self-hosted runners) as attack paths.
 keywords:
   - security
   - ci-cd
   - github-actions
   - gitlab-ci
   - jenkins
+  - azure-pipelines
+  - attack-paths
   - static-analysis
   - supply-chain-security
   - sarif
 license: Apache-2.0
-version: 0.1.0
+version: 0.2.0
 date-released: "2026-07-19"

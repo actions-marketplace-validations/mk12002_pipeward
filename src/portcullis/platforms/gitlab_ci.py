@@ -12,7 +12,7 @@ from __future__ import annotations
 import posixpath
 from typing import Any
 
-from portcullis.core.models import ImageRef, Job, Pipeline, Step, Trigger
+from portcullis.core.models import ImageRef, IncludeRef, Job, Pipeline, Step, Trigger
 from portcullis.platforms.base import (
     ParseError,
     Platform,
@@ -62,6 +62,10 @@ class GitLabCIPlatform(Platform):
             capabilities=frozenset({"images", "shell-variables"}),
             env=as_str_dict(data.get("variables")),
         )
+        if "variables" in data:
+            pipeline.env_line = key_line(data, "variables")
+        if "include" in data:
+            pipeline.includes = _parse_includes(data["include"], key_line(data, "include"))
 
         workflow_mr = _rules_mention_mr(
             data.get("workflow", {}).get("rules")
@@ -191,3 +195,31 @@ def _job_is_mr_triggered(node: dict, workflow_mr: bool) -> bool:
     if workflow_mr and "rules" not in node and "only" not in node:
         return True
     return False
+
+
+def _parse_includes(node: Any, default_line: int) -> list[IncludeRef]:
+    """Normalize every `include:` shape (string, mapping, list of either)."""
+    entries = node if isinstance(node, list) else [node]
+    out: list[IncludeRef] = []
+    for i, entry in enumerate(entries):
+        line = item_line(node, i, default_line) if isinstance(node, list) else default_line
+        if isinstance(entry, str):
+            kind = "remote" if entry.startswith(("http://", "https://")) else "local"
+            out.append(IncludeRef(kind, entry, None, line))
+        elif isinstance(entry, dict):
+            for kind in ("remote", "project", "component", "template", "local"):
+                if kind in entry:
+                    target = str(entry[kind])
+                    ref = entry.get("ref")
+                    if kind == "component" and "@" in target:
+                        target, _, ref = target.rpartition("@")
+                    out.append(
+                        IncludeRef(
+                            kind,
+                            target,
+                            str(ref) if ref is not None else None,
+                            value_line(entry, kind, line),
+                        )
+                    )
+                    break
+    return out

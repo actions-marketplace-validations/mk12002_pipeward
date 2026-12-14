@@ -1,9 +1,17 @@
-"""Detection rules R1–R6, written once against the normalized Pipeline model."""
+"""Detection rules R1–R7, written once against the normalized Pipeline model."""
 
 from portcullis.core.models import RuleMeta
-from portcullis.rules import injection, integrity, permissions, pinning, secrets, triggers
+from portcullis.rules import (
+    conditions,
+    injection,
+    integrity,
+    permissions,
+    pinning,
+    secrets,
+    triggers,
+)
 
-ALL_RULE_MODULES = [triggers, injection, pinning, permissions, secrets, integrity]
+ALL_RULE_MODULES = [triggers, injection, pinning, permissions, secrets, integrity, conditions]
 
 # R0 is emitted by the engine itself for unparseable pipeline files.
 PARSE_RULE = RuleMeta(

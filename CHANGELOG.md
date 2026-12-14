@@ -1,10 +1,113 @@
 # Changelog
 
-## Unreleased — packaging & product hardening
+## 0.2.0 — unreleased
 
-Turned the project into a production-shaped, installable Python package.
+The release that turns Portcullis from a ranked scanner into a full
+pipeline-security platform: five CI systems, cross-file taint, attack paths,
+and the tooling to adopt it on real repositories.
 
-### Packaging
+### Breaking changes
+- **SARIF `ruleId` is now the check kind** (`pwn-request`), not the rule
+  family (`R1`). The family moves to `properties.rule_family`. Code-scanning
+  alerts from 0.1.0 will be closed and reopened once under the new ids.
+- **Score formula.** Per-file score is
+  `100 − Σ w·min(2, 1+(n−1)/4)` over (check, priority) groups, with
+  w = 50/20/5/1. The repository score is the weakest file's score, and there
+  is a new A–F grade. Scores are not comparable with 0.1.0.
+- **`artifact-poisoning`** now fires only on downloads from *another* run
+  (`run-id`, third-party downloaders, `gh run download`, github-script
+  artifact APIs). Same-run `actions/download-artifact` is no longer flagged.
+- **Default platforms** are now all six (`github, gitlab, jenkins, azure,
+  forgejo, gitea`) for both the CLI and `ScanConfig`.
+
+### Platforms
+- **Azure Pipelines**: stages, jobs, deployment strategies, script tasks,
+  PR triggers, repository resources, variables and agent pools.
+- **Forgejo / Gitea Actions** (`.forgejo/workflows`, `.gitea/workflows`).
+- **GitHub composite actions** (`action.yml`) and reusable workflows are
+  parsed as their own flavors with typed inputs.
+- GitLab `include:` (remote, project, component, template, local) and Jenkins
+  shared libraries (`@Library`, `library`) are modelled.
+
+### Analysis
+- **Cross-file linking.** Local reusable workflows and composite actions
+  inherit their callers' untrusted triggers and tainted inputs. Linking
+  repeats until nothing changes.
+- **Indirect taint** through `env:`, `$GITHUB_ENV`/`$GITHUB_OUTPUT`, step
+  outputs, `needs.*.outputs` and known tainted action outputs.
+- **Guard-aware reachability.** `if:` event filters, fork,
+  `author_association` and actor guards, all propagated through `needs:`.
+- **Attack paths**: entry → foothold → capability (secrets, write token,
+  OIDC, self-hosted runner, cache, publish), including `workflow_run`
+  artifact chains across files. Fork-PR builds are credited only with the
+  runner. Paths appear in every format, including as SARIF `codeFlows`.
+- **2026 platform awareness.** `actions/checkout` fork-checkout protection
+  (v7.0.0 and backports) caps `pwn-request` confidence; issue_comment and
+  manual `gh`/`git` checkouts are still ranked fully; the December 2026
+  `pull_request_target` event policy is referenced.
+
+### New checks (17; 44 in total)
+- R1 `unsafe-checkout-opt-in`; `pwn-request` now also catches
+  `gh pr checkout`, `refs/pull/*` fetches, head-repository checkouts and
+  step-output refs.
+- R2 `indirect-injection`, `input-injection`, `macro-injection` (Azure).
+- R3 `include-remote`, `include-unpinned` (GitLab), `unpinned-library`
+  (Jenkins), `unpinned-repository-resource` (Azure).
+- R4 `oidc-untrusted`.
+- R5 `overprovisioned-secrets`, `unredacted-secrets`, `debug-logging`.
+- R6 `cache-poisoning`.
+- **R7 Unsound conditions** (new family): `unsound-condition`,
+  `spoofable-bot-check`, `unsound-contains`.
+- `parse-error` is now a catalogued check (R0).
+- Every check has a catalog entry with OWASP CI/CD and CWE mappings.
+
+### Adoption
+- **`.portcullis.yml`** with `exclude`, `disable`, `platforms`,
+  `trusted-actions`, `fail-on`, `baseline`, `format`, `out`. Unknown keys are
+  errors.
+- `--exclude`, `--disable` (rule or check), `--config` / `--no-config`.
+- **Baselines** (`--write-baseline`, `--baseline`) based on line-independent
+  finding fingerprints, which are also published as SARIF
+  `partialFingerprints`.
+- Inline suppressions accept check kinds (`ignore[pwn-request]`) as well as
+  rule ids.
+- **`portcullis fix`**: verified autofix for `credential-persistence`,
+  `expression-injection`, and with `--unsafe` also `missing-permissions`.
+  `--write` applies the fixes and `--check` gates CI.
+- **`portcullis explain <check|rule>`**, `rules list --checks`,
+  `--version`.
+- `--fail-on-attack-path`.
+
+### Outputs and integrations
+- New formats: `github` (workflow annotations) and `gitlab` (Code Quality).
+  `--format` takes a comma list, plus `all` and `none`.
+- HTML: grade badge, attack-path chain cards, per-file scores, and a
+  baselined section. Markdown: grade, attack paths and a baseline note.
+- SARIF: one rule per check with OWASP and CWE tags and
+  `security-severity`; attack paths as results with `codeFlows`.
+- **GitHub Action** (`action.yml`): annotations, job summary, SARIF upload,
+  and outputs `score`, `grade`, `findings`, `attack-paths`, `sarif`.
+- **pre-commit hook**, **Dockerfile**, **GitLab CI template**.
+
+### Fixes
+- The release workflow never published: its `if: env.PYPI_API_TOKEN` read
+  a variable that was only defined on the step. Publishing now uses PyPI
+  Trusted Publishing (OIDC) in a dedicated `pypi` environment.
+- Console output no longer crashes on legacy Windows code pages (annotations,
+  `explain`, `rules list`).
+- `issue_comment` workflows checking out `refs/pull/N/head` were not detected
+  as `pwn-request`.
+- All workflow actions were updated to current SHA pins.
+
+### Quality
+- 337 tests, 96% coverage. CI enforces a 90% coverage floor, tests on
+  Windows, smoke-tests the Action, and requires a 100/100 self-scan.
+- Validated on 163 real pipeline files from 11 projects (see
+  `docs/benchmarks/evaluation.md`).
+
+### Packaging and product hardening (since 0.1.0)
+
+#### Packaging
 - **`src/` layout** (`src/portcullis/`) — the standard package layout that
   prevents accidental imports of the working tree instead of the installed
   package. `pip install .` / `pip install -e .` unchanged for users.
@@ -15,12 +118,12 @@ Turned the project into a production-shaped, installable Python package.
 - Added `requirements.txt` / `requirements-dev.txt` (mirroring pyproject),
   richer `[project.urls]`, and a `docs` extra (`mkdocs-material`).
 
-### Observability
+#### Observability
 - **Logging** (`portcullis.logging_config`): stderr, silent by default,
   `-v`/`-vv` for INFO/DEBUG. As a library it never configures the host app's
   logging. Console summary made ASCII-safe for legacy Windows terminals.
 
-### Project scaffolding
+#### Project scaffolding
 - `examples/` — runnable example repos (vulnerable + clean), a Python-API
   script, and a copy-paste CI-gate workflow.
 - **MkDocs Material** documentation site (`mkdocs.yml` + `docs/*.md`), buildable

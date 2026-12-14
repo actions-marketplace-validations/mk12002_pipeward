@@ -25,7 +25,7 @@ def _schema():
     return json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
 
 
-@pytest.mark.parametrize("fixture", ["github", "gitlab", "jenkins", "clean"])
+@pytest.mark.parametrize("fixture", ["github", "gitlab", "jenkins", "clean", "azure", "chain"])
 def test_sarif_validates_against_official_schema(fixture):
     sarif = json.loads(emit_sarif(scan_fixture(fixture)))
     # raises jsonschema.ValidationError if the output is not spec-compliant

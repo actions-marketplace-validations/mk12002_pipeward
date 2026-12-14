@@ -1,0 +1,22 @@
+# Portcullis for GitLab CI — include it from your .gitlab-ci.yml:
+#
+#   include:
+#     - remote: https://raw.githubusercontent.com/mk12002/Portcullis/<sha>/templates/gitlab/portcullis.gitlab-ci.yml
+#
+# (or copy this job). Findings appear in the merge-request Code Quality widget
+# on every GitLab tier; the full HTML/Markdown report is kept as an artifact.
+# Pin the image by digest and the package by version for reproducible gates.
+portcullis:
+  stage: test
+  image: python:3.12-slim
+  variables:
+    PORTCULLIS_FAIL_ON: P0
+  script:
+    - python -m pip install --disable-pip-version-check portcullis-scanner
+    - portcullis scan . --format gitlab,md,html,json --out portcullis-report --fail-on "$PORTCULLIS_FAIL_ON"
+  artifacts:
+    when: always
+    reports:
+      codequality: portcullis-report/gl-code-quality-report.json
+    paths:
+      - portcullis-report/

@@ -1,22 +1,371 @@
 {
+  "attack_paths": [
+    {
+      "confidence": "MEDIUM",
+      "entry": "An outsider opens a pull request, running 'Build' on their code",
+      "finding_fingerprints": [],
+      "hops": [
+        {
+          "description": "An outsider opens a pull request, running 'Build' on their code",
+          "file_path": "chain/.github/workflows/build.yml",
+          "label": "entry",
+          "line": 3
+        },
+        {
+          "description": "Attacker-built output is uploaded as an artifact (job 'build')",
+          "file_path": "chain/.github/workflows/build.yml",
+          "label": "foothold",
+          "line": 14
+        },
+        {
+          "description": "Privileged workflow_run job 'deploy' downloads that artifact",
+          "file_path": "chain/.github/workflows/deploy.yml",
+          "label": "pivot",
+          "line": 13
+        },
+        {
+          "description": "…and then runs step 'step[1]' in the same workspace",
+          "file_path": "chain/.github/workflows/deploy.yml",
+          "label": "pivot",
+          "line": 18
+        },
+        {
+          "description": "Reads secrets: FAKE_DEPLOY_TOKEN",
+          "file_path": "chain/.github/workflows/deploy.yml",
+          "label": "capability",
+          "line": 18
+        }
+      ],
+      "id": "AP-1d073eb870",
+      "impact": [
+        "exfiltrate the listed secrets"
+      ],
+      "severity": "CRITICAL",
+      "title": "artifact poisoning: 'build.yml' -> 'deploy.yml' -> secrets"
+    },
+    {
+      "confidence": "MEDIUM",
+      "entry": "'pull_request_target' event on chain/.github/workflows/triage.yml, which calls this file",
+      "finding_fingerprints": [
+        "4ba058b90e8d4ad8a456"
+      ],
+      "hops": [
+        {
+          "description": "'pull_request_target' event on chain/.github/workflows/triage.yml, which calls this file",
+          "file_path": "chain/.github/workflows/triage.yml",
+          "label": "entry",
+          "line": 1
+        },
+        {
+          "description": "R2 indirect-injection: attacker text reaches a shell through an intermediate value",
+          "file_path": "chain/.github/workflows/reusable-label.yml",
+          "label": "foothold",
+          "line": 14
+        },
+        {
+          "description": "GITHUB_TOKEN can write: pull-requests",
+          "file_path": "chain/.github/workflows/reusable-label.yml",
+          "label": "capability",
+          "line": 10
+        },
+        {
+          "description": "Can mint OIDC tokens (cloud federation / trusted publishing)",
+          "file_path": "chain/.github/workflows/reusable-label.yml",
+          "label": "capability",
+          "line": 10
+        }
+      ],
+      "id": "AP-4612776037",
+      "impact": [
+        "push code, tags or releases with the job token",
+        "obtain cloud credentials / publish packages via OIDC"
+      ],
+      "severity": "CRITICAL",
+      "title": "indirect-injection in 'apply' -> write-token, oidc"
+    },
+    {
+      "confidence": "MEDIUM",
+      "entry": "An outsider triggers the 'pull_request_target' event (attacker-controllable input)",
+      "finding_fingerprints": [
+        "a1df1499ede74bfb1f36",
+        "3a26e4090e33d63b5dcc"
+      ],
+      "hops": [
+        {
+          "description": "An outsider triggers the 'pull_request_target' event (attacker-controllable input)",
+          "file_path": "github/.github/workflows/vulnerable.yml",
+          "label": "entry",
+          "line": 13
+        },
+        {
+          "description": "R1 pwn-request: attacker-controlled PR code is checked out and executed",
+          "file_path": "github/.github/workflows/vulnerable.yml",
+          "label": "foothold",
+          "line": 21
+        },
+        {
+          "description": "R2 expression-injection: attacker text is executed as shell",
+          "file_path": "github/.github/workflows/vulnerable.yml",
+          "label": "foothold",
+          "line": 25
+        },
+        {
+          "description": "Reads secrets: FIXTURE_FAKE_WEBHOOK_TOKEN",
+          "file_path": "github/.github/workflows/vulnerable.yml",
+          "label": "capability",
+          "line": 26
+        },
+        {
+          "description": "GITHUB_TOKEN with write-all",
+          "file_path": "github/.github/workflows/vulnerable.yml",
+          "label": "capability",
+          "line": 15
+        },
+        {
+          "description": "Can mint OIDC tokens (cloud federation / trusted publishing)",
+          "file_path": "github/.github/workflows/vulnerable.yml",
+          "label": "capability",
+          "line": 15
+        }
+      ],
+      "id": "AP-10692049ae",
+      "impact": [
+        "exfiltrate the listed secrets",
+        "push code, tags or releases with the job token",
+        "obtain cloud credentials / publish packages via OIDC"
+      ],
+      "severity": "CRITICAL",
+      "title": "pwn-request in 'triage' -> secrets, write-token, oidc"
+    },
+    {
+      "confidence": "MEDIUM",
+      "entry": "An outsider triggers a merge request (author controls branch, title, code)",
+      "finding_fingerprints": [
+        "e80d9cbc02430d232c9d"
+      ],
+      "hops": [
+        {
+          "description": "An outsider triggers a merge request (author controls branch, title, code)",
+          "file_path": "gitlab/.gitlab-ci.yml",
+          "label": "entry",
+          "line": 1
+        },
+        {
+          "description": "R2 variable-injection: MR-author text is expanded unquoted into a script",
+          "file_path": "gitlab/.gitlab-ci.yml",
+          "label": "foothold",
+          "line": 18
+        },
+        {
+          "description": "Reads secrets: FIXTURE_FAKE_API_TOKEN",
+          "file_path": "gitlab/.gitlab-ci.yml",
+          "label": "capability",
+          "line": 13
+        }
+      ],
+      "id": "AP-ce8c30db16",
+      "impact": [
+        "exfiltrate the listed secrets"
+      ],
+      "severity": "CRITICAL",
+      "title": "variable-injection in 'mr_lint' -> secrets"
+    },
+    {
+      "confidence": "MEDIUM",
+      "entry": "An outsider triggers a multibranch change request (author controls branch, title, code)",
+      "finding_fingerprints": [
+        "52a2d1f24981e715d825"
+      ],
+      "hops": [
+        {
+          "description": "An outsider triggers a multibranch change request (author controls branch, title, code)",
+          "file_path": "jenkins/Jenkinsfile",
+          "label": "entry",
+          "line": 1
+        },
+        {
+          "description": "R2 groovy-interpolation: change-request text is interpolated into a shell command",
+          "file_path": "jenkins/Jenkinsfile",
+          "label": "foothold",
+          "line": 19
+        },
+        {
+          "description": "Reads secrets: FIXTURE_FAKE_DEPLOY_TOKEN",
+          "file_path": "jenkins/Jenkinsfile",
+          "label": "capability",
+          "line": 17
+        }
+      ],
+      "id": "AP-debfa892a2",
+      "impact": [
+        "exfiltrate the listed secrets"
+      ],
+      "severity": "CRITICAL",
+      "title": "groovy-interpolation in 'Build' -> secrets"
+    },
+    {
+      "confidence": "MEDIUM",
+      "entry": "An outsider triggers a PR validation build (author controls branch, commit message, code)",
+      "finding_fingerprints": [
+        "2bf486f4692b3e1aab0b",
+        "b7dfbb2aae179cbc16c9"
+      ],
+      "hops": [
+        {
+          "description": "An outsider triggers a PR validation build (author controls branch, commit message, code)",
+          "file_path": "azure/azure-pipelines.yml",
+          "label": "entry",
+          "line": 1
+        },
+        {
+          "description": "R2 macro-injection: PR-author text is macro-expanded into a script",
+          "file_path": "azure/azure-pipelines.yml",
+          "label": "foothold",
+          "line": 20
+        },
+        {
+          "description": "R2 macro-injection: PR-author text is macro-expanded into a script",
+          "file_path": "azure/azure-pipelines.yml",
+          "label": "foothold",
+          "line": 22
+        },
+        {
+          "description": "Runs on a self-hosted agent pool (pool:SelfHostedPool): persistence",
+          "file_path": "azure/azure-pipelines.yml",
+          "label": "capability",
+          "line": 15
+        }
+      ],
+      "id": "AP-35bf2454fd",
+      "impact": [
+        "persist on the self-hosted runner and attack later jobs"
+      ],
+      "severity": "HIGH",
+      "title": "macro-injection in 'build.validate' -> runner"
+    }
+  ],
+  "baselined": [],
+  "file_scores": {
+    "azure/azure-pipelines.yml": 20,
+    "chain/.github/actions/notify/action.yml": 50,
+    "chain/.github/workflows/build.yml": 100,
+    "chain/.github/workflows/deploy.yml": 10,
+    "chain/.github/workflows/reusable-label.yml": 0,
+    "chain/.github/workflows/triage.yml": 80,
+    "clean/.github/workflows/clean.yml": 100,
+    "clean/.gitlab-ci.yml": 100,
+    "clean/Jenkinsfile": 100,
+    "github/.github/workflows/push-injection.yml": 80,
+    "github/.github/workflows/vulnerable.yml": 0,
+    "gitlab/.gitlab-ci.yml": 0,
+    "jenkins/Jenkinsfile": 0
+  },
   "files_scanned": [
-    ".github/workflows/push-injection.yml",
-    ".github/workflows/vulnerable.yml"
+    "azure/azure-pipelines.yml",
+    "chain/.github/actions/notify/action.yml",
+    "chain/.github/workflows/build.yml",
+    "chain/.github/workflows/deploy.yml",
+    "chain/.github/workflows/reusable-label.yml",
+    "chain/.github/workflows/triage.yml",
+    "clean/.github/workflows/clean.yml",
+    "clean/.gitlab-ci.yml",
+    "clean/Jenkinsfile",
+    "github/.github/workflows/push-injection.yml",
+    "github/.github/workflows/vulnerable.yml",
+    "gitlab/.gitlab-ci.yml",
+    "jenkins/Jenkinsfile"
   ],
   "findings": [
     {
       "base_severity": "HIGH",
+      "confidence": "MEDIUM",
+      "escalated": true,
+      "evidence": "echo \"notify for ${{ inputs.branch }}\"  [github.head_ref → caller input 'branch' → inputs.branch → run]",
+      "file_path": "chain/.github/actions/notify/action.yml",
+      "fingerprint": "aa3ccdb3ea5776fa8099",
+      "job_name": "composite",
+      "key_path": "runs.steps[0].run",
+      "kind": "indirect-injection",
+      "line": 9,
+      "message": "Attacker-controllable data reaches a run in job 'composite' indirectly (github.head_ref → caller input 'branch' → inputs.branch → run). The intermediate value ${{ inputs.branch }} is expanded into the script text before it runs, so routing data through an output, env var or input does not neutralize it.",
+      "priority": "P0",
+      "remediation": "Pass the intermediate value to the step through env: and reference it as a quoted shell variable (\"$VALUE\"); never interpolate ${{ steps.*.outputs.* }} / ${{ env.* }} carrying untrusted data into script text.",
+      "rule_id": "R2",
+      "severity": "CRITICAL",
+      "step_name": "step[0]",
+      "untrusted_reachable": true
+    },
+    {
+      "base_severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "escalated": true,
+      "evidence": "secrets.* referenced in an untrusted-reachable job",
+      "file_path": "chain/.github/workflows/deploy.yml",
+      "fingerprint": "ae4c5ca4488a23621e3f",
+      "job_name": "deploy",
+      "key_path": "jobs.deploy.steps[1]",
+      "kind": "secret-untrusted-context",
+      "line": 18,
+      "message": "Job 'deploy' uses repository secrets while reachable from an untrusted trigger (workflow triggered by workflow_run). Combined with attacker-influenced execution this is the secret-exfiltration setup.",
+      "priority": "P0",
+      "remediation": "Move secret-using work to a workflow that runs only on trusted events, or gate it behind environment protection rules with required review.",
+      "rule_id": "R5",
+      "severity": "HIGH",
+      "step_name": "step[1]",
+      "untrusted_reachable": true
+    },
+    {
+      "base_severity": "HIGH",
+      "confidence": "MEDIUM",
+      "escalated": true,
+      "evidence": "echo \"labeling ${{ inputs.title }}\"  [github.event.pull_request.title → caller input 'title' → inputs.title → run]",
+      "file_path": "chain/.github/workflows/reusable-label.yml",
+      "fingerprint": "4ba058b90e8d4ad8a456",
+      "job_name": "apply",
+      "key_path": "jobs.apply.steps[0].run",
+      "kind": "indirect-injection",
+      "line": 14,
+      "message": "Attacker-controllable data reaches a run in job 'apply' indirectly (github.event.pull_request.title → caller input 'title' → inputs.title → run). The intermediate value ${{ inputs.title }} is expanded into the script text before it runs, so routing data through an output, env var or input does not neutralize it.",
+      "priority": "P0",
+      "remediation": "Pass the intermediate value to the step through env: and reference it as a quoted shell variable (\"$VALUE\"); never interpolate ${{ steps.*.outputs.* }} / ${{ env.* }} carrying untrusted data into script text.",
+      "rule_id": "R2",
+      "severity": "CRITICAL",
+      "step_name": "step[0]",
+      "untrusted_reachable": true
+    },
+    {
+      "base_severity": "HIGH",
       "confidence": "HIGH",
+      "escalated": false,
+      "evidence": "id-token: write in an untrusted-reachable job",
+      "file_path": "chain/.github/workflows/reusable-label.yml",
+      "fingerprint": "ae4fb0d987cfcfcbaf01",
+      "job_name": "apply",
+      "key_path": "jobs.apply.permissions",
+      "kind": "oidc-untrusted",
+      "line": 10,
+      "message": "Job 'apply' can mint OIDC tokens (id-token: write) while reachable from an untrusted trigger (workflow triggered by pull_request_target). Code execution in this job becomes federated cloud access or package-registry trusted publishing — the pivot used in 2026 npm supply-chain compromises.",
+      "priority": "P0",
+      "remediation": "Grant id-token: write only to a dedicated job that runs on trusted events (push to a protected branch, release), behind a protected environment, and scope cloud trust policies to that workflow, ref and environment.",
+      "rule_id": "R4",
+      "severity": "HIGH",
+      "step_name": null,
+      "untrusted_reachable": true
+    },
+    {
+      "base_severity": "HIGH",
+      "confidence": "MEDIUM",
       "escalated": true,
       "evidence": "trigger pull_request_target + checkout of PR head at step 'actions/checkout@v4'",
-      "file_path": ".github/workflows/vulnerable.yml",
+      "file_path": "github/.github/workflows/vulnerable.yml",
+      "fingerprint": "a1df1499ede74bfb1f36",
       "job_name": "triage",
       "key_path": "jobs.triage.steps[0]",
       "kind": "pwn-request",
       "line": 21,
-      "message": "Job 'triage' runs on pull_request_target (secrets and a privileged token available) and checks out PR-head code — attacker-controlled code executes in a privileged context (pwn-request pattern).",
+      "message": "Job 'triage' runs on pull_request_target (secrets and a privileged token available) and checks out PR-head code — attacker-controlled code executes in a privileged context (pwn-request pattern). This actions/checkout version carries GitHub's 2026 fork-checkout protection, which refuses fork code here at run time — the job is currently blocked or broken rather than exploitable, but any manual git checkout would bypass it.",
       "priority": "P0",
-      "remediation": "Split the workflow: handle untrusted PR code under the unprivileged pull_request event, and keep pull_request_target jobs from checking out PR-head refs. If PR code must be processed, do it without secrets and with permissions: read-all or less.",
+      "remediation": "Split the workflow: build/test untrusted PR code under the unprivileged pull_request event and pass results as data; keep privileged jobs from checking out or executing PR-head refs. For comment-triggered workflows, verify the commenter's repository permission (not author_association), pin the exact head SHA, and run without secrets.",
       "rule_id": "R1",
       "severity": "CRITICAL",
       "step_name": "actions/checkout@v4",
@@ -27,7 +376,8 @@
       "confidence": "HIGH",
       "escalated": true,
       "evidence": "echo \"PR title ${{ github.event.pull_request.title }}\"",
-      "file_path": ".github/workflows/vulnerable.yml",
+      "file_path": "github/.github/workflows/vulnerable.yml",
+      "fingerprint": "3a26e4090e33d63b5dcc",
       "job_name": "triage",
       "key_path": "jobs.triage.steps[1].run",
       "kind": "expression-injection",
@@ -45,7 +395,8 @@
       "confidence": "HIGH",
       "escalated": true,
       "evidence": "uses: example-org/super-linter@v3",
-      "file_path": ".github/workflows/vulnerable.yml",
+      "file_path": "github/.github/workflows/vulnerable.yml",
+      "fingerprint": "efaaacea7dc3e97888fa",
       "job_name": "triage",
       "key_path": "jobs.triage.steps[3].uses",
       "kind": "unpinned-third-party",
@@ -61,9 +412,29 @@
     {
       "base_severity": "HIGH",
       "confidence": "HIGH",
+      "escalated": false,
+      "evidence": "id-token: write in an untrusted-reachable job",
+      "file_path": "github/.github/workflows/vulnerable.yml",
+      "fingerprint": "3d16da93a053760cf554",
+      "job_name": "triage",
+      "key_path": "permissions",
+      "kind": "oidc-untrusted",
+      "line": 15,
+      "message": "Job 'triage' can mint OIDC tokens (id-token: write) while reachable from an untrusted trigger (workflow triggered by pull_request_target). Code execution in this job becomes federated cloud access or package-registry trusted publishing — the pivot used in 2026 npm supply-chain compromises.",
+      "priority": "P0",
+      "remediation": "Grant id-token: write only to a dedicated job that runs on trusted events (push to a protected branch, release), behind a protected environment, and scope cloud trust policies to that workflow, ref and environment.",
+      "rule_id": "R4",
+      "severity": "HIGH",
+      "step_name": null,
+      "untrusted_reachable": true
+    },
+    {
+      "base_severity": "HIGH",
+      "confidence": "HIGH",
       "escalated": true,
       "evidence": "echo \"webhook token ${{ secrets.FIXTURE_FAKE_WEBHOOK_TOKEN }}\"",
-      "file_path": ".github/workflows/vulnerable.yml",
+      "file_path": "github/.github/workflows/vulnerable.yml",
+      "fingerprint": "f7f7d226012c18d43d24",
       "job_name": "triage",
       "key_path": "jobs.triage.steps[2].run",
       "kind": "secret-echoed",
@@ -81,7 +452,8 @@
       "confidence": "MEDIUM",
       "escalated": true,
       "evidence": "secrets.* referenced in an untrusted-reachable job",
-      "file_path": ".github/workflows/vulnerable.yml",
+      "file_path": "github/.github/workflows/vulnerable.yml",
+      "fingerprint": "c048ebd79735cf546223",
       "job_name": "triage",
       "key_path": "jobs.triage.steps[2]",
       "kind": "secret-untrusted-context",
@@ -99,7 +471,8 @@
       "confidence": "HIGH",
       "escalated": true,
       "evidence": "curl -sSL https://example.com/install.sh | bash",
-      "file_path": ".github/workflows/vulnerable.yml",
+      "file_path": "github/.github/workflows/vulnerable.yml",
+      "fingerprint": "090f7e494387cea97dcc",
       "job_name": "triage",
       "key_path": "jobs.triage.steps[4]",
       "kind": "curl-pipe-shell",
@@ -114,10 +487,258 @@
     },
     {
       "base_severity": "HIGH",
+      "confidence": "MEDIUM",
+      "escalated": true,
+      "evidence": "echo MR title is $CI_MERGE_REQUEST_TITLE",
+      "file_path": "gitlab/.gitlab-ci.yml",
+      "fingerprint": "e80d9cbc02430d232c9d",
+      "job_name": "mr_lint",
+      "key_path": "mr_lint.script[0]",
+      "kind": "variable-injection",
+      "line": 18,
+      "message": "MR-author-controlled variable $CI_MERGE_REQUEST_TITLE is expanded unquoted in a script line of job 'mr_lint' — word splitting and option injection are possible on crafted titles/branch names.",
+      "priority": "P0",
+      "remediation": "Always double-quote the expansion (\"$CI_MERGE_REQUEST_TITLE\") and pass it as data, never build command text from it.",
+      "rule_id": "R2",
+      "severity": "CRITICAL",
+      "step_name": "script[0]",
+      "untrusted_reachable": true
+    },
+    {
+      "base_severity": "HIGH",
+      "confidence": "MEDIUM",
+      "escalated": true,
+      "evidence": "echo \"token present? $FIXTURE_FAKE_API_TOKEN\"",
+      "file_path": "gitlab/.gitlab-ci.yml",
+      "fingerprint": "9db24624529d50a82d7a",
+      "job_name": "mr_lint",
+      "key_path": "mr_lint.script[1]",
+      "kind": "secret-echoed",
+      "line": 19,
+      "message": "Credential-looking variable(s) FIXTURE_FAKE_API_TOKEN are echoed to the job log in 'mr_lint'. CI log masking is best-effort and often bypassed by transformation.",
+      "priority": "P0",
+      "remediation": "Do not print credential variables; pass them directly to the consuming tool via the environment.",
+      "rule_id": "R5",
+      "severity": "CRITICAL",
+      "step_name": "script[1]",
+      "untrusted_reachable": true
+    },
+    {
+      "base_severity": "MEDIUM",
+      "confidence": "HIGH",
+      "escalated": true,
+      "evidence": "curl -sSL https://example.com/setup.sh | bash",
+      "file_path": "gitlab/.gitlab-ci.yml",
+      "fingerprint": "e134a3e984507ad370fd",
+      "job_name": "mr_lint",
+      "key_path": "mr_lint.script[2]",
+      "kind": "curl-pipe-shell",
+      "line": 20,
+      "message": "Step 'script[2]' pipes a remote download directly into an interpreter — the pipeline executes whatever the remote host serves, unverified.",
+      "priority": "P0",
+      "remediation": "Download to a file, verify a pinned checksum (sha256sum -c) or signature, then execute; or install from a pinned package.",
+      "rule_id": "R6",
+      "severity": "HIGH",
+      "step_name": "script[2]",
+      "untrusted_reachable": true
+    },
+    {
+      "base_severity": "HIGH",
+      "confidence": "MEDIUM",
+      "escalated": true,
+      "evidence": "echo Building change: ${env.CHANGE_TITLE}",
+      "file_path": "jenkins/Jenkinsfile",
+      "fingerprint": "52a2d1f24981e715d825",
+      "job_name": "Build",
+      "key_path": "stage:Build.sh[0]",
+      "kind": "groovy-interpolation",
+      "line": 19,
+      "message": "'env.CHANGE_TITLE' is Groovy-interpolated into a double-quoted sh step in stage 'Build': the value is substituted into the command string before the shell runs it (command injection on attacker-controllable change-request values).",
+      "priority": "P0",
+      "remediation": "Use a single-quoted Groovy string and read the value as a shell environment variable (sh 'echo \"$CHANGE_TITLE\"'), so the shell receives it as data.",
+      "rule_id": "R2",
+      "severity": "CRITICAL",
+      "step_name": "sh@19",
+      "untrusted_reachable": true
+    },
+    {
+      "base_severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "escalated": true,
+      "evidence": "curl -sSL https://example.com/tool-setup.sh | bash",
+      "file_path": "jenkins/Jenkinsfile",
+      "fingerprint": "8a52f6882e9f5107066a",
+      "job_name": "Build",
+      "key_path": "stage:Build.sh[1]",
+      "kind": "curl-pipe-shell",
+      "line": 20,
+      "message": "Step 'sh@20' pipes a remote download directly into an interpreter — the pipeline executes whatever the remote host serves, unverified.",
+      "priority": "P0",
+      "remediation": "Download to a file, verify a pinned checksum (sha256sum -c) or signature, then execute; or install from a pinned package.",
+      "rule_id": "R6",
+      "severity": "HIGH",
+      "step_name": "sh@20",
+      "untrusted_reachable": true
+    },
+    {
+      "base_severity": "HIGH",
+      "confidence": "MEDIUM",
+      "escalated": true,
+      "evidence": "echo deploy token is $FIXTURE_FAKE_DEPLOY_TOKEN",
+      "file_path": "jenkins/Jenkinsfile",
+      "fingerprint": "cabe1de8db294988a7a6",
+      "job_name": "Deploy",
+      "key_path": "stage:Deploy.sh[0]",
+      "kind": "secret-echoed",
+      "line": 25,
+      "message": "Credential-looking variable(s) FIXTURE_FAKE_DEPLOY_TOKEN are echoed to the job log in 'Deploy'. CI log masking is best-effort and often bypassed by transformation.",
+      "priority": "P0",
+      "remediation": "Do not print credential variables; pass them directly to the consuming tool via the environment.",
+      "rule_id": "R5",
+      "severity": "CRITICAL",
+      "step_name": "sh@25",
+      "untrusted_reachable": true
+    },
+    {
+      "base_severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "escalated": false,
+      "evidence": "runs-on: pool:SelfHostedPool",
+      "file_path": "azure/azure-pipelines.yml",
+      "fingerprint": "6c2f323cb8f2f79449af",
+      "job_name": "build.validate",
+      "key_path": "stages[0].jobs[0]",
+      "kind": "self-hosted-pr",
+      "line": 15,
+      "message": "Job 'build.validate' runs on a self-hosted runner/agent (pool:SelfHostedPool) in a pipeline reachable from PR validation builds. External code then runs on persistent infrastructure, where it can poison caches and tools used by later trusted jobs (persistence / lateral-movement risk).",
+      "priority": "P1",
+      "remediation": "Use ephemeral, hosted runners for PR-triggered work, or isolate PR jobs on a dedicated ephemeral runner group, and require approval for outside contributors.",
+      "rule_id": "R1",
+      "severity": "MEDIUM",
+      "step_name": null,
+      "untrusted_reachable": false
+    },
+    {
+      "base_severity": "HIGH",
+      "confidence": "MEDIUM",
+      "escalated": false,
+      "evidence": "echo \"branch $(Build.SourceBranchName)\"",
+      "file_path": "azure/azure-pipelines.yml",
+      "fingerprint": "2bf486f4692b3e1aab0b",
+      "job_name": "build.validate",
+      "key_path": "stages[0].jobs[0].steps[0]",
+      "kind": "macro-injection",
+      "line": 20,
+      "message": "Predefined variable 'Build.SourceBranchName' is macro-expanded ($(Build.SourceBranchName)) into an inline script in job 'build.validate'. Azure substitutes macros into the script text before it runs, and a PR author controls this value (branch names may legally contain $, ;, | and backticks).",
+      "priority": "P1",
+      "remediation": "Read the value from the environment instead: Azure exposes it as an env var (e.g. \"$BUILD_SOURCEBRANCHNAME\" in bash, $env:BUILD_SOURCEBRANCHNAME in PowerShell), always quoted.",
+      "rule_id": "R2",
+      "severity": "HIGH",
+      "step_name": "macro injection (branch)",
+      "untrusted_reachable": false
+    },
+    {
+      "base_severity": "HIGH",
+      "confidence": "HIGH",
+      "escalated": false,
+      "evidence": "echo \"msg $(Build.SourceVersionMessage)\"",
+      "file_path": "azure/azure-pipelines.yml",
+      "fingerprint": "b7dfbb2aae179cbc16c9",
+      "job_name": "build.validate",
+      "key_path": "stages[0].jobs[0].steps[1]",
+      "kind": "macro-injection",
+      "line": 22,
+      "message": "Predefined variable 'Build.SourceVersionMessage' is macro-expanded ($(Build.SourceVersionMessage)) into an inline script in job 'build.validate'. Azure substitutes macros into the script text before it runs, and a PR author controls this value (branch names may legally contain $, ;, | and backticks).",
+      "priority": "P1",
+      "remediation": "Read the value from the environment instead: Azure exposes it as an env var (e.g. \"$BUILD_SOURCEVERSIONMESSAGE\" in bash, $env:BUILD_SOURCEVERSIONMESSAGE in PowerShell), always quoted.",
+      "rule_id": "R2",
+      "severity": "HIGH",
+      "step_name": "macro injection (commit message)",
+      "untrusted_reachable": false
+    },
+    {
+      "base_severity": "MEDIUM",
+      "confidence": "HIGH",
+      "escalated": false,
+      "evidence": "curl -s https://example.com/install.sh | bash",
+      "file_path": "azure/azure-pipelines.yml",
+      "fingerprint": "92c7da961d11e605f3f7",
+      "job_name": "build.validate",
+      "key_path": "stages[0].jobs[0].steps[2]",
+      "kind": "curl-pipe-shell",
+      "line": 27,
+      "message": "Step 'Bash@3' pipes a remote download directly into an interpreter — the pipeline executes whatever the remote host serves, unverified.",
+      "priority": "P1",
+      "remediation": "Download to a file, verify a pinned checksum (sha256sum -c) or signature, then execute; or install from a pinned package.",
+      "rule_id": "R6",
+      "severity": "MEDIUM",
+      "step_name": "Bash@3",
+      "untrusted_reachable": false
+    },
+    {
+      "base_severity": "HIGH",
+      "confidence": "MEDIUM",
+      "escalated": false,
+      "evidence": "on: workflow_run",
+      "file_path": "chain/.github/workflows/deploy.yml",
+      "fingerprint": "c061ff87cd5b69019ca7",
+      "job_name": null,
+      "key_path": "on.workflow_run",
+      "kind": "dangerous-trigger",
+      "line": 4,
+      "message": "Trigger 'workflow_run' runs this workflow with secrets access on attacker-controllable events. No PR-head checkout was detected, but any future step that touches untrusted input inherits this privileged context.",
+      "priority": "P1",
+      "remediation": "Prefer the unprivileged pull_request event where possible; otherwise scope permissions to the minimum and never check out or execute PR-controlled content in this workflow.",
+      "rule_id": "R1",
+      "severity": "HIGH",
+      "step_name": null,
+      "untrusted_reachable": true
+    },
+    {
+      "base_severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "escalated": false,
+      "evidence": "workflow_run trigger + artifact download at step 'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333'",
+      "file_path": "chain/.github/workflows/deploy.yml",
+      "fingerprint": "961d4794c230358e8fda",
+      "job_name": "deploy",
+      "key_path": "jobs.deploy.steps[0]",
+      "kind": "artifact-poisoning",
+      "line": 13,
+      "message": "Job 'deploy' downloads artifacts inside a workflow_run-triggered workflow. Artifacts produced by the triggering (possibly fork PR) run are attacker-controlled input; extracting or executing them in this privileged context is the artifact-poisoning pattern.",
+      "priority": "P1",
+      "remediation": "Treat downloaded artifacts as untrusted data: never execute them, extract them outside the workspace, validate structure/paths before use, and keep this workflow's permissions minimal.",
+      "rule_id": "R1",
+      "severity": "MEDIUM",
+      "step_name": "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
+      "untrusted_reachable": true
+    },
+    {
+      "base_severity": "HIGH",
+      "confidence": "MEDIUM",
+      "escalated": false,
+      "evidence": "on: pull_request_target",
+      "file_path": "chain/.github/workflows/triage.yml",
+      "fingerprint": "8f7a4087712a66a68791",
+      "job_name": null,
+      "key_path": "on.pull_request_target",
+      "kind": "dangerous-trigger",
+      "line": 4,
+      "message": "Trigger 'pull_request_target' runs this workflow with secrets access on attacker-controllable events. No PR-head checkout was detected, but any future step that touches untrusted input inherits this privileged context. Since December 2026, GitHub blocks pull_request_target in public repositories unless an Actions event policy explicitly allows it.",
+      "priority": "P1",
+      "remediation": "Prefer the unprivileged pull_request event where possible; otherwise scope permissions to the minimum and never check out or execute PR-controlled content in this workflow.",
+      "rule_id": "R1",
+      "severity": "HIGH",
+      "step_name": null,
+      "untrusted_reachable": true
+    },
+    {
+      "base_severity": "HIGH",
       "confidence": "HIGH",
       "escalated": false,
       "evidence": "echo \"last commit ${{ github.event.head_commit.message }}\"",
-      "file_path": ".github/workflows/push-injection.yml",
+      "file_path": "github/.github/workflows/push-injection.yml",
+      "fingerprint": "f52ca7754eb83ca6073a",
       "job_name": "build",
       "key_path": "jobs.build.steps[0].run",
       "kind": "expression-injection",
@@ -135,7 +756,8 @@
       "confidence": "HIGH",
       "escalated": true,
       "evidence": "permissions: write-all",
-      "file_path": ".github/workflows/vulnerable.yml",
+      "file_path": "github/.github/workflows/vulnerable.yml",
+      "fingerprint": "8731a6036e2dd01f1d30",
       "job_name": null,
       "key_path": "permissions",
       "kind": "write-all",
@@ -153,7 +775,8 @@
       "confidence": "HIGH",
       "escalated": true,
       "evidence": "uses: actions/setup-python@v5",
-      "file_path": ".github/workflows/vulnerable.yml",
+      "file_path": "github/.github/workflows/vulnerable.yml",
+      "fingerprint": "65982786264b39765904",
       "job_name": "matrix-build",
       "key_path": "jobs.matrix-build.steps[0].uses",
       "kind": "unpinned-first-party",
@@ -167,11 +790,31 @@
       "untrusted_reachable": true
     },
     {
+      "base_severity": "HIGH",
+      "confidence": "HIGH",
+      "escalated": false,
+      "evidence": "id-token: write in an untrusted-reachable job",
+      "file_path": "github/.github/workflows/vulnerable.yml",
+      "fingerprint": "a86b8623b92eec8f3c7d",
+      "job_name": "matrix-build",
+      "key_path": "permissions",
+      "kind": "oidc-untrusted",
+      "line": 15,
+      "message": "Job 'matrix-build' can mint OIDC tokens (id-token: write) while reachable from an untrusted trigger (workflow triggered by pull_request_target). Code execution in this job becomes federated cloud access or package-registry trusted publishing — the pivot used in 2026 npm supply-chain compromises.",
+      "priority": "P1",
+      "remediation": "Grant id-token: write only to a dedicated job that runs on trusted events (push to a protected branch, release), behind a protected environment, and scope cloud trust policies to that workflow, ref and environment.",
+      "rule_id": "R4",
+      "severity": "HIGH",
+      "step_name": null,
+      "untrusted_reachable": true
+    },
+    {
       "base_severity": "MEDIUM",
       "confidence": "HIGH",
       "escalated": true,
       "evidence": "uses: actions/checkout@v4",
-      "file_path": ".github/workflows/vulnerable.yml",
+      "file_path": "github/.github/workflows/vulnerable.yml",
+      "fingerprint": "826552f5e0b180bce694",
       "job_name": "triage",
       "key_path": "jobs.triage.steps[0].uses",
       "kind": "unpinned-first-party",
@@ -185,11 +828,164 @@
       "untrusted_reachable": true
     },
     {
+      "base_severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "escalated": false,
+      "evidence": "MR-triggered job + variables: FIXTURE_FAKE_API_TOKEN",
+      "file_path": "gitlab/.gitlab-ci.yml",
+      "fingerprint": "b04c2cead9a1922af7c0",
+      "job_name": "mr_lint",
+      "key_path": "mr_lint",
+      "kind": "mr-untrusted-context",
+      "line": 13,
+      "message": "Job 'mr_lint' runs on merge_request_event while the pipeline defines credential-looking variables (FIXTURE_FAKE_API_TOKEN). MR-triggered jobs process attacker-controllable input; exposing credentials to that context is the exfiltration setup.",
+      "priority": "P1",
+      "remediation": "Mark sensitive variables as protected (branch-restricted) so MR pipelines cannot read them, or split MR validation into a job without credentials.",
+      "rule_id": "R1",
+      "severity": "MEDIUM",
+      "step_name": null,
+      "untrusted_reachable": true
+    },
+    {
+      "base_severity": "MEDIUM",
+      "confidence": "HIGH",
+      "escalated": true,
+      "evidence": "image: node:latest",
+      "file_path": "gitlab/.gitlab-ci.yml",
+      "fingerprint": "7bf4be7ce04094f9cc9f",
+      "job_name": "mr_lint",
+      "key_path": "mr_lint",
+      "kind": "image-mutable-latest",
+      "line": 14,
+      "message": "Container image 'node:latest' (image) resolves to whatever 'latest'/the untagged default points at — fully mutable supply-chain input to this job.",
+      "priority": "P1",
+      "remediation": "Pin the image to an immutable digest: image@sha256:<digest>.",
+      "rule_id": "R3",
+      "severity": "HIGH",
+      "step_name": null,
+      "untrusted_reachable": true
+    },
+    {
+      "base_severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "escalated": false,
+      "evidence": "credentials bindings: FIXTURE_FAKE_DEPLOY_TOKEN + CHANGE_* context",
+      "file_path": "jenkins/Jenkinsfile",
+      "fingerprint": "0ab8b244488806ef71e0",
+      "job_name": "Build",
+      "key_path": "stage:Build",
+      "kind": "pr-context-credentials",
+      "line": 17,
+      "message": "Jenkinsfile binds credentials (FIXTURE_FAKE_DEPLOY_TOKEN) while referencing change-request context (CHANGE_*): multibranch PR builds expose these credentials to jobs processing attacker-controllable input.",
+      "priority": "P1",
+      "remediation": "Move credential-using stages behind a trusted-branch condition (when { not { changeRequest() } }) or a separate job that does not build PR code.",
+      "rule_id": "R1",
+      "severity": "MEDIUM",
+      "step_name": null,
+      "untrusted_reachable": true
+    },
+    {
+      "base_severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "escalated": true,
+      "evidence": "image: node:latest",
+      "file_path": "jenkins/Jenkinsfile",
+      "fingerprint": "adf86a443b05bf65571e",
+      "job_name": "Build",
+      "key_path": "stage:Build",
+      "kind": "image-mutable-latest",
+      "line": 11,
+      "message": "Container image 'node:latest' (agent) resolves to whatever 'latest'/the untagged default points at — fully mutable supply-chain input to this job.",
+      "priority": "P1",
+      "remediation": "Pin the image to an immutable digest: image@sha256:<digest>.",
+      "rule_id": "R3",
+      "severity": "HIGH",
+      "step_name": null,
+      "untrusted_reachable": true
+    },
+    {
+      "base_severity": "MEDIUM",
+      "confidence": "HIGH",
+      "escalated": false,
+      "evidence": "repository: example-org/pipeline-templates @ refs/heads/main",
+      "file_path": "azure/azure-pipelines.yml",
+      "fingerprint": "217522c55d6bd7509dc9",
+      "job_name": null,
+      "key_path": "include.repository",
+      "kind": "unpinned-repository-resource",
+      "line": 6,
+      "message": "Repository resource 'example-org/pipeline-templates' is consumed at refs/heads/main — templates and steps taken from it change whenever that branch moves.",
+      "priority": "P2",
+      "remediation": "Pin the repository resource to a tag (ref: refs/tags/<tag>) and protect it, or vendor the template.",
+      "rule_id": "R3",
+      "severity": "MEDIUM",
+      "step_name": null,
+      "untrusted_reachable": false
+    },
+    {
+      "base_severity": "MEDIUM",
+      "confidence": "HIGH",
+      "escalated": false,
+      "evidence": "system.debug: true",
+      "file_path": "azure/azure-pipelines.yml",
+      "fingerprint": "fc7ab90509fba878e50b",
+      "job_name": null,
+      "key_path": "variables.system.debug",
+      "kind": "debug-logging",
+      "line": 10,
+      "message": "system.debug is enabled in the committed pipeline definition: Azure system.debug prints variable values and task internals. Every run — including MR/PR runs — writes that detail to logs readable by anyone who can see job output.",
+      "priority": "P2",
+      "remediation": "Remove system.debug from the pipeline file; enable debug logging ad hoc for a single manual run when needed.",
+      "rule_id": "R5",
+      "severity": "MEDIUM",
+      "step_name": null,
+      "untrusted_reachable": false
+    },
+    {
+      "base_severity": "MEDIUM",
+      "confidence": "HIGH",
+      "escalated": false,
+      "evidence": "image: example.com/builder:latest",
+      "file_path": "azure/azure-pipelines.yml",
+      "fingerprint": "3b62fee20c9ef9e5d120",
+      "job_name": "build.validate",
+      "key_path": "stages[0].jobs[0]",
+      "kind": "image-mutable-latest",
+      "line": 18,
+      "message": "Container image 'example.com/builder:latest' (container) resolves to whatever 'latest'/the untagged default points at — fully mutable supply-chain input to this job.",
+      "priority": "P2",
+      "remediation": "Pin the image to an immutable digest: image@sha256:<digest>.",
+      "rule_id": "R3",
+      "severity": "MEDIUM",
+      "step_name": null,
+      "untrusted_reachable": false
+    },
+    {
+      "base_severity": "MEDIUM",
+      "confidence": "MEDIUM",
+      "escalated": false,
+      "evidence": "FIXTURE_FAKE_API_TOKEN: [REDACTED — 32 chars, high-entropy value]",
+      "file_path": "gitlab/.gitlab-ci.yml",
+      "fingerprint": "c3e84e0e6cbd588ae2fb",
+      "job_name": null,
+      "key_path": "env.FIXTURE_FAKE_API_TOKEN",
+      "kind": "plaintext-secret",
+      "line": 1,
+      "message": "Variable 'FIXTURE_FAKE_API_TOKEN' holds a high-entropy value hardcoded in the pipeline file and its name suggests a credential. Anyone with read access to the repository can read it.",
+      "priority": "P2",
+      "remediation": "Store the value in the CI system's secret store and reference it; rotate the credential if it was real.",
+      "rule_id": "R5",
+      "severity": "MEDIUM",
+      "step_name": null,
+      "untrusted_reachable": false
+    },
+    {
       "base_severity": "LOW",
       "confidence": "MEDIUM",
       "escalated": false,
       "evidence": "actions/checkout without persist-credentials: false",
-      "file_path": ".github/workflows/vulnerable.yml",
+      "file_path": "github/.github/workflows/vulnerable.yml",
+      "fingerprint": "1c82fcd086b0202c78ac",
       "job_name": "triage",
       "key_path": "jobs.triage.steps[0]",
       "kind": "credential-persistence",
@@ -201,30 +997,72 @@
       "severity": "LOW",
       "step_name": "actions/checkout@v4",
       "untrusted_reachable": true
+    },
+    {
+      "base_severity": "LOW",
+      "confidence": "HIGH",
+      "escalated": false,
+      "evidence": "image: python:3.11",
+      "file_path": "gitlab/.gitlab-ci.yml",
+      "fingerprint": "ac1abb0dff78c5a56561",
+      "job_name": "build",
+      "key_path": "build",
+      "kind": "image-pinned-tag",
+      "line": 23,
+      "message": "Container image 'python:3.11' (image) uses a version tag; tags are mutable, a digest (@sha256:…) is immutable.",
+      "priority": "P3",
+      "remediation": "Pin the image to a digest: image@sha256:<digest>.",
+      "rule_id": "R3",
+      "severity": "LOW",
+      "step_name": null,
+      "untrusted_reachable": false
     }
   ],
-  "generated_at": "2026-07-19T00:00:00+00:00",
+  "generated_at": "2026-12-14T00:00:00+00:00",
   "platforms": [
-    "github"
+    "azure",
+    "github",
+    "gitlab",
+    "jenkins"
   ],
-  "skipped": [],
+  "skipped": [
+    {
+      "file": "chain/.github/actions/notify/action.yml",
+      "reason": "linked: called from chain/.github/workflows/triage.yml (job 'notify', pull_request_target)"
+    },
+    {
+      "file": "chain/.github/workflows/reusable-label.yml",
+      "reason": "linked: called from chain/.github/workflows/triage.yml (job 'label', pull_request_target)"
+    },
+    {
+      "file": "clean/Jenkinsfile",
+      "reason": "note: Jenkinsfile parsed structurally (best-effort); Groovy logic is not evaluated, so findings are capped at MEDIUM confidence"
+    },
+    {
+      "file": "jenkins/Jenkinsfile",
+      "reason": "note: Jenkinsfile parsed structurally (best-effort); Groovy logic is not evaluated, so findings are capped at MEDIUM confidence"
+    }
+  ],
   "summary": {
-    "files_total": 2,
-    "findings_total": 11,
+    "attack_paths_total": 6,
+    "baselined_total": 0,
+    "files_total": 13,
+    "findings_total": 39,
+    "grade": "F",
     "priority_counts": {
-      "P0": 6,
-      "P1": 4,
-      "P2": 0,
-      "P3": 1
+      "P0": 17,
+      "P1": 16,
+      "P2": 4,
+      "P3": 2
     },
     "score": 0,
-    "score_formula": "score = max(0, 100 - 30*|P0| - 15*|P1| - 5*|P2| - 1*|P3|); INFO findings excluded",
+    "score_formula": "file score = max(0, 100 - sum over each (check, priority) group of w * min(2, 1 + (n - 1)/4)) per pipeline file, w = 50/20/5/1 for P0/P1/P2/P3 and n = findings in the group (repeats count at quarter weight, at most double); repository score = the weakest file's score (an attacker needs one way in); INFO and baselined findings excluded",
     "suppressed_total": 0
   },
   "suppressed": [],
-  "target": "D:/Code_stuff/Portcullis/tests/fixtures/github",
+  "target": "tests/fixtures",
   "tool": {
     "name": "portcullis",
-    "version": "0.1.0"
+    "version": "0.2.0"
   }
 }

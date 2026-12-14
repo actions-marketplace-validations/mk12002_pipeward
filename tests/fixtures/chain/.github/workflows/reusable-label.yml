@@ -1,0 +1,14 @@
+# INERT-BUT-VULNERABLE FIXTURE — reusable workflow that pastes an input into a shell.
+on:
+  workflow_call:
+    inputs:
+      title:
+        type: string
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      pull-requests: write
+    steps:
+      - run: echo "labeling ${{ inputs.title }}"

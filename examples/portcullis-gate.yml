@@ -1,6 +1,8 @@
-# Copy this job into your own .github/workflows/ to gate merges on pipeline
-# security. It fails the build if Portcullis finds any P0 (attacker-reachable
-# critical) issue. Pin the action SHAs (shown as examples) for your own repo.
+# Copy this workflow into your own .github/workflows/ to gate merges on
+# pipeline security. It fails the build on any P0 (attacker-reachable
+# critical) finding, annotates the PR diff, writes a job summary, and uploads
+# SARIF to the repository's Security tab. Replace <sha> with a commit SHA of
+# the Portcullis release you want (pin it — tags are mutable).
 name: pipeline-security
 on:
   pull_request:
@@ -13,18 +15,18 @@ permissions:
 jobs:
   portcullis:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # SARIF upload to code scanning
     steps:
-      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11 # v4.1.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@0a5c61591373683505ea898e09a3ea4f39ef2b9c # v5.0.0
+      - uses: mk12002/Portcullis@<sha> # v0.2.0
         with:
-          python-version: "3.12"
-      - name: install portcullis
-        run: pip install portcullis-scanner
-      - name: scan pipelines (fail on P0)
-        run: portcullis scan . --format sarif --out ./portcullis-report --fail-on P0
-      # Optional: upload the SARIF so findings show in the repo's Security tab.
-      # - uses: github/codeql-action/upload-sarif@<sha> # v3
-      #   with:
-      #     sarif_file: ./portcullis-report/report.sarif
+          fail-on: P0
+          fail-on-attack-path: "true"
+
+# Without the action (any CI system):
+#   pip install portcullis-scanner
+#   portcullis scan . --format sarif,md --out ./portcullis-report --fail-on P0

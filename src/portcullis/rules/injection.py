@@ -30,7 +30,9 @@ RULES = [
         summary=(
             "Attacker-controllable context (PR/issue titles and bodies, "
             "comments, head refs, commit messages, MR variables, CHANGE_* "
-            "values) interpolated directly into a shell run/script line."
+            "values, Azure predefined variables) interpolated into a shell "
+            "run/script line — directly, or indirectly through step outputs, "
+            "$GITHUB_ENV, job outputs and reusable-workflow/composite inputs."
         ),
         fp_note=(
             "Interpolating trusted context (github.sha, github.repository) is "
@@ -57,6 +59,116 @@ def check(pipeline: Pipeline, config: ScanConfig) -> list[Finding]:
                 findings.extend(_gitlab_step(pipeline, job.name, step, job))
             elif pipeline.platform == "jenkins":
                 findings.extend(_jenkins_step(pipeline, job.name, step, job))
+            elif pipeline.platform == "azure":
+                findings.extend(_azure_step(pipeline, job.name, step, job))
+    if pipeline.platform == "github":
+        findings.extend(_github_indirect(pipeline))
+    return findings
+
+
+def _github_indirect(pipeline: Pipeline) -> list[Finding]:
+    """Untrusted data reaching a sink through outputs, env, needs or inputs."""
+    findings: list[Finding] = []
+    hits, _calls = taint.github_propagation(pipeline)
+    input_events = {t.event for t in pipeline.triggers if t.untrusted_input}
+    for hit in hits:
+        chain = " → ".join(hit.chain + [hit.context])
+        if hit.potential:
+            findings.append(
+                Finding(
+                    rule_id="R2",
+                    kind="input-injection",
+                    message=(
+                        f"Input '{hit.chain[0]}' of this "
+                        f"{pipeline.flavor.replace('-', ' ')} is interpolated directly "
+                        f"into a {hit.context} in '{hit.job.name}'. No caller in the "
+                        "scanned tree passes untrusted data to it, but any caller "
+                        "that does (a PR title, a branch name) gets command injection."
+                    ),
+                    remediation=(
+                        "Route the input through env: (env: VALUE: ${{ inputs.x }}) "
+                        'and reference "$VALUE" in the script.'
+                    ),
+                    file_path=pipeline.file_path,
+                    line=hit.line,
+                    key_path=hit.step.key_path
+                    + (".run" if hit.context == "run" else ".with.script"),
+                    job_name=hit.job.name,
+                    step_name=hit.step.name,
+                    base_severity=Severity.MEDIUM,
+                    confidence=Confidence.LOW,
+                    evidence=hit.snippet,
+                    untrusted_reachable=hit.job.reachable_from_untrusted,
+                )
+            )
+            continue
+        from_input = bool(pipeline.tainted_inputs) and hit.chain[-1].startswith("inputs.")
+        confident = from_input or bool(
+            (hit.job.events if hit.job.events is not None else pipeline.trigger_events())
+            & input_events
+        )
+        findings.append(
+            Finding(
+                rule_id="R2",
+                kind="indirect-injection",
+                message=(
+                    f"Attacker-controllable data reaches a {hit.context} in job "
+                    f"'{hit.job.name}' indirectly ({chain}). The intermediate value "
+                    f"{hit.expression} is expanded into the script text before it runs, "
+                    "so routing data through an output, env var or input does not "
+                    "neutralize it."
+                ),
+                remediation=(
+                    "Pass the intermediate value to the step through env: and reference "
+                    'it as a quoted shell variable ("$VALUE"); never interpolate '
+                    "${{ steps.*.outputs.* }} / ${{ env.* }} carrying untrusted data "
+                    "into script text."
+                ),
+                file_path=pipeline.file_path,
+                line=hit.line,
+                key_path=hit.step.key_path + (".run" if hit.context == "run" else ".with.script"),
+                job_name=hit.job.name,
+                step_name=hit.step.name,
+                base_severity=Severity.HIGH,
+                confidence=Confidence.MEDIUM if confident else Confidence.LOW,
+                evidence=f"{hit.snippet}  [{chain}]",
+                untrusted_reachable=hit.job.reachable_from_untrusted,
+            )
+        )
+    return findings
+
+
+def _azure_step(pipeline: Pipeline, job_name: str, step: Step, job) -> list[Finding]:
+    findings = []
+    for hit in taint.azure_script_sinks(step):
+        commit_message = hit.source == "Build.SourceVersionMessage"
+        findings.append(
+            Finding(
+                rule_id="R2",
+                kind="macro-injection",
+                message=(
+                    f"Predefined variable '{hit.source}' is macro-expanded "
+                    f"({hit.expression}) into an inline script in job '{job_name}'. "
+                    "Azure substitutes macros into the script text before it runs, and "
+                    "a PR author controls this value (branch names may legally contain "
+                    "$, ;, | and backticks)."
+                ),
+                remediation=(
+                    "Read the value from the environment instead: Azure exposes it as "
+                    f'an env var (e.g. "${hit.source.upper().replace(".", "_")}" in bash, '
+                    f"$env:{hit.source.upper().replace('.', '_')} in PowerShell), always quoted."
+                ),
+                file_path=pipeline.file_path,
+                line=hit.line,
+                key_path=step.key_path,
+                job_name=job_name,
+                step_name=step.name,
+                base_severity=Severity.HIGH,
+                confidence=Confidence.HIGH if commit_message else Confidence.MEDIUM,
+                evidence=hit.snippet,
+                untrusted_reachable=job.reachable_from_untrusted,
+            )
+        )
     return findings
 
 

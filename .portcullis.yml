@@ -1,0 +1,7 @@
+# Portcullis's own configuration (dogfood). The test fixtures and the
+# vulnerable example repo are deliberately insecure, so they are excluded;
+# everything else in this repository must scan clean at the strictest gate.
+exclude:
+  - tests/fixtures/**
+  - examples/vulnerable-repo/**
+fail-on: P3

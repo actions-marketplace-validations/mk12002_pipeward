@@ -8,6 +8,7 @@ else inside Portcullis.
 
 from __future__ import annotations
 
+import hashlib
 import re
 from dataclasses import asdict, dataclass, field
 from enum import IntEnum
@@ -64,6 +65,8 @@ class UsesRef:
     name: str  # e.g. "actions/checkout" or "./local/action"
     version: str | None  # text after "@", None if unversioned
     line: int
+    # Trailing YAML comment on the uses: line (e.g. "v4.1.1" after a SHA pin).
+    comment: str = ""
 
     @property
     def is_sha_pinned(self) -> bool:
@@ -121,6 +124,9 @@ class Step:
     # For reusable-workflow call pseudo-steps: the job-level `secrets:` value
     # ("inherit", a mapping, or None).
     secrets: Any = None
+    id: str | None = None  # step id (GitHub `id:`), used for output taint tracking
+    condition: str | None = None  # step-level `if:`
+    condition_line: int = 0
 
     def run_lines(self) -> list[tuple[int, str]]:
         """(approximate file line, text) for each line of the run script."""
@@ -163,30 +169,67 @@ class Job:
     images: list[ImageRef] = field(default_factory=list)
     env: dict[str, Any] = field(default_factory=dict)
     matrix: bool = False
+    condition_line: int = 0
+    needs: list[str] = field(default_factory=list)
+    outputs: dict[str, Any] = field(default_factory=dict)  # job outputs (GitHub)
     # Computed at parse time from the pipeline's triggers; input to risk escalation.
     reachable_from_untrusted: bool = False
     untrusted_reason: str = ""
+    # Events this job can actually run on after its `if:` filter (None = all).
+    events: frozenset[str] | None = None
+    # A recognized mitigating guard in the job's `if:` (fork check, actor gate).
+    guard: str = ""
 
 
 @dataclass
 class Pipeline:
     """The normalized pipeline: what every platform parser emits."""
 
-    platform: str  # "github" | "gitlab" | "jenkins"
+    platform: str  # rule family: "github" | "gitlab" | "jenkins" | "azure"
     file_path: str  # POSIX-style path relative to the scan root
+    name: str = ""  # workflow display name (GitHub `name:`), used for workflow_run linking
+    # Dialect within the family: "github", "forgejo", "gitea", "composite-action",
+    # "reusable-workflow"… Rules key off `platform`; flavor refines messages.
+    flavor: str = ""
     triggers: list[Trigger] = field(default_factory=list)
     permissions: Any = None  # top-level permissions (platforms that support it)
     permissions_line: int = 0
     env: dict[str, Any] = field(default_factory=dict)
+    env_line: int = 1  # line of the top-level env:/variables: key
     jobs: list[Job] = field(default_factory=list)
     # what the platform can express; rules skip checks the platform can't answer
     capabilities: frozenset[str] = frozenset()
     # "full" for YAML platforms, "best-effort" for Jenkins/Groovy structural parse
     fidelity: str = "full"
     warnings: list[str] = field(default_factory=list)
+    # External configuration pulled in at run time (GitLab include:, Jenkins
+    # @Library, Azure resources.repositories / extends).
+    includes: list[IncludeRef] = field(default_factory=list)
+    # Declared inputs (workflow_call / composite action) → line.
+    inputs: dict[str, int] = field(default_factory=dict)
+    # Inputs that a caller elsewhere in the scanned tree feeds with
+    # attacker-controllable data (filled by the engine's cross-file link pass).
+    tainted_inputs: dict[str, str] = field(default_factory=dict)
+    # Free-form link notes from the cross-file pass ("called from …").
+    linked_from: list[str] = field(default_factory=list)
 
     def untrusted_privileged_triggers(self) -> list[Trigger]:
         return [t for t in self.triggers if t.untrusted_privileged]
+
+    def trigger_events(self) -> set[str]:
+        return {t.event for t in self.triggers}
+
+
+@dataclass
+class IncludeRef:
+    """Externally sourced pipeline configuration (include / shared library / template repo)."""
+
+    kind: (
+        str  # "remote" | "project" | "component" | "template" | "local" | "library" | "repository"
+    )
+    target: str
+    ref: str | None
+    line: int
 
 
 @dataclass(frozen=True)
@@ -203,9 +246,17 @@ class RuleMeta:
 class ScanConfig:
     """User-supplied scan configuration."""
 
-    platforms: frozenset[str] = frozenset({"github", "gitlab", "jenkins"})
+    platforms: frozenset[str] = frozenset(
+        {"github", "gitlab", "jenkins", "azure", "forgejo", "gitea"}
+    )
     trusted_action_prefixes: tuple[str, ...] = ()
     quiet: bool = False
+    # Repo-relative glob patterns excluded from discovery (fnmatch, `**` ok).
+    exclude: tuple[str, ...] = ()
+    # Rule ids (R3) or check kinds (unverified-download) that are switched off.
+    disabled: frozenset[str] = frozenset()
+    # Fingerprints accepted by a baseline file: reported, not scored or gated.
+    baseline: frozenset[str] = frozenset()
 
 
 @dataclass
@@ -243,14 +294,91 @@ class Finding:
             self.message,
         )
 
+    @property
+    def fingerprint(self) -> str:
+        """Stable identity for baselines and SARIF dedup.
+
+        Deliberately excludes the line number so a baseline survives
+        unrelated edits that shift lines; includes the evidence text so two
+        distinct issues in one step stay distinct.
+        """
+        evidence = re.sub(r"\s+", " ", self.evidence).strip()
+        raw = "|".join(
+            (
+                self.rule_id,
+                self.kind,
+                self.file_path,
+                self.job_name or "",
+                self.key_path,
+                evidence,
+            )
+        )
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:20]
+
     def to_dict(self) -> dict[str, Any]:
         d = asdict(self)
         d["base_severity"] = self.base_severity.name
         d["confidence"] = self.confidence.name
         d["severity"] = self.severity.name if self.severity is not None else None
         d["priority"] = self.priority.name if self.priority is not None else None
+        d["fingerprint"] = self.fingerprint
         d.pop("escalatable", None)
         return d
+
+
+@dataclass
+class PathHop:
+    """One step of an attack path: where it happens and what the attacker gains."""
+
+    label: str  # "entry" | "foothold" | "pivot" | "capability" | "impact"
+    description: str
+    file_path: str
+    line: int
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass
+class AttackPath:
+    """A chained, end-to-end exploitation route assembled from findings and
+    pipeline structure: untrusted entry → code-execution foothold → the
+    capabilities that foothold can reach (secrets, tokens, publishing)."""
+
+    title: str
+    severity: Severity
+    confidence: Confidence
+    entry: str
+    hops: list[PathHop]
+    impact: list[str]
+    finding_fingerprints: list[str] = field(default_factory=list)
+
+    @property
+    def id(self) -> str:
+        raw = self.title + "|" + "|".join(f"{h.file_path}:{h.line}:{h.label}" for h in self.hops)
+        return "AP-" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:10]
+
+    def sort_key(self) -> tuple:
+        first = self.hops[0] if self.hops else PathHop("", "", "", 0)
+        return (
+            -self.severity.value,
+            -self.confidence.value,
+            first.file_path,
+            first.line,
+            self.title,
+        )
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "id": self.id,
+            "title": self.title,
+            "severity": self.severity.name,
+            "confidence": self.confidence.name,
+            "entry": self.entry,
+            "hops": [h.to_dict() for h in self.hops],
+            "impact": self.impact,
+            "finding_fingerprints": self.finding_fingerprints,
+        }
 
 
 @dataclass
@@ -270,6 +398,11 @@ class Report:
     priority_counts: dict[str, int]
     # Findings dropped by inline `# portcullis: ignore[...]` comments.
     suppressed: list[dict[str, Any]] = field(default_factory=list)
+    grade: str = ""
+    file_scores: dict[str, int] = field(default_factory=dict)
+    attack_paths: list[AttackPath] = field(default_factory=list)
+    # Findings accepted by a baseline file: reported, never scored or gated.
+    baselined: list[Finding] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -281,12 +414,18 @@ class Report:
             "skipped": self.skipped,
             "summary": {
                 "score": self.score,
+                "grade": self.grade,
                 "score_formula": self.score_formula,
                 "priority_counts": self.priority_counts,
                 "findings_total": len(self.findings),
                 "files_total": len(self.files_scanned),
                 "suppressed_total": len(self.suppressed),
+                "baselined_total": len(self.baselined),
+                "attack_paths_total": len(self.attack_paths),
             },
+            "file_scores": self.file_scores,
+            "attack_paths": [p.to_dict() for p in self.attack_paths],
             "findings": [f.to_dict() for f in self.findings],
             "suppressed": self.suppressed,
+            "baselined": [f.to_dict() for f in self.baselined],
         }

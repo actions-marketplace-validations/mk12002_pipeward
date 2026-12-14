@@ -18,6 +18,7 @@ from portcullis.core.models import (
     ScanConfig,
     Severity,
 )
+from portcullis.platforms.github_actions import effective_permissions, grants
 
 RULES = [
     RuleMeta(
@@ -26,7 +27,8 @@ RULES = [
         summary=(
             "Missing explicit permissions block (broad default on many "
             "setups), write-all grants, over-broad write scopes on the job "
-            "token, and blanket secrets: inherit into reusable workflows."
+            "token, OIDC id-token: write reachable from untrusted triggers, "
+            "and blanket secrets: inherit into reusable workflows."
         ),
         fp_note=(
             "Some jobs legitimately need contents:write (release automation). "
@@ -58,7 +60,11 @@ def check(pipeline: Pipeline, config: ScanConfig) -> list[Finding]:
     findings: list[Finding] = []
     any_reachable = any(j.reachable_from_untrusted for j in pipeline.jobs)
 
-    if pipeline.permissions is None and pipeline.jobs:
+    # A workflow_call-only reusable workflow runs with its caller's token, which
+    # the caller's permissions block bounds — a missing block here is not a gap.
+    own_events = {t.event for t in pipeline.triggers if not t.qualifiers.get("inherited_from")}
+    callee_only = own_events == {"workflow_call"}
+    if pipeline.permissions is None and pipeline.jobs and not callee_only:
         jobs_without_own = [j for j in pipeline.jobs if j.permissions is None]
         if jobs_without_own:
             findings.append(
@@ -154,6 +160,42 @@ def check(pipeline: Pipeline, config: ScanConfig) -> list[Finding]:
                         untrusted_reachable=job.reachable_from_untrusted,
                     )
                 )
+
+    for job in pipeline.jobs:
+        if job.reachable_from_untrusted and grants(
+            effective_permissions(pipeline, job), "id-token"
+        ):
+            explicit = job.permissions is not None
+            findings.append(
+                Finding(
+                    rule_id="R4",
+                    kind="oidc-untrusted",
+                    message=(
+                        f"Job '{job.name}' can mint OIDC tokens (id-token: write) while "
+                        f"reachable from an untrusted trigger ({job.untrusted_reason.split(':')[0]}). "
+                        "Code execution in this job becomes federated cloud access or "
+                        "package-registry trusted publishing — the pivot used in 2026 "
+                        "npm supply-chain compromises."
+                    ),
+                    remediation=(
+                        "Grant id-token: write only to a dedicated job that runs on "
+                        "trusted events (push to a protected branch, release), behind a "
+                        "protected environment, and scope cloud trust policies to that "
+                        "workflow, ref and environment."
+                    ),
+                    file_path=pipeline.file_path,
+                    line=(job.permissions_line or job.line)
+                    if explicit
+                    else (pipeline.permissions_line or 1),
+                    key_path=f"{job.key_path}.permissions" if explicit else "permissions",
+                    job_name=job.name,
+                    base_severity=Severity.HIGH,
+                    confidence=Confidence.HIGH,
+                    evidence="id-token: write in an untrusted-reachable job",
+                    untrusted_reachable=True,
+                    escalatable=False,
+                )
+            )
 
     top_scopes = _write_scopes(pipeline.permissions)
     if len(top_scopes) >= 3:

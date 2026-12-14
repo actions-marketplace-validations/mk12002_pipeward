@@ -1,13 +1,17 @@
 """Portcullis CLI.
 
-    portcullis scan <path> [--format json|html|sarif|md|all] [--out DIR]
-                           [--fail-on P0|P1|P2|P3] [--platforms LIST]
-                           [--trusted-actions PREFIX]... [--quiet] [-v]
-    portcullis rules list
+    portcullis scan <path> [--format FMT[,FMT…]] [--out DIR] [--fail-on P0..P3]
+                           [--fail-on-attack-path] [--platforms LIST]
+                           [--exclude GLOB]... [--disable RULE|CHECK]...
+                           [--trusted-actions PREFIX]... [--config FILE | --no-config]
+                           [--baseline FILE] [--write-baseline FILE] [--quiet] [-v]
+    portcullis fix <path> [--write] [--unsafe] [--exclude GLOB]...
+    portcullis explain <check-or-rule>
+    portcullis rules list [--checks]
     portcullis version
 
-Exit codes: 0 success, 1 findings at/above the --fail-on threshold,
-2 usage or fatal error.
+Exit codes: 0 success, 1 gate tripped (findings at/above --fail-on, or an
+attack path with --fail-on-attack-path), 2 usage, configuration or fatal error.
 """
 
 from __future__ import annotations
@@ -17,15 +21,20 @@ import sys
 from pathlib import Path
 
 from portcullis import TOOL_NAME, __version__
+from portcullis.core.baseline import BaselineError, load_baseline, render_baseline
+from portcullis.core.config import ConfigError, FileConfig, find_config, load_config
 from portcullis.core.engine import scan
 from portcullis.core.models import Priority, ScanConfig, Severity
-from portcullis.emitters import EMITTERS
+from portcullis.emitters import ALL_FORMATS, EMITTERS, FILENAMES
 from portcullis.logging_config import configure_logging, get_logger
+from portcullis.platforms import ALL_PLATFORMS
 from portcullis.rules import all_rule_metas
+from portcullis.rules.catalog import BY_KIND, checks_for
 
 logger = get_logger(__name__)
 
-VALID_PLATFORMS = {"github", "gitlab", "jenkins"}
+VALID_PLATFORMS = set(ALL_PLATFORMS)
+VALID_FORMATS = set(EMITTERS) | {"all", "none"}
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -33,31 +42,52 @@ def build_parser() -> argparse.ArgumentParser:
         prog=TOOL_NAME,
         description="Static security analyzer for CI/CD pipeline definitions.",
     )
+    parser.add_argument("--version", action="version", version=f"{TOOL_NAME} {__version__}")
     sub = parser.add_subparsers(dest="command")
 
     p_scan = sub.add_parser("scan", help="scan a directory for pipeline security issues")
     p_scan.add_argument("path", nargs="?", default=".", help="directory to scan (default: cwd)")
     p_scan.add_argument(
         "--format",
-        choices=["json", "html", "sarif", "md", "all"],
-        default="html",
-        help="report format; md is a PR-comment-sized summary (default: html)",
+        default=None,
+        help=(
+            "comma-separated report formats: json, html, sarif, md, github (annotations, "
+            "also printed to stdout), gitlab (Code Quality), all (= json,html,sarif,md), "
+            "none (no files; for hooks). Default: html"
+        ),
     )
     p_scan.add_argument(
-        "--out",
-        default="./portcullis-report",
-        help="output directory (default: ./portcullis-report)",
+        "--out", default=None, help="output directory (default: ./portcullis-report)"
     )
     p_scan.add_argument(
         "--fail-on",
         choices=["P0", "P1", "P2", "P3"],
         default=None,
-        help="exit non-zero if any finding is at or above this priority",
+        help="exit 1 if any finding is at or above this priority",
+    )
+    p_scan.add_argument(
+        "--fail-on-attack-path",
+        action="store_true",
+        help="exit 1 if any attack path is found",
     )
     p_scan.add_argument(
         "--platforms",
-        default="github,gitlab,jenkins",
-        help="comma-separated subset of: github,gitlab,jenkins",
+        default=None,
+        help=f"comma-separated subset of: {','.join(ALL_PLATFORMS)}",
+    )
+    p_scan.add_argument(
+        "--exclude",
+        action="append",
+        default=[],
+        metavar="GLOB",
+        help="exclude repo-relative paths matching GLOB (repeatable; adds to config)",
+    )
+    p_scan.add_argument(
+        "--disable",
+        action="append",
+        default=[],
+        metavar="RULE_OR_CHECK",
+        help="turn off a rule (R6) or a single check (unverified-download); repeatable",
     )
     p_scan.add_argument(
         "--trusted-actions",
@@ -65,6 +95,19 @@ def build_parser() -> argparse.ArgumentParser:
         default=[],
         metavar="PREFIX",
         help="treat uses: references with this prefix as first-party (repeatable)",
+    )
+    p_scan.add_argument(
+        "--config", default=None, help="config file (default: <path>/.portcullis.yml)"
+    )
+    p_scan.add_argument("--no-config", action="store_true", help="ignore any config file")
+    p_scan.add_argument(
+        "--baseline", default=None, help="baseline file: matching findings are not scored or gated"
+    )
+    p_scan.add_argument(
+        "--write-baseline",
+        default=None,
+        metavar="FILE",
+        help="write every current finding to FILE as an accepted baseline",
     )
     p_scan.add_argument("--quiet", action="store_true", help="suppress the console summary")
     p_scan.add_argument(
@@ -75,40 +118,149 @@ def build_parser() -> argparse.ArgumentParser:
         help="increase log verbosity (-v = info, -vv = debug); logs go to stderr",
     )
 
+    p_fix = sub.add_parser("fix", help="auto-fix GitHub-family workflows (shows a diff by default)")
+    p_fix.add_argument("path", nargs="?", default=".", help="directory to fix (default: cwd)")
+    p_fix.add_argument("--write", action="store_true", help="apply the fixes in place")
+    p_fix.add_argument(
+        "--unsafe", action="store_true", help="also apply fixes that may change behaviour"
+    )
+    p_fix.add_argument(
+        "--check",
+        action="store_true",
+        help="exit 1 if any fix is available (for CI / pre-commit); writes nothing",
+    )
+    p_fix.add_argument(
+        "--exclude",
+        action="append",
+        default=[],
+        metavar="GLOB",
+        help="skip repo-relative paths matching GLOB (repeatable)",
+    )
+
+    p_explain = sub.add_parser("explain", help="explain a check (e.g. pwn-request) or rule (R1)")
+    p_explain.add_argument("name", help="check kind or rule id")
+
     p_rules = sub.add_parser("rules", help="rule catalog")
     p_rules.add_argument("action", choices=["list"], help="list all rules")
+    p_rules.add_argument("--checks", action="store_true", help="list every individual check")
 
     sub.add_parser("version", help="print version")
     return parser
 
 
+def _write_stdout(text: str) -> None:
+    """Write UTF-8 regardless of the console code page (Windows cp1252)."""
+    sys.stdout.flush()
+    buffer = getattr(sys.stdout, "buffer", None)
+    if buffer is not None:
+        buffer.write(text.encode("utf-8"))
+        buffer.flush()
+    else:  # pragma: no cover - replaced streams (pytest capsys) are text-only
+        sys.stdout.write(text)
+
+
+def _console(text: str) -> str:
+    """Console-safe text: never let a non-encodable character crash a scan."""
+    encoding = getattr(sys.stdout, "encoding", None) or "utf-8"
+    return text.encode(encoding, "replace").decode(encoding, "replace")
+
+
+def _say(text: str = "") -> None:
+    print(_console(text))
+
+
+def _split(values: list[str] | str | None) -> list[str]:
+    if values is None:
+        return []
+    items = values if isinstance(values, list) else [values]
+    return [v.strip() for item in items for v in str(item).split(",") if v.strip()]
+
+
+def _load_file_config(args: argparse.Namespace, root: Path) -> FileConfig:
+    if args.no_config:
+        return FileConfig()
+    if args.config:
+        return load_config(Path(args.config))
+    found = find_config(root)
+    return load_config(found) if found else FileConfig()
+
+
 def cmd_scan(args: argparse.Namespace) -> int:
     configure_logging(verbosity=args.verbose, quiet=args.quiet)
-    platforms = frozenset(p.strip() for p in args.platforms.split(",") if p.strip())
-    unknown = platforms - VALID_PLATFORMS
-    if unknown:
-        print(f"error: unknown platform(s): {', '.join(sorted(unknown))}", file=sys.stderr)
-        return 2
     root = Path(args.path)
     if not root.is_dir():
         print(f"error: not a directory: {args.path}", file=sys.stderr)
         return 2
+    try:
+        file_cfg = _load_file_config(args, root)
+    except ConfigError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+    if file_cfg.path is not None:
+        logger.info("using config %s", file_cfg.path)
+
+    platforms = set(_split(args.platforms) or file_cfg.platforms or list(ALL_PLATFORMS))
+    unknown = platforms - VALID_PLATFORMS
+    if unknown:
+        print(f"error: unknown platform(s): {', '.join(sorted(unknown))}", file=sys.stderr)
+        return 2
+    formats = _split(args.format) or file_cfg.formats or ["html"]
+    bad = set(formats) - VALID_FORMATS
+    if bad:
+        print(f"error: unknown format(s): {', '.join(sorted(bad))}", file=sys.stderr)
+        return 2
+    if "all" in formats:
+        formats = [f for f in formats if f != "all"] + [f for f in ALL_FORMATS if f not in formats]
+    formats = list(dict.fromkeys(f for f in formats if f != "none"))
+
+    baseline_path = args.baseline or file_cfg.baseline
+    baseline: frozenset[str] = frozenset()
+    if baseline_path and not args.write_baseline:
+        bpath = Path(baseline_path)
+        if not bpath.is_absolute() and file_cfg.path is not None and not args.baseline:
+            bpath = file_cfg.path.parent / bpath
+        if bpath.is_file():
+            try:
+                baseline = load_baseline(bpath)
+            except BaselineError as exc:
+                print(f"error: {exc}", file=sys.stderr)
+                return 2
+        elif args.baseline:
+            print(f"error: baseline file not found: {baseline_path}", file=sys.stderr)
+            return 2
 
     config = ScanConfig(
-        platforms=platforms,
-        trusted_action_prefixes=tuple(args.trusted_actions),
+        platforms=frozenset(platforms),
+        trusted_action_prefixes=tuple(file_cfg.trusted_actions + args.trusted_actions),
         quiet=args.quiet,
+        exclude=tuple(file_cfg.exclude + _split(args.exclude)),
+        disabled=frozenset(file_cfg.disable + _split(args.disable)),
+        baseline=baseline,
     )
     report = scan(root, config)
 
-    out_dir = Path(args.out)
-    out_dir.mkdir(parents=True, exist_ok=True)
-    formats = ["json", "html", "sarif", "md"] if args.format == "all" else [args.format]
+    if args.write_baseline:
+        Path(args.write_baseline).write_text(
+            render_baseline(report), encoding="utf-8", newline="\n"
+        )
+
+    if args.out:
+        out_dir = Path(args.out)
+    elif file_cfg.out and file_cfg.path is not None:
+        # Like `baseline:`, a config-file path is relative to the config file.
+        out_dir = file_cfg.path.parent / file_cfg.out
+    else:
+        out_dir = Path("./portcullis-report")
+    if formats:
+        out_dir.mkdir(parents=True, exist_ok=True)
     written = []
     for fmt in formats:
-        path = out_dir / f"report.{fmt}"
-        path.write_text(EMITTERS[fmt](report), encoding="utf-8", newline="\n")
+        path = out_dir / FILENAMES[fmt]
+        content = EMITTERS[fmt](report)
+        path.write_text(content, encoding="utf-8", newline="\n")
         written.append(path)
+        if fmt == "github":
+            _write_stdout(content)
     logger.info(
         "wrote %d report(s) to %s (score=%d, findings=%d)",
         len(written),
@@ -121,23 +273,38 @@ def cmd_scan(args: argparse.Namespace) -> int:
         counts = report.priority_counts
         print(f"portcullis v{__version__} - scanned {len(report.files_scanned)} pipeline file(s)")
         print(
-            f"score: {report.score}/100 | "
+            f"score: {report.score}/100 (grade {report.grade}) | "
             + " ".join(f"{p}:{counts[p]}" for p in ("P0", "P1", "P2", "P3"))
+            + f" | attack paths: {len(report.attack_paths)}"
+            + (f" | baselined: {len(report.baselined)}" if report.baselined else "")
         )
         if report.findings:
             top = report.findings[0]
             sev = top.severity or top.base_severity
             print(
-                f"top finding: [{top.priority.name if top.priority is not None else '-'}/{sev.name}] "
-                f"{top.rule_id} {top.kind} at {top.file_path}:{top.line}"
+                _console(
+                    f"top finding: [{top.priority.name if top.priority is not None else '-'}/"
+                    f"{sev.name}] {top.rule_id} {top.kind} at {top.file_path}:{top.line}"
+                )
             )
+        if report.attack_paths:
+            top_path = report.attack_paths[0]
+            print(_console(f"top attack path: [{top_path.severity.name}] {top_path.title}"))
         for entry in report.skipped:
+            if entry["reason"].startswith(("note:", "linked:")) and args.verbose == 0:
+                continue
             print(f"warning: {entry['file']}: {entry['reason']}", file=sys.stderr)
         for path in written:
             print(f"wrote {path}")
+        if args.write_baseline:
+            print(
+                f"wrote baseline {args.write_baseline} ({len(report.findings) + len(report.baselined)} finding(s))"
+            )
 
-    if args.fail_on is not None:
-        threshold = Priority[args.fail_on]
+    status = 0
+    fail_on = args.fail_on or file_cfg.fail_on
+    if fail_on is not None:
+        threshold = Priority[fail_on]
         tripped = [
             f
             for f in report.findings
@@ -149,15 +316,83 @@ def cmd_scan(args: argparse.Namespace) -> int:
                     f"gate: {len(tripped)} finding(s) at or above {threshold.name} - failing",
                     file=sys.stderr,
                 )
-            return 1
+            status = 1
+    if args.fail_on_attack_path and report.attack_paths:
+        if not args.quiet:
+            print(f"gate: {len(report.attack_paths)} attack path(s) - failing", file=sys.stderr)
+        status = 1
+    return status
+
+
+def cmd_fix(args: argparse.Namespace) -> int:
+    from portcullis.fix import fix_tree
+
+    root = Path(args.path)
+    if not root.is_dir():
+        print(f"error: not a directory: {args.path}", file=sys.stderr)
+        return 2
+    results = fix_tree(root, unsafe=args.unsafe, exclude=tuple(_split(args.exclude)))
+    applied = sum(len(r.applied) for r in results)
+    for r in results:
+        if r.changed:
+            if args.check:
+                print(_console(f"fixable: {r.path} ({len(r.applied)} fix(es))"))
+            elif args.write:
+                (root / r.path).write_text(r.fixed, encoding="utf-8", newline="\n")
+            else:
+                sys.stdout.write(r.diff())
+        for item in r.skipped:
+            print(f"needs manual fix: {r.path}: {item}", file=sys.stderr)
+    changed = sum(1 for r in results if r.changed)
+    if args.check:
+        print(f"{applied} fix(es) available in {changed} file(s)", file=sys.stderr)
+        return 1 if applied else 0
+    verb = "applied" if args.write else "proposed (re-run with --write to apply)"
+    print(f"{applied} fix(es) {verb} in {changed} file(s)", file=sys.stderr)
     return 0
 
 
-def cmd_rules_list() -> int:
+def cmd_explain(name: str) -> int:
+    check = BY_KIND.get(name.lower())
+    metas = {m.rule_id: m for m in all_rule_metas()}
+    if check is not None:
+        meta = metas[check.rule_id]
+        _say(f"{check.kind}  ({check.rule_id} — {meta.name})")
+        _say(f"  {check.title}")
+        _say(f"  platforms: {check.platforms}")
+        _say(f"  standards: {check.owasp} · {check.cwe}")
+        if check.autofix:
+            _say(f"  autofix:   portcullis fix ({check.autofix})")
+        print()
+        _say(f"  {check.explanation}")
+        print()
+        _say(f"  False-positive note ({check.rule_id}): {meta.fp_note}")
+        _say(f"  Suppress inline: # portcullis: ignore[{check.kind}]")
+        return 0
+    rule_meta = metas.get(name.upper())
+    if rule_meta is not None:
+        _say(f"{rule_meta.rule_id}  {rule_meta.name}")
+        _say(f"  {rule_meta.summary}")
+        _say(f"  FP note: {rule_meta.fp_note}")
+        _say("  checks:")
+        for c in checks_for(rule_meta.rule_id):
+            _say(f"    {c.kind:30} {c.title}")
+        return 0
+    print(
+        f"error: unknown check or rule: {name} (see `portcullis rules list --checks`)",
+        file=sys.stderr,
+    )
+    return 2
+
+
+def cmd_rules_list(show_checks: bool) -> int:
     for meta in all_rule_metas():
-        print(f"{meta.rule_id}  {meta.name}")
-        print(f"    {meta.summary}")
-        print(f"    FP note: {meta.fp_note}")
+        _say(f"{meta.rule_id}  {meta.name}")
+        _say(f"    {meta.summary}")
+        _say(f"    FP note: {meta.fp_note}")
+        if show_checks:
+            for c in checks_for(meta.rule_id):
+                _say(f"      - {c.kind:30} {c.owasp:12} {c.title}")
         print()
     return 0
 
@@ -167,8 +402,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "scan":
         return cmd_scan(args)
+    if args.command == "fix":
+        return cmd_fix(args)
+    if args.command == "explain":
+        return cmd_explain(args.name)
     if args.command == "rules":
-        return cmd_rules_list()
+        return cmd_rules_list(args.checks)
     if args.command == "version":
         print(f"{TOOL_NAME} {__version__}")
         return 0

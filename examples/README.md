@@ -17,12 +17,12 @@ payloads, `example.com`, fake secrets). Scan it:
 portcullis scan examples/vulnerable-repo --format all --out ./demo-report
 ```
 
-You'll see a low score and P0 findings. Open `demo-report/report.html`.
+You'll see 0/100 (grade F), P0 findings and an attack path from `pull_request_target` to the job's secrets, write token and OIDC. Open `demo-report/report.html`.
 
 ## 2. Scan a secure repo
 
 [`clean-repo/`](clean-repo/) is the same workflow done right (SHA-pinned,
-least-privilege, untrusted input routed through `env:`). It scores 100/100:
+least-privilege, untrusted input routed through `env:`). It scores 100/100 (grade A):
 
 ```bash
 portcullis scan examples/clean-repo
@@ -39,9 +39,17 @@ python examples/python_api.py examples/vulnerable-repo
 
 ## 4. Add Portcullis as a CI merge gate
 
-[`portcullis-gate.yml`](portcullis-gate.yml) is a copy-paste GitHub Actions job
-that fails the build on any P0 finding. Drop it into your own
-`.github/workflows/`.
+[`portcullis-gate.yml`](portcullis-gate.yml) is a copy-paste workflow that uses
+the Portcullis GitHub Action. It annotates the PR, writes a job summary,
+uploads SARIF to code scanning, and fails on any P0 finding or attack path.
+Drop it into your own `.github/workflows/` and pin the action to a commit SHA.
+
+## 5. Autofix
+
+```bash
+portcullis fix examples/vulnerable-repo          # preview the verified fixes as a diff
+portcullis fix examples/vulnerable-repo --check  # exit 1 when fixes are available
+```
 
 ## The inert-example rule
 

@@ -1,0 +1,127 @@
+# Portcullis GitHub Action — scan this repository's CI/CD pipeline definitions.
+#
+#   permissions:
+#     contents: read
+#     security-events: write   # only when upload-sarif is true (the default)
+#   steps:
+#     - uses: actions/checkout@<sha>
+#       with:
+#         persist-credentials: false
+#     - uses: mk12002/Portcullis@<sha>
+#       with:
+#         fail-on: P1
+#
+# Every input reaches the scripts through env: and quoted shell variables, and
+# every action is SHA-pinned, so this action passes Portcullis's own scan.
+name: Portcullis CI/CD pipeline security scan
+description: >-
+  Static security analysis for GitHub Actions, GitLab CI, Jenkins, Azure Pipelines
+  and Forgejo/Gitea workflows, with attack-path analysis and SARIF upload.
+author: Portcullis contributors
+branding:
+  icon: shield
+  color: blue
+
+inputs:
+  path:
+    description: Directory to scan.
+    default: "."
+  fail-on:
+    description: Fail the step if any finding is at or above this priority (P0-P3). Empty to never fail on findings.
+    default: "P0"
+  fail-on-attack-path:
+    description: Fail the step if any attack path is found ("true"/"false").
+    default: "false"
+  format:
+    description: Extra report formats (comma-separated). json, sarif, md and github annotations are always produced.
+    default: "html"
+  out:
+    description: Report output directory.
+    default: "portcullis-report"
+  upload-sarif:
+    description: Upload the SARIF report to GitHub code scanning (needs security-events write).
+    default: "true"
+  version:
+    description: Install this portcullis-scanner version from PyPI instead of the action's own source.
+    default: ""
+
+outputs:
+  score:
+    description: Repository score 0-100 (weakest pipeline file).
+    value: ${{ steps.scan.outputs.score }}
+  grade:
+    description: Letter grade A-F.
+    value: ${{ steps.scan.outputs.grade }}
+  findings:
+    description: Number of active findings.
+    value: ${{ steps.scan.outputs.findings }}
+  attack-paths:
+    description: Number of attack paths.
+    value: ${{ steps.scan.outputs.attack-paths }}
+  sarif:
+    description: Path of the SARIF report.
+    value: ${{ steps.scan.outputs.sarif }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      with:
+        python-version: "3.12"
+
+    - name: install portcullis
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        PC_VERSION: ${{ inputs.version }}
+      run: |
+        if [ -n "$PC_VERSION" ]; then
+          python -m pip install --disable-pip-version-check "portcullis-scanner==$PC_VERSION"
+        else
+          python -m pip install --disable-pip-version-check "$ACTION_PATH"
+        fi
+
+    - name: scan
+      id: scan
+      shell: bash
+      env:
+        PC_PATH: ${{ inputs.path }}
+        PC_FAIL_ON: ${{ inputs.fail-on }}
+        PC_FAIL_ON_PATH: ${{ inputs.fail-on-attack-path }}
+        PC_FORMAT: ${{ inputs.format }}
+        PC_OUT: ${{ inputs.out }}
+      run: |
+        args=(scan "$PC_PATH" --format "json,sarif,md,github,$PC_FORMAT" --out "$PC_OUT")
+        if [ -n "$PC_FAIL_ON" ]; then args+=(--fail-on "$PC_FAIL_ON"); fi
+        if [ "$PC_FAIL_ON_PATH" = "true" ]; then args+=(--fail-on-attack-path); fi
+        set +e
+        portcullis "${args[@]}"
+        code=$?
+        set -e
+        python - "$PC_OUT/report.json" >> "$GITHUB_OUTPUT" <<'PY'
+        import json, sys
+        s = json.load(open(sys.argv[1], encoding="utf-8"))["summary"]
+        print(f"score={s['score']}")
+        print(f"grade={s['grade']}")
+        print(f"findings={s['findings_total']}")
+        print(f"attack-paths={s['attack_paths_total']}")
+        PY
+        echo "sarif=$PC_OUT/report.sarif" >> "$GITHUB_OUTPUT"
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        cat "$PC_OUT/report.md" >> "$GITHUB_STEP_SUMMARY"
+
+    - name: upload SARIF to code scanning
+      if: ${{ always() && inputs.upload-sarif == 'true' && steps.scan.outputs.sarif != '' }}
+      uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      with:
+        sarif_file: ${{ steps.scan.outputs.sarif }}
+        category: portcullis
+
+    - name: enforce gate
+      if: ${{ steps.scan.outputs.exit-code != '0' }}
+      shell: bash
+      env:
+        CODE: ${{ steps.scan.outputs.exit-code }}
+      run: |
+        echo "Portcullis gate failed (exit $CODE) — see the job summary and annotations."
+        exit "$CODE"

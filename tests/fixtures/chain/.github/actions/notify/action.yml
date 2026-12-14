@@ -1,0 +1,10 @@
+# INERT-BUT-VULNERABLE FIXTURE — composite action with an input injection sink.
+name: notify
+inputs:
+  branch:
+    description: branch name
+runs:
+  using: composite
+  steps:
+    - run: echo "notify for ${{ inputs.branch }}"
+      shell: bash

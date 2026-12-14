@@ -12,7 +12,7 @@ from __future__ import annotations
 import posixpath
 import re
 
-from portcullis.core.models import ImageRef, Job, Pipeline, Step, Trigger
+from portcullis.core.models import ImageRef, IncludeRef, Job, Pipeline, Step, Trigger
 from portcullis.platforms.base import ParseError, Platform
 
 STAGE_RE = re.compile(r"""\bstage\s*\(\s*['"]([^'"]+)['"]\s*\)""")
@@ -22,6 +22,9 @@ CRED_ENV_RE = re.compile(
     r"""^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*credentials\s*\(\s*['"]([^'"]+)['"]"""
 )
 CHANGE_CONTEXT_RE = re.compile(r"\bCHANGE_[A-Z_]+\b|\bchangeRequest\s*\(")
+# Shared libraries: @Library('name@ref') / @Library(['a@x', 'b']) / library 'name@ref'
+LIBRARY_ANNOTATION_RE = re.compile(r"@Library\s*\(\s*\[?([^)\]]*)\]?\s*\)")
+LIBRARY_STEP_RE = re.compile(r"""\blibrary\s*\(?\s*(?:identifier\s*:\s*)?['"]([^'"]+)['"]""")
 
 
 class JenkinsPlatform(Platform):
@@ -62,6 +65,15 @@ class JenkinsPlatform(Platform):
             )
         else:
             pipeline.triggers.append(Trigger(event="branch", line=1))
+
+        for i, ln in enumerate(lines, start=1):
+            for lm in LIBRARY_ANNOTATION_RE.finditer(ln):
+                for spec in re.findall(r"""['"]([^'"]+)['"]""", lm.group(1)):
+                    name, _, ref = spec.partition("@")
+                    pipeline.includes.append(IncludeRef("library", name, ref or None, i))
+            for sm in LIBRARY_STEP_RE.finditer(ln):
+                name, _, ref = sm.group(1).partition("@")
+                pipeline.includes.append(IncludeRef("library", name, ref or None, i))
 
         # credentials bindings (environment { X = credentials('id') })
         for ln in lines:

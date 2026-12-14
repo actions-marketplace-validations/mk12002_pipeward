@@ -1,46 +1,47 @@
 # Portcullis ↔ OWASP Top 10 CI/CD Security Risks
 
-Portcullis's detection rules map directly onto the **[OWASP Top 10 CI/CD
-Security Risks](https://owasp.org/www-project-top-10-ci-cd-security-risks/)**
-(Krivelevich & Gil, 2022) — the industry-standard taxonomy for pipeline
-security. This is Portcullis's natural framework fit: it is a CI/CD security
-tool, so it speaks the CI/CD Top-10 language rather than, say, the LLM/GenAI
-lists that target a different problem domain.
+Every Portcullis check maps to one risk in the **[OWASP Top 10 CI/CD Security
+Risks](https://owasp.org/www-project-top-10-ci-cd-security-risks/)**
+(Krivelevich & Gil, 2022) and to a CWE. The mapping is part of the check
+catalog in `src/portcullis/rules/catalog.py`. It appears in
+`portcullis explain <check>`, and every SARIF rule carries it as tags, so code
+scanning can filter by OWASP risk or CWE.
 
-Each Portcullis finding `kind` is listed under the OWASP risk it evidences. A
-single rule can touch more than one risk.
+Each check has one *primary* risk. Many checks also touch a second risk; for
+example, `pwn-request` is primarily Poisoned Pipeline Execution (SEC-4) but
+also leads to credential exposure (SEC-6).
 
-| OWASP CI/CD risk | What it means | Portcullis rules / kinds |
+| OWASP CI/CD risk | What it means | Portcullis checks |
 |---|---|---|
-| **CICD-SEC-1** — Insufficient Flow Control | changes reach sensitive stages without adequate review/gating | *(partial)* Portcullis is a **gate mechanism** for this risk via `--fail-on`; it detects the config that makes flow control matter, and its own CI is the reference gate |
-| **CICD-SEC-2** — Inadequate Identity & Access Mgmt | over-permissioned identities/tokens | R4 `missing-permissions`, `write-all`, `broad-write` |
-| **CICD-SEC-3** — Dependency Chain Abuse | pulling in code you don't control / can't verify | R3 `unpinned-third-party`, `unpinned-first-party`; R6 `curl-pipe-shell`, `unverified-download` |
-| **CICD-SEC-4** — Poisoned Pipeline Execution (PPE) | attacker-controlled code runs in the pipeline | R1 `pwn-request`, `dangerous-trigger`, `self-hosted-pr`; **R2 all injection kinds** (`expression-injection`, `env-injection`, `script-injection`, `variable-injection`, `groovy-interpolation`) |
-| **CICD-SEC-5** — Insufficient Pipeline-Based Access Controls | a compromised step can do more than it should | R4 (scope of the job token); the **trigger-context escalation** model is a direct expression of PBAC thinking |
-| **CICD-SEC-6** — Insufficient Credential Hygiene | secrets exposed, over-shared, or long-lived | R5 `secret-echoed`, `secret-cli-arg`, `secret-untrusted-context`, `plaintext-secret`; R4 `secrets-inherit`; R1 `credential-persistence` |
-| **CICD-SEC-7** — Insecure System Configuration | dangerous platform settings enabled | R6 `unsecure-commands` (`ACTIONS_ALLOW_UNSECURE_COMMANDS`) |
-| **CICD-SEC-8** — Ungoverned Usage of 3rd-Party Services | unvetted external actions/services | R3 third-party pinning (the `--trusted-actions` allowlist is the governance knob) |
-| **CICD-SEC-9** — Improper Artifact Integrity Validation | trusting artifacts/downloads that could be tampered | R1 `artifact-poisoning`; R6 `curl-pipe-shell`, `unverified-download`; R3 image digest pinning |
-| **CICD-SEC-10** — Insufficient Logging & Visibility | can't see what the pipeline did | *(out of scope for a static scanner — Portcullis analyzes config, not runtime logs; noted honestly)* |
+| **CICD-SEC-1** Insufficient Flow Control | Changes reach sensitive stages without adequate review or gating | R7 `unsound-condition`, `spoofable-bot-check`, `unsound-contains`: gates written in `if:` that do not gate. Portcullis is also the **enforcement mechanism** for this risk through `--fail-on` / `--fail-on-attack-path`. |
+| **CICD-SEC-2** Inadequate Identity and Access Management | Identities that can be abused to act as the pipeline | R4 `oidc-untrusted`: an OIDC identity that mints cloud credentials, reachable by an outsider. |
+| **CICD-SEC-3** Dependency Chain Abuse | Pulling in code you don't control or can't verify | R3 `unpinned-third-party`, `unpinned-first-party`, `image-mutable-latest`, `image-pinned-tag`, `include-remote`, `include-unpinned`, `unpinned-library`, `unpinned-repository-resource` |
+| **CICD-SEC-4** Poisoned Pipeline Execution (PPE) | Attacker-controlled code or text runs in the pipeline | R1 `pwn-request`, `unsafe-checkout-opt-in`, `dangerous-trigger`, `mr-untrusted-context`, `pr-context-credentials`; R2 `expression-injection`, `indirect-injection`, `input-injection`, `env-injection`, `script-injection`, `variable-injection`, `groovy-interpolation`, `macro-injection` |
+| **CICD-SEC-5** Insufficient Pipeline-Based Access Controls | A compromised step can do more than it should | R4 `missing-permissions`, `write-all`, `broad-write`. The **trigger-context escalation** model and the **attack-path capabilities** apply PBAC directly: they ask what a compromised job can reach. |
+| **CICD-SEC-6** Insufficient Credential Hygiene | Secrets exposed, over-shared or long-lived | R1 `credential-persistence`; R4 `secrets-inherit`; R5 `secret-echoed`, `secret-cli-arg`, `secret-untrusted-context`, `overprovisioned-secrets`, `unredacted-secrets`, `plaintext-secret` |
+| **CICD-SEC-7** Insecure System Configuration | Dangerous platform or runner settings | R1 `self-hosted-pr`; R6 `unsecure-commands`; R0 `parse-error` (a broken pipeline that silently does not run) |
+| **CICD-SEC-8** Ungoverned Usage of Third-Party Services | Unvetted external services connected to the SCM or CI | *Not detected.* This is an organizational control (app installations, OAuth grants) that pipeline files do not show. The `--trusted-actions` allowlist is a related governance knob for actions. |
+| **CICD-SEC-9** Improper Artifact Integrity Validation | Trusting artifacts, caches or downloads that could be tampered with | R1 `artifact-poisoning`; R6 `curl-pipe-shell`, `unverified-download`, `cache-poisoning` |
+| **CICD-SEC-10** Insufficient Logging and Visibility | Logging that hides or leaks what the pipeline did | R5 `debug-logging`: debug or trace logging committed to the pipeline, which dumps environment and secrets-adjacent data into logs. |
 
 ## Coverage summary
 
-Portcullis provides **detection coverage for 8 of the 10** OWASP CI/CD risks
-(SEC-2 through SEC-9), acts as an enforcement **mechanism** for SEC-1 (flow
-control via the merge gate), and honestly does **not** cover SEC-10 (runtime
-logging/visibility), which is a runtime-observability concern outside a static
-scanner's remit.
+Portcullis has **detection coverage for 9 of the 10** OWASP CI/CD risks
+(SEC-1 to SEC-7, SEC-9, SEC-10). For SEC-1 it is also the enforcement gate.
+It does **not** cover SEC-8, which is about third-party service governance
+outside pipeline files. SEC-10 coverage is limited to committed logging
+configuration; runtime log retention and monitoring are outside a static
+scanner's reach.
 
 ## Why this mapping matters
 
-- **For adopters:** it lets a security team place Portcullis in a framework they
-  already use for CI/CD risk, and shows exactly which risks it does and does not
-  address — no overclaiming.
-- **For contribution:** the OWASP CI/CD project welcomes methodology and analysis
-  contributions; this mapping (plus Portcullis's real-world evaluation and the
-  trigger-context reachability model) is the kind of practical, tool-backed
-  material that fits an OWASP methodology or research contribution.
+- **For adopters:** a security team can place Portcullis in a framework it
+  already uses, and see which risks it does and does not address.
+- **For triage:** SARIF rule tags (`CICD-SEC-4`, `CWE-78`) let code scanning
+  dashboards group findings by risk.
+- **For contribution:** a new check must declare its OWASP risk and CWE in the
+  catalog, and a test fails if any check is left undocumented.
 
-> **Honesty note.** This maps Portcullis onto a published OWASP taxonomy; it does
-> not claim endorsement by or affiliation with OWASP. The CICD-SEC identifiers
-> and definitions are OWASP's; the rule mapping is ours.
+> **Honesty note.** This maps Portcullis onto a published OWASP taxonomy. It
+> does not claim endorsement by or affiliation with OWASP. The CICD-SEC
+> identifiers and definitions are OWASP's; the mapping of checks is ours.

@@ -9,9 +9,10 @@ the repo; steps marked **[repo]** are already wired up here.
 
 ```bash
 pip install -e ".[dev]"
-pytest                       # 175 tests
+pytest --cov=portcullis      # 337 tests, coverage >= 90%
 ruff check . && ruff format --check .
 mypy src/portcullis
+portcullis scan .                       # dogfood: 100/100
 python -m build && twine check dist/*   # package + metadata valid
 ```
 
@@ -21,10 +22,12 @@ All must pass. The CI workflow enforces the same on every push.
 
 Update the version in **one** place and let it flow:
 
-- `pyproject.toml` → `version = "0.1.0"`
-- `src/portcullis/__init__.py` → `__version__ = "0.1.0"`
+- `pyproject.toml` → `version = "0.2.0"`
+- `src/portcullis/__init__.py` → `__version__ = "0.2.0"`
 - `CITATION.cff` → `version:` and `date-released:`
-- Add a dated section to `CHANGELOG.md`.
+- Date the section in `CHANGELOG.md`.
+- The example pin comments (`# v0.2.0`) in `README.md`, `docs/integrations.md`
+  and `examples/portcullis-gate.yml`.
 
 Keep them identical. (Pre-1.0 is correct for a first release — don't jump to
 1.0; see the versioning note in the handbook / CHANGELOG.)
@@ -32,21 +35,34 @@ Keep them identical. (Pre-1.0 is correct for a first release — don't jump to
 ## 2. Tag and push **[you]**
 
 ```bash
-git commit -am "release: v0.1.0"
-git tag -a v0.1.0 -m "Portcullis v0.1.0"
+git commit -am "release: v0.2.0"
+git tag -a v0.2.0 -m "Portcullis v0.2.0"
 git push origin main --tags
 ```
 
-Pushing the tag triggers `.github/workflows/release.yml`, which builds the
-sdist+wheel, runs `twine check`, publishes to PyPI (if `PYPI_API_TOKEN` is set),
-and creates a GitHub Release with auto-generated notes.
+Pushing the tag triggers `.github/workflows/release.yml`. It runs three jobs,
+each with only the permissions it needs:
+
+1. **build** (read-only): builds the sdist and wheel, runs `twine check`, and
+   uploads them as an artifact.
+2. **publish-pypi** (`id-token: write`, environment `pypi`): publishes with
+   PyPI **Trusted Publishing**. No token is stored anywhere.
+3. **github-release** (`contents: write`): creates the GitHub Release with
+   auto-generated notes and the built files attached.
+
+Users of the **GitHub Action** pin a commit SHA, so the tag needs no extra
+step for them. The Marketplace listing (optional) is created from the release
+page.
 
 ## 3. PyPI **[you, one-time setup]**
 
-Either:
-- add a `PYPI_API_TOKEN` repository secret (from <https://pypi.org/manage/account/token/>), **or**
-- switch the release workflow to **Trusted Publishing** (OIDC) — no stored token
-  (recommended; see <https://docs.pypi.org/trusted-publishers/>).
+1. On PyPI, add a **pending trusted publisher** for the project
+   `portcullis-scanner`: owner `mk12002`, repository `Portcullis`, workflow
+   `release.yml`, environment `pypi`. See
+   <https://docs.pypi.org/trusted-publishers/>.
+2. In the GitHub repository, create the environment **`pypi`** (Settings →
+   Environments). Add required reviewers if you want a manual approval before
+   each publish.
 
 After the first publish: `pip install portcullis-scanner` works for anyone.
 
@@ -87,6 +103,7 @@ points to the latest — cite the concept DOI in papers.
 
 - [ ] Green build (tests, lint, format, types, `twine check`)
 - [ ] Version bumped in pyproject / `__init__` / CITATION / CHANGELOG (identical)
+- [ ] PyPI trusted publisher and the `pypi` environment configured (first release only)
 - [ ] Tag pushed → release workflow ran
 - [ ] PyPI publish succeeded (`pip install portcullis-scanner`)
 - [ ] Zenodo minted a DOI → README badge updated

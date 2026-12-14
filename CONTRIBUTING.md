@@ -4,37 +4,57 @@
 
 ```bash
 pip install -e ".[dev]"
-python -m pytest          # full suite
-python -m ruff check .    # lint
-python -m mypy src/portcullis # types
+python -m pytest --cov=portcullis --cov-fail-under=90   # full suite + coverage gate
+python -m ruff check . && python -m ruff format --check .
+python -m mypy src/portcullis
+python -m portcullis scan .                             # dogfood: must stay 100/100
 ```
 
-All three must be green before a PR.
+All of these must pass before a PR. CI runs the same commands, plus the
+GitHub Action smoke test and a package build.
 
 ## Adding a platform
 
-1. Create `portcullis/platforms/<name>.py` subclassing `platforms.base.Platform`:
+1. Create `src/portcullis/platforms/<name>.py` subclassing `platforms.base.Platform`:
    - `matches(rel_path)` — is this repo-relative POSIX path a pipeline file of yours?
    - `parse(text, rel_path) -> Pipeline` — emit the **normalized model** (`core/models.py`): triggers with `untrusted_privileged`/`untrusted_input` classification, jobs with `reachable_from_untrusted` computed at parse time, steps with `run`/`uses`/`env` and accurate line numbers.
-2. Register it in `platforms/__init__.py` and add its name to `cli.VALID_PLATFORMS`.
+2. Register it in `platforms/__init__.py::ALL_PLATFORMS`. The CLI, the config
+   file and the default `ScanConfig.platforms` are derived from it; add the
+   name to the default set in `core/models.py::ScanConfig` too.
 3. Ship an **inert-but-vulnerable fixture** plus a clean fixture, and a test asserting exact rule firings.
 4. If your parse is structural rather than faithful (like Jenkins/Groovy), set `fidelity="best-effort"` — rules then cap confidence at MEDIUM automatically. Document the reduced fidelity; never overclaim.
 
-Because rules run against the normalized model, a new platform gets all six rules for free.
+5. Map the platform's includes or remote templates to `IncludeRef` so the
+   R3 supply-chain checks apply, and its untrusted variables to a sink helper
+   in `core/taint.py` so R2 applies.
 
-## Adding a rule
+Because rules run against the normalized model, a new platform gets all seven
+rule families for free wherever it can express the construct.
 
-1. Create `portcullis/rules/<name>.py` with:
+## Adding a check or a rule
+
+A **check** is one finding `kind`. Most new detections are a check inside an
+existing rule family (R1–R7). A new family is only needed for a new category.
+
+1. Add the detection to the right module in `src/portcullis/rules/`, or create
+   a new module with:
    - `RULES: list[RuleMeta]` — id, name, summary, and an honest **false-positive note** (mandatory; it ships in `rules list` and SARIF help).
    - `check(pipeline: Pipeline, config: ScanConfig) -> list[Finding]` — operate on the normalized model only; platform-specific syntax belongs in parsers.
-2. Register the module in `rules/__init__.py::ALL_RULE_MODULES`.
-3. Choose `base_severity` and `confidence` honestly. If the finding's danger already encodes trigger context (like R1), set `escalatable=False` so it isn't double-escalated.
-4. Add truth-table rows to `tests/test_risk.py` if the rule introduces new priority interactions, and fixture assertions for each platform it fires on.
-5. **Every `kind` your rule can emit must have an explicit test.** Run
+2. Register a new module in `rules/__init__.py::ALL_RULE_MODULES`.
+3. **Add a `CheckInfo` entry** to `rules/catalog.py`: kind, rule, title,
+   platforms, OWASP CI/CD risk, CWE, a plain-language explanation, and
+   whether it can be autofixed. It feeds `explain`, `rules list --checks` and
+   the SARIF rule metadata. A test fails if any emitted kind is missing from
+   the catalog.
+4. **Document it** in `docs/architecture/detection-rules.md` (a test checks
+   that every kind appears there) and in `docs/methodology/owasp-mapping.md`.
+5. Choose `base_severity` and `confidence` honestly. If the finding's danger already encodes trigger context (like R1), set `escalatable=False` so it isn't double-escalated.
+6. Add truth-table rows to `tests/test_risk.py` if the rule introduces new priority interactions, and fixture assertions for each platform it fires on.
+7. **Every `kind` your rule can emit must have an explicit test.** Run
    `pytest --cov=portcullis --cov-report=term-missing` and confirm your new
    branches are covered — a coverage pass is how we find "implemented but
    untested" behaviors (see `tests/test_rule_coverage_gaps.py`).
-6. If you touch the SARIF emitter, `tests/test_sarif_schema.py` re-validates the
+8. If you touch the SARIF emitter, `tests/test_sarif_schema.py` re-validates the
    output against the official SARIF 2.1.0 schema — keep it green. Install dev
    deps with `pip install -e ".[dev]"` (pulls in `jsonschema`, dev-only).
 
@@ -52,3 +72,15 @@ Fixtures must be **vulnerable-looking, harmless-acting**:
 ## Calibration over noise
 
 Pipeline scanners that flood PRs with false HIGHs get disabled. When in doubt, lower the confidence, not the bar: LOW-confidence findings surface at P3 without blocking. Every rule's FP note should tell a reviewer exactly when the finding is safe to dismiss.
+
+## Adding an autofix
+
+Fixers live in `src/portcullis/fix.py` and edit lines of the original text so
+comments and formatting are kept. Never re-serialize the YAML. Every fix is
+verified by `fix_text`: the result must parse, the targeted (check, key path)
+must be gone, the job count must not change, and no new check kind may
+appear. If any of that fails, the fix is rolled back. Mark the check's
+`autofix` in the catalog as `"safe"`, or as `"unsafe"` if it can change
+behaviour (then it only runs with `--unsafe`). Add a test showing the fixed
+output and that a second run changes nothing (idempotence).
+

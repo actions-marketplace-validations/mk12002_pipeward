@@ -21,14 +21,26 @@ def main() -> int:
 
     # Configure the scan (all fields optional).
     config = ScanConfig(
-        platforms=frozenset({"github", "gitlab", "jenkins"}),
+        # default: all six platforms (github, gitlab, jenkins, azure, forgejo, gitea)
         trusted_action_prefixes=(),  # e.g. ("myorg/",) to treat your org as first-party
+        exclude=(),  # e.g. ("tests/fixtures/**",)
+        disabled=frozenset(),  # e.g. frozenset({"r6", "image-pinned-tag"})
     )
 
     report = scan(target, config)
 
     print(f"Scanned {len(report.files_scanned)} pipeline file(s) in {target}")
-    print(f"Score: {report.score}/100 · priorities: {report.priority_counts}\n")
+    print(f"Score: {report.score}/100 (grade {report.grade}) | {report.priority_counts}")
+    for path, file_score in report.file_scores.items():
+        print(f"    {file_score:3}  {path}")
+    print()
+
+    # Attack paths: entry -> foothold -> capability chains.
+    for ap in report.attack_paths:
+        print(f"[{ap.severity.name}] {ap.id} {ap.title}")
+        for hop in ap.hops:
+            print(f"    {hop.label:10} {hop.file_path}:{hop.line}  {hop.description}")
+        print()
 
     for f in report.findings:
         sev = (f.severity or f.base_severity).name

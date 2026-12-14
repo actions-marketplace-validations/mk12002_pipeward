@@ -6,9 +6,15 @@ behavior.
 
 ## What Portcullis consumes
 
-Pipeline definition files (`.github/workflows/*.yml`, `.gitlab-ci.yml`,
-`Jenkinsfile`) from arbitrary repositories. These are **untrusted input**: a
-scanned repository may be attacker-controlled.
+Pipeline definition files from arbitrary repositories: GitHub/Forgejo/Gitea
+workflows and `action.yml` composite actions, `.gitlab-ci.yml`, `Jenkinsfile`,
+and `azure-pipelines*.yml`. These are **untrusted input**, because a scanned
+repository may be attacker-controlled.
+
+The same applies to the repository's own `.portcullis.yml` and baseline file.
+When Portcullis gates a pull request, the PR author can edit both. See
+[Configuration is attacker-editable](#configuration-is-attacker-editable)
+below.
 
 ## Guarantees
 
@@ -26,14 +32,22 @@ scanned repository may be attacker-controlled.
 4. **Detected secrets are redacted.** When R5 flags a plaintext
    credential-shaped value, the value never appears in any output format —
    evidence strings carry only length and entropy metadata. Redaction is
-   explicitly tested against all three emitters.
+   tested against every emitter.
 5. **Deterministic output.** Same input tree → byte-identical
    JSON/HTML/SARIF/Markdown (the single top-level timestamp excepted), so
    reports are diffable and a tampered rerun is detectable.
 6. **Suppressions are never silent.** Inline `portcullis: ignore` comments
-   drop a finding from the findings list but are themselves reported (file,
-   line, rule) in every output format — an attacker quietly suppressing a
-   finding leaves a visible trace.
+   remove a finding from the findings list, but the suppression itself is
+   reported (file, line, rule) in every output format. Baselined findings are
+   listed too. An attacker who quietly suppresses a finding leaves a visible
+   trace.
+7. **Autofix never makes a file worse.** `portcullis fix` changes only
+   GitHub-family workflow files, edits lines in place, and writes only with
+   `--write`. Each fix is verified by parsing and re-scanning the result. The
+   fix must remove its finding, keep the job count, and introduce no new
+   check kind; otherwise it is rolled back. Files are written as UTF-8 to
+   their original path. Symlinked and oversized files are skipped, as in a
+   scan.
 
 ## Denial-of-service hardening (parser)
 
@@ -72,6 +86,27 @@ when Portcullis runs as a CI gate on pull-request content:
   even if an escaping bug ever slipped through. The report is fully
   self-contained, so the CSP never affects rendering. Regression:
   `tests/test_security.py`.
+
+## Configuration is attacker-editable
+
+When Portcullis gates a pull request from the PR's own checkout, the PR
+author controls `.portcullis.yml`, the baseline file and inline suppression
+comments, so they could `disable:` a check or baseline their own finding.
+
+- Every suppression, disabled check and baselined finding is **reported**, not
+  hidden. Review changes to `.portcullis.yml` and the baseline like code, for
+  example by listing them in `CODEOWNERS`.
+- For a gate that PR content cannot weaken, run with `--no-config` and pass
+  options on the command line from a workflow file on the protected branch.
+- The config loader rejects unknown keys and wrong types (exit code 2) instead
+  of silently ignoring them, so a typo cannot disable gating by accident.
+
+## The GitHub Action
+
+`action.yml` is itself scanned by Portcullis in CI. All inputs reach shell
+steps through `env:` and quoted variables, never `${{ }}` in `run:`. All
+actions it uses are SHA-pinned. It needs `contents: read`, plus
+`security-events: write` only when SARIF upload is enabled.
 
 ## Residual risks
 

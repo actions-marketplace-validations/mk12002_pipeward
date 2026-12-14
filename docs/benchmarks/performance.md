@@ -5,14 +5,22 @@ a laptop-class machine; your throughput will vary but the shape holds.
 
 ## Speed
 
+Measured with Portcullis 0.2.0, which adds cross-file linking, taint
+propagation and attack-path construction to every scan.
+
 | Workload | Files | Findings | Time | Throughput |
 |---|---|---|---|---|
-| Bundled GitHub fixtures | 2 | 11 | **~12 ms** | — |
-| Real-world set (10 OSS repos) | 66 | ~130 | **~1.4 s** | ~47 files/s* |
-| Synthetic vulnerable workflows | 500 | 2,500 | **~1.4 s** | **~360 files/s** |
+| Bundled GitHub fixtures | 2 | 13 | **~6 ms** | — |
+| Cross-file `chain` fixture (linking + attack paths) | 5 | 7 | **~17 ms** | — |
+| Real-world set (11 OSS repos, 0.2.0) | 163 | ~670 | **~1.9 s** | ~85 files/s* |
+| Synthetic vulnerable workflows | 500 | 1,500 | **~1.1 s** | **~450 files/s** |
+| Synthetic vulnerable workflows | 2,000 | 6,000 | **~4.5 s** | **~440 files/s** |
 
-\* The real-world set includes git-clone and disk I/O across three platforms;
-the synthetic set isolates parse+rules throughput.
+\* Real workflows are far larger than the synthetic ones. home-assistant's
+generated agentic workflows run to 2,000+ lines each, and the largest
+repository takes under 0.9 s. Throughput stays linear in the number of files
+(the 500- and 2,000-file runs match), so linking does not add superlinear
+cost.
 
 Portcullis is single-pass and CPU-light; scanning a typical repository's handful
 of pipeline files is effectively instant, and even a monorepo with hundreds of
@@ -38,20 +46,23 @@ with tempfile.TemporaryDirectory() as d:
 
 ## Robustness
 
-On the real-world set of 66 files from 10 well-known projects (Flask, FastAPI,
-requests, actions/runner, gitlab-runner, jenkinsci/pipeline-examples, …):
+Across both real-world sets (66 files from 10 projects for 0.1.0, and 163
+files from 11 projects for 0.2.0):
 
-- **Zero crashes.** Matrix jobs, reusable workflows, YAML anchors, multi-document
-  YAML, and even a deliberately-broken file were all handled.
-- **Two genuinely-malformed files** degraded to LOW `R0` findings (warn-and-continue).
-- **Zero secret-value leaks** across all four output formats.
+- **Zero crashes.** Matrix jobs, reusable workflows, composite actions, YAML
+  anchors, multi-document YAML, 2,000-line generated workflows, Azure
+  templates and Jenkins global libraries were all handled.
+- **Malformed or non-pipeline files** became LOW `parse-error` findings
+  (warn and continue).
+- **Zero secret-value leaks** across every output format.
 
 ## Memory & footprint
 
 - **One runtime dependency** (`ruamel.yaml`) — the whole install is small.
-- Memory scales with the size of one file at a time, not the whole tree; the
-  parser refuses files over 2 MB and caps YAML expansion at 2M nodes (billion-laughs
-  hardening), so a hostile file cannot exhaust memory.
+- Parsed pipelines are kept in memory for the scan so that files can be
+  linked (reusable workflows, artifact chains). Raw file text is bounded:
+  the parser refuses files over 2 MB and caps YAML expansion at 2M nodes
+  (billion-laughs hardening), so a hostile file cannot exhaust memory.
 
 ## Accuracy / calibration
 
@@ -66,9 +77,11 @@ with regression tests. Full detail: [Real-world Evaluation](evaluation.md).
 
 | Platform | Files | Fidelity |
 |---|---|---|
-| GitHub Actions | `.github/workflows/*.y*ml` | full |
+| GitHub Actions | `.github/workflows/*.y*ml`, `action.y*ml` | full |
+| Forgejo / Gitea Actions | `.forgejo/workflows/`, `.gitea/workflows/` | full (GitHub dialect) |
 | GitLab CI | `.gitlab-ci.yml` | full |
-| Jenkins | `Jenkinsfile` | best-effort (Groovy; findings capped at MEDIUM confidence) |
+| Azure Pipelines | `azure-pipelines*.y*ml`, `.azure-pipelines/*.y*ml` | full (templates in other repositories are not fetched) |
+| Jenkins | `Jenkinsfile*` | best-effort (Groovy; findings capped at MEDIUM confidence) |
 
 Outputs: JSON, self-contained HTML (CSP-hardened), SARIF 2.1.0 (schema-validated),
-Markdown.
+Markdown, GitHub workflow annotations, GitLab Code Quality.

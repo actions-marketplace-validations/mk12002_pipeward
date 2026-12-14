@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "portcullis-scanner"
-version = "0.1.0"
-description = "Static security analyzer for CI/CD pipeline definitions: GitHub Actions, GitLab CI, and Jenkins."
+version = "0.2.0"
+description = "Static security analyzer for CI/CD pipelines (GitHub Actions, GitLab CI, Jenkins, Azure Pipelines, Forgejo/Gitea) with attack-path analysis."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
 authors = [{ name = "Portcullis contributors" }]
-keywords = ["security", "ci", "cd", "pipeline", "github-actions", "gitlab-ci", "jenkins", "sarif"]
+keywords = ["security", "ci", "cd", "pipeline", "github-actions", "gitlab-ci", "jenkins", "azure-pipelines", "forgejo", "sarif", "supply-chain", "static-analysis"]
 classifiers = [
     "Development Status :: 4 - Beta",
     "Environment :: Console",
@@ -18,7 +18,9 @@ classifiers = [
     "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Security",
+    "Topic :: Software Development :: Quality Assurance",
 ]
 # Dependency policy: stdlib-first. ruamel.yaml is the single runtime dependency,
 # chosen over PyYAML because its round-trip loader preserves line and column
