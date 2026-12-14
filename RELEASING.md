@@ -1,4 +1,4 @@
-# Releasing Portcullis (+ getting a citable DOI)
+# Releasing Pipeward (+ getting a citable DOI)
 
 This is the runbook for cutting a release, publishing to PyPI, and archiving the
 release on Zenodo to mint a **DOI** so the project is formally citable. Steps
@@ -9,10 +9,10 @@ the repo; steps marked **[repo]** are already wired up here.
 
 ```bash
 pip install -e ".[dev]"
-pytest --cov=portcullis      # 337 tests, coverage >= 90%
+pytest --cov=pipeward      # 382 tests, coverage >= 90%
 ruff check . && ruff format --check .
-mypy src/portcullis
-portcullis scan .                       # dogfood: 100/100
+mypy src/pipeward
+pipeward scan .                       # dogfood: 100/100
 python -m build && twine check dist/*   # package + metadata valid
 ```
 
@@ -23,11 +23,11 @@ All must pass. The CI workflow enforces the same on every push.
 Update the version in **one** place and let it flow:
 
 - `pyproject.toml` → `version = "0.2.0"`
-- `src/portcullis/__init__.py` → `__version__ = "0.2.0"`
+- `src/pipeward/__init__.py` → `__version__ = "0.2.0"`
 - `CITATION.cff` → `version:` and `date-released:`
 - Date the section in `CHANGELOG.md`.
 - The example pin comments (`# v0.2.0`) in `README.md`, `docs/integrations.md`
-  and `examples/portcullis-gate.yml`.
+  and `examples/pipeward-gate.yml`.
 
 Keep them identical. (Pre-1.0 is correct for a first release — don't jump to
 1.0; see the versioning note in the handbook / CHANGELOG.)
@@ -36,7 +36,7 @@ Keep them identical. (Pre-1.0 is correct for a first release — don't jump to
 
 ```bash
 git commit -am "release: v0.2.0"
-git tag -a v0.2.0 -m "Portcullis v0.2.0"
+git tag -a v0.2.0 -m "Pipeward v0.2.0"
 git push origin main --tags
 ```
 
@@ -57,14 +57,14 @@ page.
 ## 3. PyPI **[you, one-time setup]**
 
 1. On PyPI, add a **pending trusted publisher** for the project
-   `portcullis-scanner`: owner `mk12002`, repository `Portcullis`, workflow
+   `pipeward`: owner `mk12002`, repository `Pipeward`, workflow
    `release.yml`, environment `pypi`. See
    <https://docs.pypi.org/trusted-publishers/>.
 2. In the GitHub repository, create the environment **`pypi`** (Settings →
    Environments). Add required reviewers if you want a manual approval before
    each publish.
 
-After the first publish: `pip install portcullis-scanner` works for anyone.
+After the first publish: `pip install pipeward` works for anyone.
 
 ## 4. Zenodo DOI **[you, one-time setup + per-release]**
 
@@ -73,7 +73,7 @@ URL" into "here's a citable, archived artifact with a DOI."
 
 **One-time:**
 1. Sign in to <https://zenodo.org> with GitHub.
-2. Go to Zenodo → **GitHub** settings, find `mk12002/Portcullis`, flip the
+2. Go to Zenodo → **GitHub** settings, find `mk12002/pipeward`, flip the
    toggle **On**. (Docs: GitHub's "Referencing and citing content" /
    "making-your-code-citable" guide, and Zenodo's GitHub integration.)
 
@@ -97,7 +97,7 @@ points to the latest — cite the concept DOI in papers.
 `.github/workflows/docs.yml` deploys the MkDocs site to GitHub Pages on push to
 `main`. Enable it once: repo **Settings → Pages → Source: GitHub Actions** (or
 `gh-pages` branch). Then the site is live at
-`https://mk12002.github.io/Portcullis/`.
+`https://mk12002.github.io/pipeward/`.
 
 ## Release checklist
 
@@ -105,6 +105,6 @@ points to the latest — cite the concept DOI in papers.
 - [ ] Version bumped in pyproject / `__init__` / CITATION / CHANGELOG (identical)
 - [ ] PyPI trusted publisher and the `pypi` environment configured (first release only)
 - [ ] Tag pushed → release workflow ran
-- [ ] PyPI publish succeeded (`pip install portcullis-scanner`)
+- [ ] PyPI publish succeeded (`pip install pipeward`)
 - [ ] Zenodo minted a DOI → README badge updated
 - [ ] Docs site deployed

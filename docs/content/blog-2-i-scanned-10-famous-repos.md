@@ -7,18 +7,18 @@ cover: ../images/report-preview.svg
 
 # I Built a CI/CD Security Scanner and Pointed It at 10 Famous Repos. Here's What I Learned.
 
-I built an open-source pipeline security scanner called [Portcullis](https://github.com/<you>/portcullis), and before writing a single word about it I did the thing every tool author should do and most skip: I ran it against real, popular, professionally-maintained projects — Flask, FastAPI, requests, GitHub's own Actions runner, GitLab's runner, Jenkins pipeline examples — and let the results tell me where my tool was wrong.
+I built an open-source pipeline security scanner called [Pipeward](https://github.com/<you>/pipeward), and before writing a single word about it I did the thing every tool author should do and most skip: I ran it against real, popular, professionally-maintained projects — Flask, FastAPI, requests, GitHub's own Actions runner, GitLab's runner, Jenkins pipeline examples — and let the results tell me where my tool was wrong.
 
 They did. Twice. And fixing what real data exposed is the whole story.
 
 > **For everyone (non-technical version):** I made a tool that inspects the "build robots" (CI/CD pipelines) software teams use, looking for security mistakes. Testing it only on examples I invented would prove nothing. So I ran it on the pipelines of famous open-source projects that millions of people depend on. The tool held up — no crashes on 66 real files in about a second and a half — but it also *over-reacted* to two harmless things. This post is about finding and fixing that, because a security tool that cries wolf gets switched off.
 
 > **TL;DR**
-> - I ran Portcullis over **66 real pipeline files from 10 well-known OSS projects** across GitHub Actions, GitLab CI, and Jenkins.
+> - I ran Pipeward over **66 real pipeline files from 10 well-known OSS projects** across GitHub Actions, GitLab CI, and Jenkins.
 > - **Zero crashes**, ~1.4 seconds, **zero secret leaks** in any output format.
 > - The tool correctly ranked well-maintained repos high and problematic ones low — and **agreed directionally with [zizmor](https://docs.zizmor.sh)**, a mature competing scanner.
 > - Real data caught **two calibration bugs** in my own tool. Fixing them cut false criticals by two-thirds.
-> - The biggest differentiator held up: Portcullis scanned the **GitLab and Jenkins** files that GitHub-only scanners can't read at all.
+> - The biggest differentiator held up: Pipeward scanned the **GitLab and Jenkins** files that GitHub-only scanners can't read at all.
 
 ## Why this matters
 
@@ -48,7 +48,7 @@ graph TD
     subgraph Jenkins
       J[jenkinsci/pipeline-examples]
     end
-    A & B & C & D & E & F & G & H & I & J --> P[🏰 Portcullis]
+    A & B & C & D & E & F & G & H & I & J --> P[🛡️ Pipeward]
     P --> R[One report per repo:<br/>score + prioritized findings]
     style P fill:#16324a,stroke:#4f8cc9,color:#cfe3f5
 ```
@@ -58,7 +58,7 @@ The method is fully reproducible — clone shallow, scan each, done:
 ```bash
 for r in pallets/flask tiangolo/fastapi psf/requests actions/runner; do
   git clone --depth 1 "https://github.com/$r" "$(basename "$r")"
-  portcullis scan "$(basename "$r")" --format md --out "reports/$r"
+  pipeward scan "$(basename "$r")" --format md --out "reports/$r"
 done
 ```
 
@@ -77,7 +77,7 @@ The first good sign was that the **security score tracked reality**. Projects wi
 
 [SCREENSHOT: real-repo-scan — the Markdown report from one of these scans]
 
-The second good sign was **robustness**. Real workflows are messy: matrix builds, reusable-workflow calls, YAML anchors, multi-document files, even a deliberately-broken config in one project's test folder. Portcullis parsed all 66 files in about 1.4 seconds, crashed on none, and degraded the two genuinely-malformed files to low-severity findings instead of blowing up. It also leaked **zero** secret values into any of its four output formats — I check that automatically, on the real data, every run.
+The second good sign was **robustness**. Real workflows are messy: matrix builds, reusable-workflow calls, YAML anchors, multi-document files, even a deliberately-broken config in one project's test folder. Pipeward parsed all 66 files in about 1.4 seconds, crashed on none, and degraded the two genuinely-malformed files to low-severity findings instead of blowing up. It also leaked **zero** secret values into any of its four output formats — I check that automatically, on the real data, every run.
 
 ## What broke: two calibration bugs (the useful part)
 
@@ -127,18 +127,18 @@ The three P0s that *remain* are a single, genuinely-interesting pattern in one p
 
 I didn't want to grade my own homework, so I installed [zizmor](https://docs.zizmor.sh) — a mature, well-regarded GitHub Actions scanner — and ran it on the same inputs. Two things stood out, and I'll report them straight.
 
-**We agree on substance.** On the repos zizmor flagged (`actions/runner`, `spring-petclinic`), Portcullis flagged the same underlying issues — unpinned actions, loose permissions. When an independent tool corroborates your findings, that's the best evidence they're real.
+**We agree on substance.** On the repos zizmor flagged (`actions/runner`, `spring-petclinic`), Pipeward flagged the same underlying issues — unpinned actions, loose permissions. When an independent tool corroborates your findings, that's the best evidence they're real.
 
-**We differ on philosophy — by design.** zizmor is lint-style: its blanket policy makes *every* unpinned action an error, so it reported 230 findings (66 "high") on `actions/runner` where Portcullis reported 81 with zero P0. Neither is "right" — a 2026 academic comparison of nine scanners found exactly this kind of spread and recommended *combining* complementary tools. Portcullis is deliberately the priority-first, low-noise layer.
+**We differ on philosophy — by design.** zizmor is lint-style: its blanket policy makes *every* unpinned action an error, so it reported 230 findings (66 "high") on `actions/runner` where Pipeward reported 81 with zero P0. Neither is "right" — a 2026 academic comparison of nine scanners found exactly this kind of spread and recommended *combining* complementary tools. Pipeward is deliberately the priority-first, low-noise layer.
 
-**And one difference isn't philosophy — it's coverage.** Pointed at the GitLab and Jenkins files, zizmor exits with *"no audit was performed."* It's GitHub-only. Portcullis read all of them through the same rule set, because every parser normalizes to one shared model. For a team running mixed CI, that's the whole ballgame.
+**And one difference isn't philosophy — it's coverage.** Pointed at the GitLab and Jenkins files, zizmor exits with *"no audit was performed."* It's GitHub-only. Pipeward read all of them through the same rule set, because every parser normalizes to one shared model. For a team running mixed CI, that's the whole ballgame.
 
 ```mermaid
 graph TD
     Z[zizmor / actionlint] -->|GitHub only| GH[✅ GitHub Actions]
     Z -.->|unsupported| GL[❌ GitLab CI]
     Z -.->|unsupported| JK[❌ Jenkins]
-    P[🏰 Portcullis] --> GH2[✅ GitHub Actions]
+    P[🛡️ Pipeward] --> GH2[✅ GitHub Actions]
     P --> GL2[✅ GitLab CI]
     P --> JK2[✅ Jenkins]
     style P fill:#16324a,stroke:#4f8cc9,color:#cfe3f5
@@ -155,7 +155,7 @@ graph TD
 
 ## Further reading
 
-- [Portcullis on GitHub](https://github.com/<you>/portcullis) — the tool, the fixtures, and the full [`docs/EVALUATION.md`](https://github.com/<you>/portcullis/blob/main/docs/EVALUATION.md) write-up behind this post.
+- [Pipeward on GitHub](https://github.com/<you>/pipeward) — the tool, the fixtures, and the full [`docs/EVALUATION.md`](https://github.com/<you>/pipeward/blob/main/docs/EVALUATION.md) write-up behind this post.
 - [zizmor](https://docs.zizmor.sh/audits/) — the scanner I benchmarked against; genuinely good.
 - ["Unpacking Security Scanners for GitHub Actions Workflows" (2026)](https://arxiv.org/html/2601.14455v2) — the nine-scanner comparison I cite.
 - [ARGUS (USENIX Security 2023)](https://www.usenix.org/conference/usenixsecurity23/presentation/muralee) — large-scale taint analysis of workflows.

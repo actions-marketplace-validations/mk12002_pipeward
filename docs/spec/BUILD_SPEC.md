@@ -1,4 +1,4 @@
-# PORTCULLIS — One-Shot Build Specification
+# PIPEWARD — One-Shot Build Specification
 
 *Paste this entire document into Fable 5 as a single build task. Read fully, plan once, build end-to-end in one sustained run. Do not pause for confirmation between components — build the complete system, then report honestly against the acceptance criteria.*
 
@@ -6,7 +6,7 @@
 
 ## MISSION
 
-Build **Portcullis**, a production-quality, open-source **CI/CD pipeline security analyzer**. Portcullis statically analyzes pipeline definitions across **GitHub Actions, GitLab CI, and Jenkins**, and detects the misconfigurations behind real-world pipeline compromises: untrusted-code execution in privileged contexts, expression injection, unpinned third-party actions, over-broad token permissions, secret exposure, and dangerous trigger/permission combinations. It produces scored findings as JSON, self-contained HTML, and SARIF, with a CI merge gate.
+Build **Pipeward**, a production-quality, open-source **CI/CD pipeline security analyzer**. Pipeward statically analyzes pipeline definitions across **GitHub Actions, GitLab CI, and Jenkins**, and detects the misconfigurations behind real-world pipeline compromises: untrusted-code execution in privileged contexts, expression injection, unpinned third-party actions, over-broad token permissions, secret exposure, and dangerous trigger/permission combinations. It produces scored findings as JSON, self-contained HTML, and SARIF, with a CI merge gate.
 
 Deliverable: a working CLI with a per-platform plugin architecture, a real detection rule set, three emitters, a fixture-based test suite, CI configuration, and complete documentation. Fully offline at scan time — no network access required or performed.
 
@@ -14,7 +14,7 @@ Deliverable: a working CLI with a per-platform plugin architecture, a real detec
 
 ## NON-NEGOTIABLE CONSTRAINTS
 
-1. **Defensive tool; inert fixtures.** Portcullis detects insecure pipelines. Test fixtures are **benign but realistic misconfigurations** — a workflow that *is* vulnerable to expression injection, but whose "payload" is an inert `echo`, never functional exploitation. Never generate a working exploit, secret-exfiltration step, or attack payload — not as an example, not commented out.
+1. **Defensive tool; inert fixtures.** Pipeward detects insecure pipelines. Test fixtures are **benign but realistic misconfigurations** — a workflow that *is* vulnerable to expression injection, but whose "payload" is an inert `echo`, never functional exploitation. Never generate a working exploit, secret-exfiltration step, or attack payload — not as an example, not commented out.
 2. **No fabricated threat intel.** Do not invent CVE numbers, incident names, real-repository accusations, or statistics. Rules encode *pattern knowledge* (injection sinks, trigger risks), which is legitimate. Any real attack-class reference is named generically (e.g., "pwn-request pattern"), never with fabricated specifics.
 3. **Every finding is traceable** to a concrete matched pattern at a real file:line (or workflow key path). No heuristic "this pipeline looks risky" findings.
 4. **Honest confidence.** Every finding carries confidence (HIGH/MEDIUM/LOW). Data-flow reachability (does untrusted input actually reach a sink?) is often uncertain in YAML — mark it honestly. A pipeline scanner that floods PRs with false HIGHs gets disabled.
@@ -25,14 +25,14 @@ Deliverable: a working CLI with a per-platform plugin architecture, a real detec
 
 ## TARGET STACK
 
-**Python 3.11+**, standard library first plus a YAML parser (`PyYAML` or `ruamel.yaml` — justify the choice; `ruamel` preserves line numbers, which the evidence model needs). Minimal deps, `pyproject.toml`, console entry point `portcullis`.
+**Python 3.11+**, standard library first plus a YAML parser (`PyYAML` or `ruamel.yaml` — justify the choice; `ruamel` preserves line numbers, which the evidence model needs). Minimal deps, `pyproject.toml`, console entry point `pipeward`.
 
 ---
 
 ## ARCHITECTURE
 
 ```
-portcullis/
+pipeward/
   core/
     models.py          # Finding, PipelineStep, RiskAssessment, Report dataclasses; stable sort keys
     risk.py            # Scoring: rule severity + trigger-context escalation -> priority + score
@@ -142,15 +142,15 @@ MEDIUM–HIGH. FP note: common in legitimate setup scripts — surfaced with the
 ## CLI CONTRACT
 
 ```
-portcullis scan <path> [--format json|html|sarif|all] [--out DIR]
+pipeward scan <path> [--format json|html|sarif|all] [--out DIR]
                        [--fail-on P0|P1|P2|P3]
                        [--platforms github,gitlab,jenkins]
                        [--trusted-actions PREFIX]...   # treat these uses: prefixes as first-party
                        [--quiet]
-portcullis rules list        # print all rules with descriptions + FP notes
-portcullis version
+pipeward rules list        # print all rules with descriptions + FP notes
+pipeward version
 ```
-Defaults: scan cwd (auto-discover `.github/workflows/*.y*ml`, `.gitlab-ci.yml`, `Jenkinsfile`), HTML to `./portcullis-report/`, all platforms, respect `.gitignore`, warn-and-continue on unparseable files (a malformed workflow is itself a LOW finding).
+Defaults: scan cwd (auto-discover `.github/workflows/*.y*ml`, `.gitlab-ci.yml`, `Jenkinsfile`), HTML to `./pipeward-report/`, all platforms, respect `.gitignore`, warn-and-continue on unparseable files (a malformed workflow is itself a LOW finding).
 
 ---
 
@@ -167,7 +167,7 @@ Defaults: scan cwd (auto-discover `.github/workflows/*.y*ml`, `.gitlab-ci.yml`, 
 
 - `README.md`: the CI/CD threat in three sentences (pipelines hold secrets + write access + run untrusted PR code; misconfig turns that into compromise); install; quickstart; sample walkthrough; extension guide; explicit **Limitations** (static YAML analysis can't always prove reachability; reusable/called workflows are followed shallowly; high-entropy secret detection has false positives; a clean scan is evidence, not proof).
 - `CONTRIBUTING.md`: adding a platform via `base.Platform`; adding a rule against the normalized model; the inert-fixture policy as a hard rule.
-- `THREAT_MODEL.md` for Portcullis itself: parses untrusted pipeline files → never executes them, no network, redacts detected secrets.
+- `THREAT_MODEL.md` for Pipeward itself: parses untrusted pipeline files → never executes them, no network, redacts detected secrets.
 - Apache-2.0 license.
 
 ---
@@ -189,7 +189,7 @@ Defaults: scan cwd (auto-discover `.github/workflows/*.y*ml`, `.gitlab-ci.yml`, 
 
 ## ACCEPTANCE CRITERIA
 
-- [ ] `pip install -e .` → `portcullis scan tests/fixtures/github --format all` produces all three outputs with the known findings.
+- [ ] `pip install -e .` → `pipeward scan tests/fixtures/github --format all` produces all three outputs with the known findings.
 - [ ] All platform fixtures detected with correct rules, confidence, severity; trigger-context escalation demonstrably fires.
 - [ ] Clean fixture yields no findings above INFO and a high score.
 - [ ] Deterministic output across runs, all formats.

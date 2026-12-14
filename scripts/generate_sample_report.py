@@ -13,9 +13,9 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from portcullis.core.engine import scan
-from portcullis.core.models import Report, ScanConfig
-from portcullis.emitters import ALL_FORMATS, EMITTERS, FILENAMES
+from pipeward.core.engine import scan
+from pipeward.core.models import Report, ScanConfig
+from pipeward.emitters import ALL_FORMATS, EMITTERS, FILENAMES
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURES = ROOT / "tests" / "fixtures"

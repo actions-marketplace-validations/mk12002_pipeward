@@ -6,8 +6,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from portcullis.core.engine import scan
-from portcullis.core.models import Confidence, ScanConfig, Severity
+from pipeward.core.engine import scan
+from pipeward.core.models import Confidence, ScanConfig, Severity
 
 WF = ".github/workflows/wf.yml"
 NOW = "2026-01-01T00:00:00+00:00"

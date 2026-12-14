@@ -8,7 +8,7 @@ SARIF upload or code-scanning licence required. Also written to
 
 from __future__ import annotations
 
-from portcullis.core.models import Priority, Report
+from pipeward.core.models import Priority, Report
 
 _COMMAND = {
     Priority.P0: "error",
@@ -30,7 +30,7 @@ def emit_github(report: Report) -> str:
     lines = []
     for f in report.findings:
         command = _COMMAND.get(f.priority, "notice") if f.priority is not None else "notice"
-        title = f"Portcullis {f.priority.name if f.priority is not None else ''} {f.kind}".strip()
+        title = f"Pipeward {f.priority.name if f.priority is not None else ''} {f.kind}".strip()
         message = f"{f.message} Fix: {f.remediation}"
         lines.append(
             f"::{command} file={_escape_prop(f.file_path)},line={max(1, f.line)},"
@@ -41,11 +41,11 @@ def emit_github(report: Report) -> str:
         route = " -> ".join(f"{h.label}: {h.description}" for h in path.hops)
         lines.append(
             f"::error file={_escape_prop(hop.file_path)},line={max(1, hop.line)},"
-            f"title={_escape_prop('Portcullis attack path ' + path.id)}::"
+            f"title={_escape_prop('Pipeward attack path ' + path.id)}::"
             f"{_escape_data(path.title + '. ' + route)}"
         )
     lines.append(
-        f"::notice title=Portcullis::score {report.score}/100 (grade {report.grade}) — "
+        f"::notice title=Pipeward::score {report.score}/100 (grade {report.grade}) — "
         f"{len(report.findings)} finding(s), {len(report.attack_paths)} attack path(s)"
     )
     return "\n".join(lines) + "\n"

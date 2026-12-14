@@ -1,31 +1,34 @@
 # Installation
 
-Portcullis requires **Python 3.11+** and has a single runtime dependency
+Pipeward requires **Python 3.11+** and has a single runtime dependency
 (`ruamel.yaml`).
 
 ## From a checkout
 
 ```bash
-git clone https://github.com/mk12002/Portcullis
-cd Portcullis
-pip install -e .            # editable install, exposes the `portcullis` command
-portcullis version
+git clone https://github.com/mk12002/pipeward
+cd pipeward
+pip install -e .            # editable install, exposes the `pipeward` command
+pipeward --version          # or: python -m pipeward --version
 ```
 
 ## From PyPI
 
-Once published:
-
 ```bash
-pip install portcullis-scanner
+pip install pipeward        # available once the first release is published
+pipeward --version
 ```
+
+The command and the package have the same short name. If the `pipeward`
+script is not on your `PATH` (for example after a `--user` install on
+Windows), `python -m pipeward` works everywhere.
 
 ## Without installing Python
 
-- **GitHub Action:** `uses: mk12002/Portcullis@<sha>`. See [Integrations](integrations.md).
-- **Docker:** `docker build -t portcullis .`, then
-  `docker run --rm -v "$PWD:/repo" portcullis scan .`
-- **pre-commit:** add the `portcullis` hook from this repository.
+- **GitHub Action:** `uses: mk12002/pipeward@<sha>`. See [Integrations](integrations.md).
+- **Docker:** `docker build -t pipeward .`, then
+  `docker run --rm -v "$PWD:/repo" pipeward scan .`
+- **pre-commit:** add the `pipeward` hook from this repository.
 
 ## Development install
 
@@ -37,20 +40,20 @@ pip install -e ".[docs]"   # adds mkdocs + mkdocs-material for the docs site
 Run the checks:
 
 ```bash
-pytest --cov=portcullis    # 337 tests, coverage gate 90% in CI
+pytest --cov=pipeward    # 382 tests, coverage gate 90% in CI
 ruff check . && ruff format --check .
-mypy src/portcullis
-portcullis scan .          # dogfood: the repository must scan 100/100
+mypy src/pipeward
+pipeward scan .          # dogfood: the repository must scan 100/100
 ```
 
 ## Verify it works
 
 ```bash
-portcullis scan examples/vulnerable-repo --format all --out ./demo-report
+pipeward scan examples/vulnerable-repo --format all --out ./demo-report
 # -> 0/100 (grade F), P0 findings and an attack path; open demo-report/report.html
-portcullis scan examples/clean-repo
+pipeward scan examples/clean-repo
 # -> 100/100 (grade A)
-portcullis fix examples/vulnerable-repo
+pipeward fix examples/vulnerable-repo
 # -> a diff of verified fixes (nothing is written without --write)
 ```
 

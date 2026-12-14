@@ -1,12 +1,12 @@
-"""Dogfood: Portcullis's own workflows must pass Portcullis."""
+"""Dogfood: Pipeward's own workflows must pass Pipeward."""
 
 from __future__ import annotations
 
 import shutil
 from pathlib import Path
 
-from portcullis.core.engine import scan
-from portcullis.core.models import ScanConfig
+from pipeward.core.engine import scan
+from pipeward.core.models import ScanConfig
 
 REPO_ROOT = Path(__file__).parent.parent
 

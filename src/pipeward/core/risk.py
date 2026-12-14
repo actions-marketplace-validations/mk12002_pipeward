@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from portcullis.core.models import Confidence, Finding, Priority, Severity
+from pipeward.core.models import Confidence, Finding, Priority, Severity
 
 SEVERITY_TO_PRIORITY: dict[Severity, Priority] = {
     Severity.CRITICAL: Priority.P0,

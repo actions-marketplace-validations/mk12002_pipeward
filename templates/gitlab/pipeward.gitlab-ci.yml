@@ -1,0 +1,22 @@
+# Pipeward for GitLab CI — include it from your .gitlab-ci.yml:
+#
+#   include:
+#     - remote: https://raw.githubusercontent.com/mk12002/pipeward/<sha>/templates/gitlab/pipeward.gitlab-ci.yml
+#
+# (or copy this job). Findings appear in the merge-request Code Quality widget
+# on every GitLab tier; the full HTML/Markdown report is kept as an artifact.
+# Pin the image by digest and the package by version for reproducible gates.
+pipeward:
+  stage: test
+  image: python:3.12-slim
+  variables:
+    PIPEWARD_FAIL_ON: P0
+  script:
+    - python -m pip install --disable-pip-version-check pipeward
+    - pipeward scan . --format gitlab,md,html,json --out pipeward-report --fail-on "$PIPEWARD_FAIL_ON"
+  artifacts:
+    when: always
+    reports:
+      codequality: pipeward-report/gl-code-quality-report.json
+    paths:
+      - pipeward-report/

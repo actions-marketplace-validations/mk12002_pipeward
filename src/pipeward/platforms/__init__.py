@@ -1,14 +1,14 @@
 """Platform parsers: each normalizes one CI system into the shared Pipeline model."""
 
-from portcullis.platforms.azure_pipelines import AzurePipelinesPlatform
-from portcullis.platforms.base import Platform
-from portcullis.platforms.github_actions import (
+from pipeward.platforms.azure_pipelines import AzurePipelinesPlatform
+from pipeward.platforms.base import Platform
+from pipeward.platforms.github_actions import (
     ForgejoActionsPlatform,
     GiteaActionsPlatform,
     GitHubActionsPlatform,
 )
-from portcullis.platforms.gitlab_ci import GitLabCIPlatform
-from portcullis.platforms.jenkins import JenkinsPlatform
+from pipeward.platforms.gitlab_ci import GitLabCIPlatform
+from pipeward.platforms.jenkins import JenkinsPlatform
 
 ALL_PLATFORMS: dict[str, Platform] = {
     "github": GitHubActionsPlatform(),

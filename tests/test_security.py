@@ -1,6 +1,6 @@
-"""Security hardening of Portcullis's own parser and emitters.
+"""Security hardening of Pipeward's own parser and emitters.
 
-Portcullis parses pipeline files from untrusted repositories, so its parser
+Pipeward parses pipeline files from untrusted repositories, so its parser
 must not be turned into a denial-of-service, an out-of-tree file read, or a
 stored-XSS vector. These tests lock those defenses in place.
 """
@@ -13,13 +13,13 @@ from pathlib import Path
 
 import pytest
 
-from portcullis.core.engine import MAX_FILE_BYTES, scan
-from portcullis.core.models import Report, ScanConfig, Severity
-from portcullis.core.risk import assess
-from portcullis.emitters import emit_html
-from portcullis.platforms.base import ParseError
-from portcullis.platforms.github_actions import GitHubActionsPlatform
-from portcullis.rules import ALL_RULE_MODULES
+from pipeward.core.engine import MAX_FILE_BYTES, scan
+from pipeward.core.models import Report, ScanConfig, Severity
+from pipeward.core.risk import assess
+from pipeward.emitters import emit_html
+from pipeward.platforms.base import ParseError
+from pipeward.platforms.github_actions import GitHubActionsPlatform
+from pipeward.rules import ALL_RULE_MODULES
 
 NOW = "2026-01-01T00:00:00+00:00"
 WF = ".github/workflows/wf.yml"
@@ -147,7 +147,7 @@ def _report_from(wf: str) -> Report:
         findings += module.check(pipeline, ScanConfig())
     assess(findings)
     return Report(
-        tool="portcullis",
+        tool="pipeward",
         version="0.1.0",
         target="t",
         generated_at="x",

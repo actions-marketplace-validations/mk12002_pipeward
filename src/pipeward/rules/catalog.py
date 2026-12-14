@@ -1,5 +1,5 @@
 """Per-check catalog: every finding ``kind`` with its rule, standards mapping
-and a short explanation. Drives ``portcullis explain``, ``rules list
+and a short explanation. Drives ``pipeward explain``, ``rules list
 --checks``, the SARIF rule metadata and the generated rules reference.
 
 Mappings: OWASP Top 10 CI/CD Security Risks (CICD-SEC-1…10) and CWE.

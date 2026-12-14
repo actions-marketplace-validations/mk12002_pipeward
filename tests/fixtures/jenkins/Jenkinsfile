@@ -1,4 +1,4 @@
-// INERT-BUT-VULNERABLE FIXTURE — test data for Portcullis, not a real pipeline.
+// INERT-BUT-VULNERABLE FIXTURE — test data for Pipeward, not a real pipeline.
 // The credentials id is fake, the domain is example.com, payloads are inert echoes.
 // Known answers:
 //   R1 pr-context-credentials — credentials bound + CHANGE_* context

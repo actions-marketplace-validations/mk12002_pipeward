@@ -1,6 +1,6 @@
 # Configuration, baselines and suppressions
 
-Portcullis works with no configuration. This page covers the three ways to tune
+Pipeward works with no configuration. This page covers the three ways to tune
 it for a real repository:
 
 - a **config file** for repository-wide policy;
@@ -8,9 +8,9 @@ it for a real repository:
   findings;
 - **inline suppressions** for individual reviewed findings.
 
-## `.portcullis.yml`
+## `.pipeward.yml`
 
-Portcullis looks for `.portcullis.yml` (or `.portcullis.yaml`) at the scan
+Pipeward looks for `.pipeward.yml` (or `.pipeward.yaml`) at the scan
 root. `--config FILE` points to another file and `--no-config` ignores it.
 Every key is optional:
 
@@ -24,9 +24,9 @@ disable:                         # rule ids or check kinds, case-insensitive
 platforms: [github, gitlab]      # default: all six
 trusted-actions: [my-org/]       # treated as first-party for R3 pinning
 fail-on: P1                      # gate threshold (CLI --fail-on overrides)
-baseline: .portcullis-baseline.json   # relative to this file
+baseline: .pipeward-baseline.json   # relative to this file
 format: [sarif, md]              # report formats (CLI --format overrides)
-out: ./portcullis-report          # relative to this file
+out: ./pipeward-report          # relative to this file
 ```
 
 Rules:
@@ -43,26 +43,26 @@ Rules:
   they are relative to the working directory.
 - **Excluded files are not read at all.** Disabled checks are not run.
 
-Portcullis's own [`.portcullis.yml`](https://github.com/mk12002/Portcullis/blob/main/.portcullis.yml)
+Pipeward's own [`.pipeward.yml`](https://github.com/mk12002/pipeward/blob/main/.pipeward.yml)
 excludes its deliberately vulnerable fixtures and gates the rest of the
 repository at `P3`, the strictest level.
 
 !!! warning "The config file is part of the code under review"
-    When Portcullis gates a pull request from the PR's own checkout, the PR
-    author can edit `.portcullis.yml` and the baseline. Review changes to them
+    When Pipeward gates a pull request from the PR's own checkout, the PR
+    author can edit `.pipeward.yml` and the baseline. Review changes to them
     like code (for example with `CODEOWNERS`). For a gate that PR content
     cannot weaken, run with `--no-config` and pass options on the command line.
     See the [threat model](threat-model/overview.md#configuration-is-attacker-editable).
 
 ## Baselines
 
-A baseline lets you adopt Portcullis on a repository with existing findings
+A baseline lets you adopt Pipeward on a repository with existing findings
 and still gate on **new** ones from day one:
 
 ```bash
-portcullis scan . --write-baseline .portcullis-baseline.json   # accept today's findings
-git add .portcullis-baseline.json
-portcullis scan . --baseline .portcullis-baseline.json --fail-on P2
+pipeward scan . --write-baseline .pipeward-baseline.json   # accept today's findings
+git add .pipeward-baseline.json
+pipeward scan . --baseline .pipeward-baseline.json --fail-on P2
 ```
 
 - The baseline holds each finding's **fingerprint**: a hash of rule, check,
@@ -88,7 +88,7 @@ The file is readable JSON, sorted for clean diffs:
      "kind": "unpinned-third-party", "rule_id": "R3"}
   ],
   "note": "Accepted findings: reported but not scored or gated. …",
-  "tool": "portcullis 0.2.0",
+  "tool": "pipeward 0.2.0",
   "version": 1
 }
 ```
@@ -101,11 +101,11 @@ code scanning tracks findings across commits the same way.
 Use these for a single finding you have reviewed and accepted:
 
 ```yaml
-- uses: example-org/tool@v3   # portcullis: ignore[unpinned-third-party]  vendored, reviewed 2026-12
+- uses: example-org/tool@v3   # pipeward: ignore[unpinned-third-party]  vendored, reviewed 2026-12
 ```
 
 - `ignore[<check>]` matches a check kind, `ignore[R3]` a whole rule, and
-  `ignore[R2,secret-echoed]` a list. A bare `# portcullis: ignore` matches
+  `ignore[R2,secret-echoed]` a list. A bare `# pipeward: ignore` matches
   everything on that line. Matching is case-insensitive.
 - Put the comment on the finding's line or on the line above it. Use `//` in
   Jenkinsfiles.
@@ -119,5 +119,5 @@ Use these for a single finding you have reviewed and accepted:
 | A whole directory is test data, vendored or generated | `exclude:` |
 | A check doesn't fit your threat model (e.g. image digest pinning) | `disable:` |
 | Your organization's actions should count as first-party | `trusted-actions:` |
-| Adopting Portcullis on an existing repository | a baseline |
+| Adopting Pipeward on an existing repository | a baseline |
 | One finding was reviewed and accepted | an inline suppression with a reason |

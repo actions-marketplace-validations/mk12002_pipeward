@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 
-from portcullis.core.models import (
+from pipeward.core.models import (
     SHA40_RE,
     Confidence,
     Finding,
@@ -21,7 +21,7 @@ from portcullis.core.models import (
     ScanConfig,
     Severity,
 )
-from portcullis.rules.common import capped_confidence
+from pipeward.rules.common import capped_confidence
 
 RULES = [
     RuleMeta(
@@ -52,7 +52,7 @@ SHA_REMEDIATION = (
 
 def _is_first_party(raw: str, config: ScanConfig) -> bool:
     prefixes = DEFAULT_FIRST_PARTY_PREFIXES + tuple(config.trusted_action_prefixes)
-    return any(raw.startswith(p) for p in prefixes)
+    return any(raw.lower().startswith(p.lower()) for p in prefixes)
 
 
 def check(pipeline: Pipeline, config: ScanConfig) -> list[Finding]:

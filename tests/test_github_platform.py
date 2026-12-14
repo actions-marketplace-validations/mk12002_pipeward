@@ -5,8 +5,8 @@ from __future__ import annotations
 
 from conftest import FIXTURES, by_kind, line_of, scan_fixture
 
-from portcullis.core.models import Confidence, Priority, Severity
-from portcullis.platforms.github_actions import GitHubActionsPlatform
+from pipeward.core.models import Confidence, Priority, Severity
+from pipeward.platforms.github_actions import GitHubActionsPlatform
 
 VULN = ".github/workflows/vulnerable.yml"
 PUSH = ".github/workflows/push-injection.yml"

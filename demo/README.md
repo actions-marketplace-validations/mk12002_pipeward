@@ -1,6 +1,6 @@
 ---
-title: Portcullis
-emoji: 🏰
+title: Pipeward
+emoji: 🛡️
 colorFrom: indigo
 colorTo: gray
 sdk: gradio
@@ -10,10 +10,10 @@ license: apache-2.0
 short_description: Static security scanner for CI/CD pipelines (GitHub/GitLab/Jenkins)
 ---
 
-# 🏰 Portcullis — CI/CD pipeline security scanner (web demo)
+# 🛡️ Pipeward — CI/CD pipeline security scanner (web demo)
 
 Paste a CI/CD pipeline definition (GitHub Actions, GitLab CI, or Jenkins) and
-get Portcullis's prioritized security findings, score, and full HTML report.
+get Pipeward's prioritized security findings, score, and full HTML report.
 Runs the same engine as the CLI — **statically and offline**; it never executes
 your pipeline.
 
@@ -24,7 +24,7 @@ your pipeline.
    provides the Space metadata header above, `app.py` is the app, and
    `requirements.txt` the deps).
 3. The Space builds and serves the app; link it from the README/blog as
-   **"Try Portcullis →"**.
+   **"Try Pipeward →"**.
 
 ## Running locally
 

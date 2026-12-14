@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 from conftest import scan_fixture
 
-from portcullis.emitters import emit_sarif
+from pipeward.emitters import emit_sarif
 
 jsonschema = pytest.importorskip("jsonschema")
 

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 
-from portcullis.core.models import (
+from pipeward.core.models import (
     Confidence,
     Finding,
     Job,
@@ -21,7 +21,7 @@ from portcullis.core.models import (
     Severity,
     Step,
 )
-from portcullis.rules.common import (
+from pipeward.rules.common import (
     SECRETISH_NAME_RE,
     capped_confidence,
     is_non_secret_key,

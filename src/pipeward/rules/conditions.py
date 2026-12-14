@@ -21,8 +21,8 @@ from __future__ import annotations
 
 import re
 
-from portcullis.core import taint
-from portcullis.core.models import (
+from pipeward.core import taint
+from pipeward.core.models import (
     Confidence,
     Finding,
     Job,
@@ -32,7 +32,7 @@ from portcullis.core.models import (
     Severity,
     Step,
 )
-from portcullis.platforms.github_actions import is_unsound_condition
+from pipeward.platforms.github_actions import is_unsound_condition
 
 RULES = [
     RuleMeta(

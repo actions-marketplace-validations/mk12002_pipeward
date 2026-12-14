@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from portcullis.core.models import (
+from pipeward.core.models import (
     Confidence,
     Finding,
     Pipeline,
@@ -18,7 +18,7 @@ from portcullis.core.models import (
     ScanConfig,
     Severity,
 )
-from portcullis.platforms.github_actions import effective_permissions, grants
+from pipeward.platforms.github_actions import effective_permissions, grants
 
 RULES = [
     RuleMeta(

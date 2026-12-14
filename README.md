@@ -1,10 +1,10 @@
 <div align="center">
 
-# 🏰 Portcullis
+# 🛡️ Pipeward
 
 **Static security analyzer for CI/CD pipelines: GitHub Actions · GitLab CI · Jenkins · Azure Pipelines · Forgejo/Gitea Actions**
 
-*The gate your pipelines pass through before they can hurt you.*
+*A ward for your CI/CD pipelines: find the attack path before an attacker does.*
 
 [![python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![license](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
@@ -20,15 +20,15 @@
 
 CI/CD pipelines hold **repository secrets**, carry **write-capable tokens**, and routinely **run code from untrusted pull requests**. One misconfiguration turns that combination into a full repository compromise. Examples: a `pull_request_target` job that checks out PR code, a PR title interpolated into a shell line, a third-party action on a mutable tag.
 
-Portcullis finds those misconfigurations statically and ranks them by **context**: whether an attacker can actually reach the job, and what they get there. Where a foothold links to secrets, a write token, OIDC, a self-hosted runner or a release, it reports an **attack path**. Paths are followed across reusable workflows, composite actions and `workflow_run` artifact chains.
+Pipeward finds those misconfigurations statically and ranks them by **context**: whether an attacker can actually reach the job, and what they get there. Where a foothold links to secrets, a write token, OIDC, a self-hosted runner or a release, it reports an **attack path**. Paths are followed across reusable workflows, composite actions and `workflow_run` artifact chains.
 
-![Portcullis architecture](docs/images/architecture.svg)
+![Pipeward architecture](docs/images/architecture.svg)
 
-## Why Portcullis
+## Why Pipeward
 
-Good tools exist: [zizmor](https://docs.zizmor.sh/), [poutine](https://github.com/boostsecurityio/poutine), [CodeQL for Actions](https://docs.github.com/en/code-security/reference/code-scanning/codeql/codeql-queries/actions-built-in-queries), [actionlint](https://github.com/rhysd/actionlint). A [2026 comparative study](https://arxiv.org/html/2601.14455) of nine scanners found that *no single tool covers every weakness category*. Here is what Portcullis adds ([detailed comparison](docs/benchmarks/comparison.md)):
+Good tools exist: [zizmor](https://docs.zizmor.sh/), [poutine](https://github.com/boostsecurityio/poutine), [CodeQL for Actions](https://docs.github.com/en/code-security/reference/code-scanning/codeql/codeql-queries/actions-built-in-queries), [actionlint](https://github.com/rhysd/actionlint). A [2026 comparative study](https://arxiv.org/html/2601.14455) of nine scanners found that *no single tool covers every weakness category*. Here is what Pipeward adds ([detailed comparison](docs/benchmarks/comparison.md)):
 
-| | Typical approach | Portcullis |
+| | Typical approach | Pipeward |
 |---|---|---|
 | **Platforms** | one platform per tool | GitHub, GitLab, Jenkins, Azure Pipelines and Forgejo/Gitea through **one normalized model**. Rules are written once. |
 | **Ranking** | fixed per-rule severities | **Trigger-context escalation** plus guard awareness: `if:` event filters, fork checks and maintainer gates propagate through `needs:`. P0 is reserved for attacker-reachable criticals. |
@@ -39,18 +39,19 @@ Good tools exist: [zizmor](https://docs.zizmor.sh/), [poutine](https://github.co
 ## Quickstart
 
 ```bash
-pip install -e .          # Python 3.11+; one runtime dependency: ruamel.yaml
+pip install pipeward      # Python 3.11+; one runtime dependency: ruamel.yaml
+                          # (from a checkout before the first PyPI release: pip install -e .)
 
-portcullis scan .                                   # HTML report in ./portcullis-report/
-portcullis scan . --format sarif,md --fail-on P0    # CI merge gate
-portcullis fix .                                    # preview verified autofixes as a diff
-portcullis explain pwn-request                      # what a check means and how to fix it
+pipeward scan .                                   # HTML report in ./pipeward-report/
+pipeward scan . --format sarif,md --fail-on P0    # CI merge gate
+pipeward fix .                                    # preview verified autofixes as a diff
+pipeward explain pwn-request                      # what a check means and how to fix it
 ```
 
 Try it on the bundled, inert vulnerable fixtures:
 
 ```bash
-portcullis scan tests/fixtures/chain --no-config --format all --out ./demo-report
+pipeward scan tests/fixtures/chain --no-config --format all --out ./demo-report
 # score 0/100 (grade F), 2 attack paths: a pwn-request into a reusable workflow,
 # and a pull_request -> workflow_run artifact-poisoning chain
 ```
@@ -69,40 +70,40 @@ steps:
   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     with:
       persist-credentials: false
-  - uses: mk12002/Portcullis@<sha> # v0.2.0 (pin a commit SHA)
+  - uses: mk12002/pipeward@<sha> # v0.2.0 (pin a commit SHA)
     with:
       fail-on: P0
       fail-on-attack-path: "true"
 ```
 
-Outputs: `score`, `grade`, `findings`, `attack-paths`, `sarif`. A full workflow is in [examples/portcullis-gate.yml](examples/portcullis-gate.yml).
+Outputs: `score`, `grade`, `findings`, `attack-paths`, `sarif`. A full workflow is in [examples/pipeward-gate.yml](examples/pipeward-gate.yml).
 
-**GitLab CI.** Findings appear in the merge-request Code Quality widget on every tier. See [templates/gitlab/portcullis.gitlab-ci.yml](templates/gitlab/portcullis.gitlab-ci.yml).
+**GitLab CI.** Findings appear in the merge-request Code Quality widget on every tier. See [templates/gitlab/pipeward.gitlab-ci.yml](templates/gitlab/pipeward.gitlab-ci.yml).
 
 **pre-commit:**
 
 ```yaml
 repos:
-  - repo: https://github.com/mk12002/Portcullis
+  - repo: https://github.com/mk12002/pipeward
     rev: <tag or sha>
     hooks:
-      - id: portcullis
+      - id: pipeward
 ```
 
 **Docker:**
 
 ```bash
-docker build -t portcullis .
-docker run --rm -v "$PWD:/repo" portcullis scan . --format md --out /tmp/r
+docker build -t pipeward .
+docker run --rm -v "$PWD:/repo" pipeward scan . --format md --out /tmp/r
 ```
 
-**Any CI:** `pip install portcullis-scanner && portcullis scan . --format sarif --fail-on P0`.
+**Any CI:** `pip install pipeward && pipeward scan . --format sarif --fail-on P0`.
 
 Exit codes: `0` clean or below the threshold · `1` gate tripped · `2` usage or configuration error.
 
 ## Detection rules
 
-44 checks in seven families. `portcullis rules list --checks` prints the live catalog, and [docs/architecture/detection-rules.md](docs/architecture/detection-rules.md) has the full reference.
+44 checks in seven families. `pipeward rules list --checks` prints the live catalog, and [docs/architecture/detection-rules.md](docs/architecture/detection-rules.md) has the full reference.
 
 | Rule | Detects |
 |---|---|
@@ -116,7 +117,7 @@ Exit codes: `0` clean or below the threshold · `1` gate tripped · `2` usage or
 
 Every finding carries `file:line` and a YAML key path, an evidence snippet, severity with an escalation marker, **confidence** (HIGH/MEDIUM/LOW), priority P0–P3, a stable fingerprint, OWASP CI/CD and CWE mappings, and a concrete fix.
 
-Portcullis knows the 2026 GitHub platform changes:
+Pipeward knows the 2026 GitHub platform changes:
 
 - Since `actions/checkout` v7.0.0 (backported to v6.1.0, v5.1.0, v4.4.0, v3.7.0 and v2.8.0), fork checkout under `pull_request_target`/`workflow_run` is blocked by default. A protected pin caps `pwn-request` confidence, and `allow-unsafe-pr-checkout: true` is its own finding.
 - `issue_comment` and manual `git`/`gh` checkouts are not protected, so they still rank fully.
@@ -159,23 +160,23 @@ The full truth table is executable: [tests/test_risk.py](tests/test_risk.py).
 ## Adopting it on an existing repository
 
 ```yaml
-# .portcullis.yml (found automatically at the scan root)
+# .pipeward.yml (found automatically at the scan root)
 exclude: [tests/fixtures/**, vendor/**]
 disable: [unverified-download]        # a check kind or a whole rule (R6)
 trusted-actions: [my-org/]
 fail-on: P1
-baseline: .portcullis-baseline.json
+baseline: .pipeward-baseline.json
 ```
 
 ```bash
-portcullis scan . --write-baseline .portcullis-baseline.json   # accept today's findings
-portcullis scan . --fail-on P1                                  # gate only on new ones
-portcullis fix . --write                                        # apply verified autofixes
+pipeward scan . --write-baseline .pipeward-baseline.json   # accept today's findings
+pipeward scan . --fail-on P1                                  # gate only on new ones
+pipeward fix . --write                                        # apply verified autofixes
 ```
 
 - **Baselines** match on a fingerprint that excludes line numbers, so editing a file does not resurrect accepted findings. Baselined findings are reported but never scored or gated.
-- **Inline suppressions**: `# portcullis: ignore[pwn-request]`, `# portcullis: ignore[R3]` or a bare `# portcullis: ignore`, trailing or on the line above (`//` in Jenkinsfiles). Suppressions are listed in every output, never silent.
-- **Autofix** (`credential-persistence`, `expression-injection`, and with `--unsafe` also `missing-permissions`) edits lines in place and keeps comments. Each fix is **verified by re-scanning**: it must remove its finding without adding any other, or it is rolled back. `portcullis fix --check` fails CI when fixes are pending.
+- **Inline suppressions**: `# pipeward: ignore[pwn-request]`, `# pipeward: ignore[R3]` or a bare `# pipeward: ignore`, trailing or on the line above (`//` in Jenkinsfiles). Suppressions are listed in every output, never silent.
+- **Autofix** (`credential-persistence`, `expression-injection`, and with `--unsafe` also `missing-permissions`) edits lines in place and keeps comments. Each fix is **verified by re-scanning**: it must remove its finding without adding any other, or it is rolled back. `pipeward fix --check` fails CI when fixes are pending.
 
 See [docs/configuration.md](docs/configuration.md).
 
@@ -196,20 +197,20 @@ See [docs/configuration.md](docs/configuration.md).
 
 Version 0.2.0 was run against **163 pipeline files from 11 well-known projects**: home-assistant, node, cpython, fastapi, ultralytics, actions/runner, rust, TanStack Query, flask, jenkinsci/pipeline-examples and microsoft/azure-pipelines-yaml. It finished in **1.9 s** with **zero crashes**. It surfaced 5 attack paths, all patterns that hold up on manual review. Two found false-positive classes were fixed before release: same-run artifact downloads, and fork-PR capabilities. Details are in [docs/benchmarks/evaluation.md](docs/benchmarks/evaluation.md).
 
-**Quality bar:** 337 tests, 96% coverage, ruff and mypy clean, and every check kind tested and documented (enforced by a test). SARIF output is validated against the official 2.1.0 schema. **Portcullis scans itself at 100/100 (grade A)** in CI, including its own GitHub Action.
+**Quality bar:** 382 tests (unit and end-to-end: the CLI, the GitHub Action script, the pre-commit hook and the GitLab template are all run in CI), 98% coverage, ruff and mypy clean, and every check kind tested and documented (enforced by a test). SARIF output is validated against the official 2.1.0 schema. **Pipeward scans itself at 100/100 (grade A)** in CI, including its own GitHub Action.
 
 ## CLI reference
 
 ```text
-portcullis scan [path]   --format LIST  --out DIR  --fail-on P0..P3  --fail-on-attack-path
+pipeward scan [path]   --format LIST  --out DIR  --fail-on P0..P3  --fail-on-attack-path
                          --platforms github,gitlab,jenkins,azure,forgejo,gitea
                          --exclude GLOB  --disable RULE_OR_CHECK  --trusted-actions PREFIX
                          --config FILE | --no-config  --baseline FILE  --write-baseline FILE
                          --quiet  -v/-vv
-portcullis fix [path]    [--write | --check]  [--unsafe]  [--exclude GLOB]
-portcullis explain NAME  # a check kind (pwn-request) or a rule (R1)
-portcullis rules list [--checks]
-portcullis version | --version
+pipeward fix [path]    [--write | --check]  [--unsafe]  [--exclude GLOB]
+pipeward explain NAME  # a check kind (pwn-request) or a rule (R1)
+pipeward rules list [--checks]
+pipeward version | --version
 ```
 
 Full reference: [docs/cli.md](docs/cli.md).
@@ -217,7 +218,7 @@ Full reference: [docs/cli.md](docs/cli.md).
 ## Project layout
 
 ```text
-src/portcullis/
+src/pipeward/
   core/        models · engine (discover, parse, link, rules, risk) · taint · risk
                attack_paths · config · baseline
   platforms/   github_actions (also Forgejo/Gitea, composite actions) · gitlab_ci
@@ -226,7 +227,7 @@ src/portcullis/
   emitters/    json · html · sarif · md · github annotations · gitlab code quality
   fix.py  cli.py
 action.yml  .pre-commit-hooks.yaml  Dockerfile  templates/gitlab/
-tests/       337 tests: truth table, determinism, inertness, SARIF schema, dogfood
+tests/       382 tests: truth table, determinism, inertness, SARIF schema, end-to-end
 docs/        MkDocs site: architecture, threat model, benchmarks, methodology
 ```
 
@@ -256,7 +257,7 @@ The repository ships deliberately vulnerable fixtures. They have real injection 
 
 ## Standards mapping
 
-Every check maps to the [OWASP Top 10 CI/CD Security Risks](docs/methodology/owasp-mapping.md) and a CWE. Portcullis has detection coverage for **9 of the 10 risks**, every one except SEC-8 (ungoverned third-party services, which is an organizational control). It also acts as the enforcement gate for SEC-1.
+Every check maps to the [OWASP Top 10 CI/CD Security Risks](docs/methodology/owasp-mapping.md) and a CWE. Pipeward has detection coverage for **9 of the 10 risks**, every one except SEC-8 (ungoverned third-party services, which is an organizational control). It also acts as the enforcement gate for SEC-1.
 
 ## Contributing and docs
 
@@ -265,13 +266,13 @@ Every check maps to the [OWASP Top 10 CI/CD Security Risks](docs/methodology/owa
 - [Roadmap](docs/research-notes/roadmap.md).
 - [RELEASING.md](RELEASING.md) and [CHANGELOG.md](CHANGELOG.md).
 
-## Citing Portcullis
+## Citing Pipeward
 
 This project ships a [`CITATION.cff`](CITATION.cff). Once a release is archived on Zenodo (see [RELEASING.md](RELEASING.md)) it will have a DOI. Until then, cite the repository:
 
 ```
-Portcullis contributors. Portcullis: a static security analyzer for CI/CD
-pipeline definitions. https://github.com/mk12002/Portcullis
+Pipeward contributors. Pipeward: a static security analyzer for CI/CD
+pipeline definitions. https://github.com/mk12002/pipeward
 ```
 
 ## License

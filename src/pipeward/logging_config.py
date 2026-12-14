@@ -1,12 +1,12 @@
-"""Logging configuration for Portcullis.
+"""Logging configuration for Pipeward.
 
-Portcullis logs to **stderr** (never stdout, which is reserved for report
+Pipeward logs to **stderr** (never stdout, which is reserved for report
 output and machine consumption) and is **silent by default** — a scanner used
 in scripts and CI should not chatter unless asked. ``-v``/``--verbose`` raises
 verbosity (INFO, then DEBUG); ``--quiet`` suppresses everything below WARNING.
 
 The library never calls ``logging.basicConfig`` at import time; only the CLI
-configures handlers, so importing Portcullis as a library leaves the host
+configures handlers, so importing Pipeward as a library leaves the host
 application's logging untouched (a standard library-etiquette rule).
 """
 
@@ -15,16 +15,16 @@ from __future__ import annotations
 import logging
 import sys
 
-LOGGER_NAME = "portcullis"
+LOGGER_NAME = "pipeward"
 
 
 def get_logger(name: str = LOGGER_NAME) -> logging.Logger:
-    """Return the Portcullis logger (or a child of it)."""
+    """Return the Pipeward logger (or a child of it)."""
     return logging.getLogger(name)
 
 
 def configure_logging(verbosity: int = 0, quiet: bool = False) -> None:
-    """Configure the ``portcullis`` logger for CLI use.
+    """Configure the ``pipeward`` logger for CLI use.
 
     verbosity: 0 = WARNING (default), 1 = INFO, 2+ = DEBUG.
     quiet: force ERROR level regardless of verbosity.

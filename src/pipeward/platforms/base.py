@@ -15,9 +15,9 @@ from typing import Any
 
 from ruamel.yaml import YAML
 
-from portcullis.core.models import Pipeline
+from pipeward.core.models import Pipeline
 
-# Portcullis parses pipeline files from untrusted repositories, so its parser
+# Pipeward parses pipeline files from untrusted repositories, so its parser
 # is hardened against denial-of-service. ruamel's round-trip loader keeps YAML
 # aliases as shared references (parsing stays fast), but a "billion laughs"
 # alias bomb — a handful of anchors that each reference the previous one many

@@ -1,6 +1,6 @@
-# Portcullis vs. the landscape
+# Pipeward vs. the landscape
 
-An honest positioning of Portcullis 0.2.0 against existing research and tools,
+An honest positioning of Pipeward 0.2.0 against existing research and tools,
 last revised December 2026. Several excellent tools cover parts of this space,
 and running more than one is a legitimate strategy. A 2026 comparative study of
 nine GitHub Actions scanners
@@ -13,24 +13,24 @@ complementary tools.
 - **ARGUS** ([USENIX Security 2023](https://www.usenix.org/conference/usenixsecurity23/presentation/muralee))
   introduced staged static taint analysis for GitHub workflows *and* the
   actions they call. It evaluated 2.7M workflows and found 4,307 injectable
-  ones. That supports the premise Portcullis is built on: untrusted context
+  ones. That supports the premise Pipeward is built on: untrusted context
   reaching a shell is the dominant, findable class of pipeline vulnerability.
-  ARGUS goes deeper on GitHub by analyzing action source code. Portcullis
+  ARGUS goes deeper on GitHub by analyzing action source code. Pipeward
   trades that depth for multi-platform breadth, determinism and a CI-gate
   workflow.
 - **"Unpacking Security Scanners for GitHub Actions Workflows"**
   ([arXiv:2601.14455](https://arxiv.org/html/2601.14455)) identifies the
   weakness categories that matter: unpinned dependencies, excessive
-  permissions, injection, secrets exposure and artifact integrity. Portcullis
+  permissions, injection, secrets exposure and artifact integrity. Pipeward
   covers all five. The study also documents very different false-positive
   philosophies, for example 125 vs. 3,620 artifact-integrity findings on the
-  same corpus. Portcullis addresses that structurally: confidence bands,
+  same corpus. Pipeward addresses that structurally: confidence bands,
   hygiene demotion, LOW confidence capped at P3, guard-aware reachability, and
   only *cross-run* artifact downloads counting as poisoning.
 
 ## Tool-by-tool
 
-| | Portcullis 0.2 | [zizmor](https://docs.zizmor.sh/audits/) | [CodeQL for Actions](https://docs.github.com/en/code-security/reference/code-scanning/codeql/codeql-queries/actions-built-in-queries) | [poutine](https://github.com/boostsecurityio/poutine) | actionlint |
+| | Pipeward 0.2 | [zizmor](https://docs.zizmor.sh/audits/) | [CodeQL for Actions](https://docs.github.com/en/code-security/reference/code-scanning/codeql/codeql-queries/actions-built-in-queries) | [poutine](https://github.com/boostsecurityio/poutine) | actionlint |
 |---|---|---|---|---|---|
 | Platforms | GitHub, GitLab, Jenkins, Azure Pipelines, Forgejo/Gitea | GitHub | GitHub | GitHub, GitLab, Azure, Tekton | GitHub |
 | Context-aware ranking | **trigger escalation + guards + `needs:` propagation** | persona levels | query severity | severity | n/a |
@@ -44,7 +44,7 @@ complementary tools.
 | Offline | always | default, with optional online audits | runs in GitHub | yes | yes |
 | Distribution | pip, GitHub Action, pre-commit, Docker, GitLab template | pip, cargo, Action, pre-commit, Docker | GitHub-native | Go binary, Action, Docker | binary |
 
-## What Portcullis does that others don't
+## What Pipeward does that others don't
 
 1. **One normalized model across five CI systems.** Every check is written
    once. Adding a platform means adding a parser; adding a check means adding
@@ -58,7 +58,7 @@ complementary tools.
    filters, fork, maintainer and actor guards, and `needs:` propagation all
    feed one deterministic model, with an executable truth table. P0 is
    reserved for findings an attacker can reach.
-4. **Current with the 2026 platform.** Portcullis knows which `actions/checkout`
+4. **Current with the 2026 platform.** Pipeward knows which `actions/checkout`
    versions block fork checkout by default, flags `allow-unsafe-pr-checkout`,
    still ranks unprotected paths fully (`issue_comment`, `gh pr checkout`,
    `refs/pull/*` fetches), and points to the December 2026
@@ -68,29 +68,29 @@ complementary tools.
    autofix, `fix --check`, per-file scores and grades, a self-contained HTML
    report.
 
-## What others do that Portcullis doesn't (yet)
+## What others do that Pipeward doesn't (yet)
 
 - **CodeQL** does full inter-procedural data flow, including into the source
   of called JavaScript actions, and integrates with Copilot Autofix. For
   GitHub-only repositories on GitHub Advanced Security it is the deepest
-  option. Portcullis complements it with other platforms, ranking, attack
+  option. Pipeward complements it with other platforms, ranking, attack
   paths and offline runs.
 - **zizmor** has more GitHub-specific audits (42 as of late 2026), including
   online ones (known-vulnerable actions, impostor commits, stale refs), and
   autofix for more of them.
-- **poutine** matches a database of known-vulnerable components. Portcullis is
+- **poutine** matches a database of known-vulnerable components. Pipeward is
   offline by design and does not.
 - **ARGUS** analyzes the source of called actions.
 - **actionlint** is a complete workflow linter (syntax, shellcheck,
-  runner labels). Portcullis is not a linter.
+  runner labels). Pipeward is not a linter.
 
 These gaps are tracked in the [roadmap](../research-notes/roadmap.md) where
-they fit Portcullis's offline-first design, for example an opt-in online mode
+they fit Pipeward's offline-first design, for example an opt-in online mode
 for known-compromised action versions.
 
 ## Checks credited to prior art
 
-| Portcullis check | Prior art |
+| Pipeward check | Prior art |
 |---|---|
 | `credential-persistence` | zizmor *artipacked* |
 | `artifact-poisoning` | the documented artifact-poisoning attack class; zizmor, poutine, CodeQL |

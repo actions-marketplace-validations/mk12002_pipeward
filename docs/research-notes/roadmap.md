@@ -1,6 +1,6 @@
 # Vision
 
-**Portcullis is a pipeline-security gate**: a static analyzer that catches the
+**Pipeward is a pipeline-security gate**: a static analyzer that catches the
 CI/CD misconfigurations behind real pipeline compromises — untrusted code
 executing in privileged contexts, expression injection, mutable supply-chain
 references, over-broad tokens, exposed secrets — and prioritizes them by
@@ -16,7 +16,7 @@ whether attacker-controlled input can actually reach them.
 ## What makes it worth building
 
 Trigger-context reasoning. A YAML linter flags a `curl | bash` everywhere it
-appears; Portcullis knows the one inside a `pull_request_target` job that
+appears; Pipeward knows the one inside a `pull_request_target` job that
 checks out PR code is a different class of problem, and escalates it. Risk is
 contextual, not per-line — that judgment is encoded in the risk model, the
 priority function, and the score.
@@ -25,7 +25,7 @@ priority function, and the score.
 
 - **Not a general YAML linter.** Style, schema completeness, and syntax
   nits belong elsewhere.
-- **Not SAST for application code.** Portcullis reads pipeline definitions,
+- **Not SAST for application code.** Pipeward reads pipeline definitions,
   not the code the pipeline builds.
 - **Not a whole-repo secrets scanner.** R5 covers secrets *in pipeline
   files and pipeline context* only; dedicated secret scanners cover the rest
@@ -47,7 +47,7 @@ priority function, and the score.
 - **R7 unsound conditions** and 17 new checks in total (44 overall),
   including OIDC, cache poisoning, debug logging, overprovisioned and
   unredacted secrets, GitLab includes, Jenkins libraries and Azure resources.
-- **Adoption:** `.portcullis.yml`, per-check disable, line-independent
+- **Adoption:** `.pipeward.yml`, per-check disable, line-independent
   baselines, verified autofix (`fix`, `fix --check`), `explain`, per-file
   scores and A–F grades.
 - **Distribution:** GitHub Action, pre-commit hook, Docker image, GitLab CI

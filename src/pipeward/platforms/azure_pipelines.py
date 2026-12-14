@@ -20,8 +20,8 @@ import posixpath
 import re
 from typing import Any
 
-from portcullis.core.models import ImageRef, IncludeRef, Job, Pipeline, Step, Trigger
-from portcullis.platforms.base import (
+from pipeward.core.models import ImageRef, IncludeRef, Job, Pipeline, Step, Trigger
+from pipeward.platforms.base import (
     ParseError,
     Platform,
     as_str_dict,

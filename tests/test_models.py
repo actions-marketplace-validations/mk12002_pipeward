@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import random
 
-from portcullis.core import risk
-from portcullis.core.models import Confidence, Finding, Severity
+from pipeward.core import risk
+from pipeward.core.models import Confidence, Finding, Severity
 
 
 def _findings() -> list[Finding]:

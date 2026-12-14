@@ -13,7 +13,7 @@ Two pipeline jobs contain the identical line: `curl https://example.com/install.
 
 > **TL;DR**
 > - Most pipeline scanners rank findings by a fixed per-rule severity. That produces noise, because the same issue has wildly different real risk depending on context.
-> - The load-bearing idea in [Portcullis](https://github.com/<you>/portcullis) is **trigger-context escalation**: a finding inside a job an attacker can reach is bumped one severity level.
+> - The load-bearing idea in [Pipeward](https://github.com/<you>/pipeward) is **trigger-context escalation**: a finding inside a job an attacker can reach is bumped one severity level.
 > - This requires computing *reachability* at parse time and threading it through a priority model — not just matching patterns.
 > - Done right, it keeps hygiene as hygiene and lifts genuine incidents to the top, so the tool stays trusted.
 
@@ -25,7 +25,7 @@ So the interesting problem isn't "can I pattern-match a `curl | bash`?" Any rege
 
 ## The core concept: reachability, then escalation
 
-Every parser in Portcullis normalizes its platform (GitHub Actions, GitLab CI, Jenkins) into one shared model. The pivotal field on that model is a boolean computed at parse time for every job: `reachable_from_untrusted`.
+Every parser in Pipeward normalizes its platform (GitHub Actions, GitLab CI, Jenkins) into one shared model. The pivotal field on that model is a boolean computed at parse time for every job: `reachable_from_untrusted`.
 
 ```mermaid
 graph LR
@@ -94,7 +94,7 @@ Consider the concrete payoff. Here are two jobs with the *same* injection sink:
 - run: echo "title ${{ github.event.pull_request.title }}"     # HIGH → escalated → CRITICAL → P0
 ```
 
-A linter that scores by rule gives both the same severity, and you either over-react to Job A or under-react to Job B. Portcullis gives Job A a P1 ("real, but not externally reachable") and Job B a P0 ("attacker input reaches a shell with secrets present"). That's the difference between a tool you tune out and a tool you gate merges on.
+A linter that scores by rule gives both the same severity, and you either over-react to Job A or under-react to Job B. Pipeward gives Job A a P1 ("real, but not externally reachable") and Job B a P0 ("attacker input reaches a shell with secrets present"). That's the difference between a tool you tune out and a tool you gate merges on.
 
 [SCREENSHOT: html-report — showing the same rule at CRITICAL/P0 under pull_request_target and HIGH/P1 under push, with the ↑ escalation marker]
 
@@ -118,7 +118,7 @@ If you're building any kind of security ranker, three principles from this gener
 
 ## Further reading
 
-- [Portcullis on GitHub](https://github.com/<you>/portcullis) — the normalized model, taint engine, and risk truth table described here are all in [`portcullis/core/`](https://github.com/<you>/portcullis/tree/main/portcullis/core).
+- [Pipeward on GitHub](https://github.com/<you>/pipeward) — the normalized model, taint engine, and risk truth table described here are all in [`pipeward/core/`](https://github.com/<you>/pipeward/tree/main/pipeward/core).
 - [ARGUS (USENIX Security 2023)](https://www.usenix.org/conference/usenixsecurity23/presentation/muralee) — the deepest published take on source→sink reachability in workflows.
 - [zizmor's persona/confidence model](https://docs.zizmor.sh/audits/) — a different, well-designed approach to the same noise problem.
 - ["Unpacking Security Scanners for GitHub Actions Workflows" (2026)](https://arxiv.org/html/2601.14455v2) — quantifies how differently scanners rank the same findings.

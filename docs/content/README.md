@@ -1,6 +1,6 @@
-# Portcullis — content & launch kit
+# Pipeward — content & launch kit
 
-Everything you need to showcase Portcullis publicly: three ready-to-publish
+Everything you need to showcase Pipeward publicly: three ready-to-publish
 blog posts, a 12-day Twitter/X thread series, LinkedIn posts, and exact
 instructions for **how, when, and where** to post each one.
 
@@ -25,10 +25,10 @@ own captures.
 ## Before you post anything (one-time setup, ~30 min)
 
 1. **Publish the repo** to GitHub (public). Replace every `<you>` /
-   `github.com/<you>/portcullis` placeholder in the blogs and threads with your
+   `github.com/<you>/pipeward` placeholder in the blogs and threads with your
    real URL. Tag a `v0.1.0` release so links are stable.
 2. **Capture 4 screenshots** (the blogs reference these — 10 minutes):
-   - `SCREENSHOT: terminal-scan` — run `portcullis scan tests/fixtures/github --format all` in a clean terminal.
+   - `SCREENSHOT: terminal-scan` — run `pipeward scan tests/fixtures/github --format all` in a clean terminal.
    - `SCREENSHOT: html-report` — open `docs/sample-report/report.html`, screenshot the score band + findings table.
    - `SCREENSHOT: ci-gate` — the `--fail-on P0` run showing exit code 1.
    - `SCREENSHOT: real-repo-scan` — a scan of any public repo you like (the Markdown output reads well).
@@ -62,7 +62,7 @@ US/EU-tech-Twitter audience — shift by your timezone.
 | **12 (Sat)** | Twitter Thread #11 (lessons learned) + Thread #12 (recap + CTA) | Twitter/X | 15:00 + 18:00 UTC |
 | 12 | Post the repo to **Lobste.rs** and **Hacker News** (Show HN) | HN / Lobsters | 13:00–15:00 UTC (weekday better — consider moving to Day 13/Mon) |
 
-> **HN tip:** "Show HN: Portcullis – CI/CD pipeline security scanner (GitHub, GitLab, Jenkins)" posts do best **Tue–Thu, 13:00–16:00 UTC**. If Day 12 is a weekend, hold the HN post to the next Tuesday.
+> **HN tip:** "Show HN: Pipeward – CI/CD pipeline security scanner (GitHub, GitLab, Jenkins)" posts do best **Tue–Thu, 13:00–16:00 UTC**. If Day 12 is a weekend, hold the HN post to the next Tuesday.
 
 ## Universal posting rules (from the playbook)
 
@@ -82,7 +82,7 @@ US/EU-tech-Twitter audience — shift by your timezone.
 
 ## Honesty guardrails (do not skip)
 
-Portcullis is a defensive tool built on the inert-fixture law. When posting:
+Pipeward is a defensive tool built on the inert-fixture law. When posting:
 
 - **Never name a real repository as "vulnerable" or "exploitable."** The
   evaluation surfaced patterns at MEDIUM confidence that maintainers may have
@@ -92,4 +92,4 @@ Portcullis is a defensive tool built on the inert-fixture law. When posting:
   (e.g. "pipeline compromises are a documented, growing attack surface"), never
   invented specifics.
 - **Acknowledge prior art** (zizmor, poutine, actionlint, the ARGUS paper)
-  every time you position Portcullis. Respect wins credibility; dunking loses it.
+  every time you position Pipeward. Respect wins credibility; dunking loses it.

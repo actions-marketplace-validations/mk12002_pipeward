@@ -1,18 +1,18 @@
 # Detection Rules
 
-Portcullis ships seven rule families (R1–R7) plus a synthetic R0 for
+Pipeward ships seven rule families (R1–R7) plus a synthetic R0 for
 unparseable files, 44 checks in total. Every rule is written once against the
 normalized pipeline model, so it applies to every platform that can express
 the construct.
 
 Each finding carries a stable **check kind** (the SARIF `ruleId`) and its
 family (`R1`…`R7`). Both work everywhere a rule is named: `--disable`,
-`disable:` in `.portcullis.yml`, and inline `# portcullis: ignore[...]`
+`disable:` in `.pipeward.yml`, and inline `# pipeward: ignore[...]`
 comments.
 
 ```bash
-portcullis rules list --checks           # the live catalog
-portcullis explain pwn-request           # one check: why, OWASP/CWE, fix, autofix
+pipeward rules list --checks           # the live catalog
+pipeward explain pwn-request           # one check: why, OWASP/CWE, fix, autofix
 ```
 
 Platform keys used below: **GH** GitHub Actions (also Forgejo/Gitea Actions),
@@ -39,7 +39,7 @@ Privileged workflows that process attacker-controllable input.
 | `mr-untrusted-context` | GL | An MR pipeline job together with credential-looking variables. |
 | `pr-context-credentials` | JK | `credentials()` bound in a change-request (`CHANGE_*`) build. |
 
-**Mitigations Portcullis recognizes.** A job `if:` filter such as
+**Mitigations Pipeward recognizes.** A job `if:` filter such as
 `github.event_name == 'push'` removes events from that job. Guards lower
 confidence and remove trigger escalation when they sit in a top-level `&&`
 conjunct (never inside an `||`). The recognized guards are:
@@ -72,7 +72,7 @@ Attacker-controllable data reaching a shell or script interpreter.
 
 *FP note:* interpolating trusted context (`github.sha`, `matrix.*`) is safe.
 The fix is to route the value through `env:` and quote it;
-`portcullis fix --write` does this automatically for `expression-injection`.
+`pipeward fix --write` does this automatically for `expression-injection`.
 
 ## R3 — Supply-chain pinning
 

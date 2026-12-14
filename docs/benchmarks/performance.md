@@ -5,7 +5,7 @@ a laptop-class machine; your throughput will vary but the shape holds.
 
 ## Speed
 
-Measured with Portcullis 0.2.0, which adds cross-file linking, taint
+Measured with Pipeward 0.2.0, which adds cross-file linking, taint
 propagation and attack-path construction to every scan.
 
 | Workload | Files | Findings | Time | Throughput |
@@ -22,7 +22,7 @@ repository takes under 0.9 s. Throughput stays linear in the number of files
 (the 500- and 2,000-file runs match), so linking does not add superlinear
 cost.
 
-Portcullis is single-pass and CPU-light; scanning a typical repository's handful
+Pipeward is single-pass and CPU-light; scanning a typical repository's handful
 of pipeline files is effectively instant, and even a monorepo with hundreds of
 workflows scans in seconds.
 
@@ -31,8 +31,8 @@ Reproduce the synthetic benchmark:
 ```python
 import time, tempfile
 from pathlib import Path
-from portcullis.core.engine import scan
-from portcullis.core.models import ScanConfig
+from pipeward.core.engine import scan
+from pipeward.core.models import ScanConfig
 
 wf = ("on: pull_request_target\npermissions: write-all\njobs:\n  j:\n"
       "    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n")
@@ -66,7 +66,7 @@ files from 11 projects for 0.2.0):
 
 ## Accuracy / calibration
 
-Portcullis is calibrated for **low false-positive noise**, not maximal findings.
+Pipeward is calibrated for **low false-positive noise**, not maximal findings.
 On the real-world set it agreed directionally with a mature competitor (zizmor)
 on which repos were healthy vs. problematic, while producing a prioritized,
 lower-volume result (e.g. 81 findings / 0 P0 where a blanket linter reported 230 /

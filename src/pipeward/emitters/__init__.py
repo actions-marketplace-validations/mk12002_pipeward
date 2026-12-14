@@ -1,12 +1,12 @@
 """Output emitters: canonical JSON, self-contained HTML, SARIF 2.1.0, Markdown,
 GitHub annotations and GitLab Code Quality."""
 
-from portcullis.emitters.codequality_emitter import emit_codequality
-from portcullis.emitters.github_emitter import emit_github
-from portcullis.emitters.html_emitter import emit_html
-from portcullis.emitters.json_emitter import emit_json
-from portcullis.emitters.md_emitter import emit_markdown
-from portcullis.emitters.sarif_emitter import emit_sarif
+from pipeward.emitters.codequality_emitter import emit_codequality
+from pipeward.emitters.github_emitter import emit_github
+from pipeward.emitters.html_emitter import emit_html
+from pipeward.emitters.json_emitter import emit_json
+from pipeward.emitters.md_emitter import emit_markdown
+from pipeward.emitters.sarif_emitter import emit_sarif
 
 EMITTERS = {
     "json": emit_json,

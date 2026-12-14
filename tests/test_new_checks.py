@@ -6,8 +6,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from portcullis.core.engine import scan
-from portcullis.core.models import Confidence, ScanConfig, Severity
+from pipeward.core.engine import scan
+from pipeward.core.models import Confidence, ScanConfig, Severity
 
 WF = ".github/workflows/wf.yml"
 NOW = "2026-01-01T00:00:00+00:00"
@@ -284,7 +284,7 @@ jobs:
   a:
     runs-on: ubuntu-latest
     steps:
-      - uses: example-org/tool@v3 # portcullis: ignore[R3]
+      - uses: example-org/tool@v3 # pipeward: ignore[R3]
       - run: echo ok
 """,
     )
@@ -304,7 +304,7 @@ jobs:
   a:
     runs-on: ubuntu-latest
     steps:
-      # portcullis: ignore
+      # pipeward: ignore
       - uses: example-org/tool@v3
       - run: echo ok
 """,
@@ -323,7 +323,7 @@ jobs:
   a:
     runs-on: ubuntu-latest
     steps:
-      - uses: example-org/tool@v3 # portcullis: ignore[R6]
+      - uses: example-org/tool@v3 # pipeward: ignore[R6]
 """,
     )
     assert "unpinned-third-party" in kinds(report)
@@ -340,7 +340,7 @@ jobs:
   a:
     runs-on: ubuntu-latest
     steps:
-      - uses: example-org/tool@v3 # portcullis: ignore[R3]
+      - uses: example-org/tool@v3 # pipeward: ignore[R3]
 """,
     )
     data = report.to_dict()

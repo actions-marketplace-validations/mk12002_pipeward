@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 
 import pytest
 
-from portcullis.rules.common import looks_high_entropy
+from pipeward.rules.common import looks_high_entropy
 
 FIXTURES = Path(__file__).parent / "fixtures"
 ALL_FIXTURE_FILES = sorted(p for p in FIXTURES.rglob("*") if p.is_file())

@@ -1,14 +1,14 @@
-"""Portcullis CLI.
+"""Pipeward CLI.
 
-    portcullis scan <path> [--format FMT[,FMT…]] [--out DIR] [--fail-on P0..P3]
+    pipeward scan <path> [--format FMT[,FMT…]] [--out DIR] [--fail-on P0..P3]
                            [--fail-on-attack-path] [--platforms LIST]
                            [--exclude GLOB]... [--disable RULE|CHECK]...
                            [--trusted-actions PREFIX]... [--config FILE | --no-config]
                            [--baseline FILE] [--write-baseline FILE] [--quiet] [-v]
-    portcullis fix <path> [--write] [--unsafe] [--exclude GLOB]...
-    portcullis explain <check-or-rule>
-    portcullis rules list [--checks]
-    portcullis version
+    pipeward fix <path> [--write] [--unsafe] [--exclude GLOB]...
+    pipeward explain <check-or-rule>
+    pipeward rules list [--checks]
+    pipeward version
 
 Exit codes: 0 success, 1 gate tripped (findings at/above --fail-on, or an
 attack path with --fail-on-attack-path), 2 usage, configuration or fatal error.
@@ -20,16 +20,16 @@ import argparse
 import sys
 from pathlib import Path
 
-from portcullis import TOOL_NAME, __version__
-from portcullis.core.baseline import BaselineError, load_baseline, render_baseline
-from portcullis.core.config import ConfigError, FileConfig, find_config, load_config
-from portcullis.core.engine import scan
-from portcullis.core.models import Priority, ScanConfig, Severity
-from portcullis.emitters import ALL_FORMATS, EMITTERS, FILENAMES
-from portcullis.logging_config import configure_logging, get_logger
-from portcullis.platforms import ALL_PLATFORMS
-from portcullis.rules import all_rule_metas
-from portcullis.rules.catalog import BY_KIND, checks_for
+from pipeward import TOOL_NAME, __version__
+from pipeward.core.baseline import BaselineError, load_baseline, render_baseline
+from pipeward.core.config import ConfigError, FileConfig, find_config, load_config
+from pipeward.core.engine import scan
+from pipeward.core.models import Priority, ScanConfig, Severity
+from pipeward.emitters import ALL_FORMATS, EMITTERS, FILENAMES
+from pipeward.logging_config import configure_logging, get_logger
+from pipeward.platforms import ALL_PLATFORMS
+from pipeward.rules import all_rule_metas
+from pipeward.rules.catalog import BY_KIND, checks_for
 
 logger = get_logger(__name__)
 
@@ -56,9 +56,7 @@ def build_parser() -> argparse.ArgumentParser:
             "none (no files; for hooks). Default: html"
         ),
     )
-    p_scan.add_argument(
-        "--out", default=None, help="output directory (default: ./portcullis-report)"
-    )
+    p_scan.add_argument("--out", default=None, help="output directory (default: ./pipeward-report)")
     p_scan.add_argument(
         "--fail-on",
         choices=["P0", "P1", "P2", "P3"],
@@ -97,7 +95,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="treat uses: references with this prefix as first-party (repeatable)",
     )
     p_scan.add_argument(
-        "--config", default=None, help="config file (default: <path>/.portcullis.yml)"
+        "--config", default=None, help="config file (default: <path>/.pipeward.yml)"
     )
     p_scan.add_argument("--no-config", action="store_true", help="ignore any config file")
     p_scan.add_argument(
@@ -250,7 +248,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
         # Like `baseline:`, a config-file path is relative to the config file.
         out_dir = file_cfg.path.parent / file_cfg.out
     else:
-        out_dir = Path("./portcullis-report")
+        out_dir = Path("./pipeward-report")
     if formats:
         out_dir.mkdir(parents=True, exist_ok=True)
     written = []
@@ -271,7 +269,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
 
     if not args.quiet:
         counts = report.priority_counts
-        print(f"portcullis v{__version__} - scanned {len(report.files_scanned)} pipeline file(s)")
+        print(f"pipeward v{__version__} - scanned {len(report.files_scanned)} pipeline file(s)")
         print(
             f"score: {report.score}/100 (grade {report.grade}) | "
             + " ".join(f"{p}:{counts[p]}" for p in ("P0", "P1", "P2", "P3"))
@@ -325,7 +323,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
 
 
 def cmd_fix(args: argparse.Namespace) -> int:
-    from portcullis.fix import fix_tree
+    from pipeward.fix import fix_tree
 
     root = Path(args.path)
     if not root.is_dir():
@@ -362,12 +360,12 @@ def cmd_explain(name: str) -> int:
         _say(f"  platforms: {check.platforms}")
         _say(f"  standards: {check.owasp} · {check.cwe}")
         if check.autofix:
-            _say(f"  autofix:   portcullis fix ({check.autofix})")
+            _say(f"  autofix:   pipeward fix ({check.autofix})")
         print()
         _say(f"  {check.explanation}")
         print()
         _say(f"  False-positive note ({check.rule_id}): {meta.fp_note}")
-        _say(f"  Suppress inline: # portcullis: ignore[{check.kind}]")
+        _say(f"  Suppress inline: # pipeward: ignore[{check.kind}]")
         return 0
     rule_meta = metas.get(name.upper())
     if rule_meta is not None:
@@ -379,7 +377,7 @@ def cmd_explain(name: str) -> int:
             _say(f"    {c.kind:30} {c.title}")
         return 0
     print(
-        f"error: unknown check or rule: {name} (see `portcullis rules list --checks`)",
+        f"error: unknown check or rule: {name} (see `pipeward rules list --checks`)",
         file=sys.stderr,
     )
     return 2

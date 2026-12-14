@@ -1,6 +1,6 @@
-# CodeQL — GitHub's semantic code-scanning for Portcullis's own source.
+# CodeQL — GitHub's semantic code-scanning for Pipeward's own source.
 # SHA-pinned actions and least-privilege permissions so this workflow itself
-# passes Portcullis's dogfood scan.
+# passes Pipeward's dogfood scan.
 name: codeql
 on:
   push:

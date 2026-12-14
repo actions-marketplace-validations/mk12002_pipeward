@@ -14,9 +14,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
-from portcullis import TOOL_NAME, __version__
-from portcullis.core import attack_paths, risk, taint
-from portcullis.core.models import (
+from pipeward import TOOL_NAME, __version__
+from pipeward.core import attack_paths, risk, taint
+from pipeward.core.models import (
     Confidence,
     Finding,
     Pipeline,
@@ -25,11 +25,11 @@ from portcullis.core.models import (
     Severity,
     Trigger,
 )
-from portcullis.logging_config import get_logger
-from portcullis.platforms import ALL_PLATFORMS
-from portcullis.platforms.base import ParseError
-from portcullis.platforms.github_actions import job_events, resolve_reachability
-from portcullis.rules import ALL_RULE_MODULES
+from pipeward.logging_config import get_logger
+from pipeward.platforms import ALL_PLATFORMS
+from pipeward.platforms.base import ParseError
+from pipeward.platforms.github_actions import job_events, resolve_reachability
+from pipeward.rules import ALL_RULE_MODULES
 
 logger = get_logger(__name__)
 
@@ -39,12 +39,12 @@ logger = get_logger(__name__)
 # without affecting any legitimate input.
 MAX_FILE_BYTES = 2_000_000
 
-# Inline suppression: `# portcullis: ignore` (all rules),
-# `# portcullis: ignore[R2,R5]` (rule ids) or `# portcullis: ignore[pwn-request]`
+# Inline suppression: `# pipeward: ignore` (all rules),
+# `# pipeward: ignore[R2,R5]` (rule ids) or `# pipeward: ignore[pwn-request]`
 # (check kinds), as a trailing comment on the finding's line or on the line
 # directly above it. `//` works for Jenkinsfiles.
 SUPPRESS_RE = re.compile(
-    r"(?:#|//)\s*portcullis:\s*ignore(?:\[([A-Za-z0-9,\s_-]+)\])?", re.IGNORECASE
+    r"(?:#|//)\s*pipeward:\s*ignore(?:\[([A-Za-z0-9,\s_-]+)\])?", re.IGNORECASE
 )
 
 
@@ -131,7 +131,9 @@ class _Parsed:
 
 def _excluded(rel_path: str, patterns: tuple[str, ...]) -> bool:
     for pat in patterns:
-        pat = pat.strip().lstrip("./") if pat.startswith("./") else pat.strip()
+        pat = pat.strip()
+        while pat.startswith("./"):
+            pat = pat[2:]  # only the "./" prefix: ".github/**" must keep its dot
         if not pat:
             continue
         if pat.endswith("/") and (rel_path + "/").startswith(pat):

@@ -11,6 +11,7 @@ venv/
 .pytest_cache/
 .coverage
 htmlcov/
+pipeward-report/
 portcullis-report/
 site/
 _site_tmp/

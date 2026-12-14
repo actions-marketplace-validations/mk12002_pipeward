@@ -19,7 +19,7 @@ import posixpath
 import re
 from typing import Any
 
-from portcullis.core.models import (
+from pipeward.core.models import (
     ImageRef,
     Job,
     Pipeline,
@@ -27,7 +27,7 @@ from portcullis.core.models import (
     Trigger,
     UsesRef,
 )
-from portcullis.platforms.base import (
+from pipeward.platforms.base import (
     ParseError,
     Platform,
     as_str_dict,
@@ -512,6 +512,10 @@ def _parse_uses(raw: str, line: int, lines: list[str] | None = None) -> UsesRef:
             raw=raw, name=f"docker://{name}", version=version or None, line=line, comment=comment
         )
     name, _, version = raw.partition("@")
+    if not name.startswith((".", "/")):
+        # owner/repo references are case-insensitive on GitHub; normalize so
+        # `Actions/Checkout` is recognized like `actions/checkout`.
+        name = name.lower()
     return UsesRef(raw=raw, name=name, version=version or None, line=line, comment=comment)
 
 
@@ -670,7 +674,7 @@ PUBLISH_ACTIONS = {
     "docker/build-push-action",
     "softprops/action-gh-release",
     "goreleaser/goreleaser-action",
-    "JS-DevTools/npm-publish",
+    "js-devtools/npm-publish",
     "changesets/action",
 }
 
@@ -679,6 +683,13 @@ def publishes(job: Job) -> bool:
     """Heuristic: does this job publish a release/package/image?"""
     for step in job.steps:
         if step.uses and step.uses.name in PUBLISH_ACTIONS:
+            name = step.uses.name
+            if name == "docker/build-push-action":
+                # Builds only unless push: true (or an expression).
+                if str(step.with_.get("push", "false")).strip().lower() == "false":
+                    continue
+            elif name == "changesets/action" and not step.with_.get("publish"):
+                continue  # version PRs only; publishing needs a publish: command
             return True
         if step.run and PUBLISH_RE.search(step.run):
             return True

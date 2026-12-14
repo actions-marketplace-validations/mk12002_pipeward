@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from portcullis.core import taint
-from portcullis.core.models import Step
+from pipeward.core import taint
+from pipeward.core.models import Step
 
 
 def step_with_run(run: str, env: dict | None = None, shell: str | None = None) -> Step:

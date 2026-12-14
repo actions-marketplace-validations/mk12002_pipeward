@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from conftest import kinds, scan_fixture, scan_tree
 
-from portcullis.core.models import Confidence
+from pipeward.core.models import Confidence
 
 CO7 = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1"
 

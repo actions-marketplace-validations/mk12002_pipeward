@@ -1,8 +1,8 @@
-## 🛡️ Portcullis — pipeline security report
+## 🛡️ Pipeward — pipeline security report
 
 **Score: 0/100 (grade F)** · P0: **17** · P1: **16** · P2: 4 · P3: 2 · files scanned: 13
 
-<sub>target `tests/fixtures` · generated 2026-12-14T00:00:00+00:00 · portcullis v0.2.0 · file score = max(0, 100 - sum over each (check, priority) group of w * min(2, 1 + (n - 1)/4)) per pipeline file, w = 50/20/5/1 for P0/P1/P2/P3 and n = findings in the group (repeats count at quarter weight, at most double); repository score = the weakest file's score (an attacker needs one way in); INFO and baselined findings excluded</sub>
+<sub>target `tests/fixtures` · generated 2026-12-14T00:00:00+00:00 · pipeward v0.2.0 · file score = max(0, 100 - sum over each (check, priority) group of w * min(2, 1 + (n - 1)/4)) per pipeline file, w = 50/20/5/1 for P0/P1/P2/P3 and n = findings in the group (repeats count at quarter weight, at most double); repository score = the weakest file's score (an attacker needs one way in); INFO and baselined findings excluded</sub>
 
 ### ⛓️ Attack paths (6)
 

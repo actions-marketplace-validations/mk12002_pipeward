@@ -3,7 +3,7 @@
 Every platform parser (GitHub Actions, GitLab CI, Jenkins) emits the same
 ``Pipeline`` structure, so each detection rule is written once against the
 normal form instead of once per platform. This module depends on nothing
-else inside Portcullis.
+else inside Pipeward.
 """
 
 from __future__ import annotations
@@ -234,7 +234,7 @@ class IncludeRef:
 
 @dataclass(frozen=True)
 class RuleMeta:
-    """Catalog entry for ``portcullis rules list`` and the SARIF rules array."""
+    """Catalog entry for ``pipeward rules list`` and the SARIF rules array."""
 
     rule_id: str
     name: str
@@ -396,7 +396,7 @@ class Report:
     score: int
     score_formula: str
     priority_counts: dict[str, int]
-    # Findings dropped by inline `# portcullis: ignore[...]` comments.
+    # Findings dropped by inline `# pipeward: ignore[...]` comments.
     suppressed: list[dict[str, Any]] = field(default_factory=list)
     grade: str = ""
     file_scores: dict[str, int] = field(default_factory=dict)

@@ -24,16 +24,16 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from portcullis.core import risk, taint
-from portcullis.core.engine import MAX_FILE_BYTES, _excluded, discover_files
-from portcullis.core.models import Finding, Pipeline, ScanConfig, Step
-from portcullis.platforms.base import ParseError
-from portcullis.platforms.github_actions import (
+from pipeward.core import risk, taint
+from pipeward.core.engine import MAX_FILE_BYTES, _excluded, discover_files
+from pipeward.core.models import Finding, Pipeline, ScanConfig, Step
+from pipeward.platforms.base import ParseError
+from pipeward.platforms.github_actions import (
     ForgejoActionsPlatform,
     GiteaActionsPlatform,
     GitHubActionsPlatform,
 )
-from portcullis.rules import ALL_RULE_MODULES
+from pipeward.rules import ALL_RULE_MODULES
 
 SAFE_KINDS = ("credential-persistence", "expression-injection")
 UNSAFE_KINDS = ("missing-permissions",)
@@ -244,7 +244,10 @@ FIXERS: dict[str, Callable[[str, Pipeline, Finding], str | None]] = {
 def fix_text(text: str, rel_path: str, unsafe: bool = False) -> FileFix:
     """Apply every verified fix to one file's text."""
     kinds = SAFE_KINDS + (UNSAFE_KINDS if unsafe else ())
-    result = FileFix(rel_path, text, text)
+    # Fixers work on LF text; the file's own line-ending style and final
+    # newline are restored at the end so a fix never rewrites untouched lines.
+    newline = "\r\n" if "\r\n" in text else "\n"
+    result = FileFix(rel_path, text, text.replace("\r\n", "\n"))
     failed: set[str] = set()
     for _ in range(50):
         scanned = _scan_text(result.fixed, rel_path)
@@ -274,6 +277,13 @@ def fix_text(text: str, rel_path: str, unsafe: bool = False) -> FileFix:
         else:
             failed.add(target.fingerprint)
             result.skipped.append(f"{target.kind}@{target.line}")
+    if not result.applied:
+        result.fixed = text
+        return result
+    fixed = result.fixed
+    if not text.endswith(("\n", "\r")):
+        fixed = fixed.rstrip("\n")
+    result.fixed = fixed.replace("\n", newline)
     return result
 
 

@@ -1,6 +1,6 @@
 # Real-world evaluation
 
-Portcullis is checked against pipeline files from well-known open-source
+Pipeward is checked against pipeline files from well-known open-source
 projects, not just synthetic fixtures. The goals are to validate robustness
 and calibration and to find false-positive classes before users do. The
 method is reproducible (see the end of each section).
@@ -98,7 +98,7 @@ for r in home-assistant/core nodejs/node python/cpython tiangolo/fastapi \
   git -C "${r//\//_}" sparse-checkout set --no-cone '/.github/' '/Jenkinsfile*' \
       '/azure-pipelines*' '/.azure-pipelines/' '/.gitlab-ci.yml' '/**/Jenkinsfile'
 done
-for d in */; do portcullis scan "$d" --no-config --format json --out "reports/$d" --quiet; done
+for d in */; do pipeward scan "$d" --no-config --format json --out "reports/$d" --quiet; done
 ```
 
 Results change as these projects update their workflows. The numbers above
@@ -108,7 +108,7 @@ are a snapshot.
 
 ## 0.1.0 evaluation (July 2026)
 
-Portcullis 0.1.0 was run against pipeline files from **10 projects** to
+Pipeward 0.1.0 was run against pipeline files from **10 projects** to
 validate robustness, calibration and output quality, and compared
 head-to-head with [zizmor](https://docs.zizmor.sh) where the platforms
 overlap. The scores in this section use the 0.1.0 formula.
@@ -141,7 +141,7 @@ overlap. The scores in this section use the 0.1.0 formula.
 
 ### Calibration: the score ranking is sensible
 
-Portcullis scored well-maintained projects high and problematic ones low,
+Pipeward scored well-maintained projects high and problematic ones low,
 with actionable findings driving every low score:
 
 | Project | Score | Worst priority | Character of findings |
@@ -183,11 +183,11 @@ In `fastapi`, three P0 findings flag repository secrets used inside jobs
 triggered by `workflow_run` (`deploy-docs.yml`, `smokeshow.yml`), all at
 **MEDIUM confidence**. `workflow_run` fires after another workflow completes —
 including workflows started by fork pull requests — so a secret-using job on
-that trigger is exactly the context class Portcullis is built to elevate. This
+that trigger is exactly the context class Pipeward is built to elevate. This
 is *not* a claim of exploitability: reachability depends on details static
 analysis can't fully prove (hence MEDIUM confidence), and the pattern is one
 the fastapi maintainers have already reviewed and suppressed for their own
-scanner. Portcullis's trigger-context lens simply re-surfaces it for a human to
+scanner. Pipeward's trigger-context lens simply re-surfaces it for a human to
 confirm — which is the intended behavior.
 
 ### Head-to-head vs zizmor 1.27.0 (same inputs, offline)
@@ -195,32 +195,32 @@ confirm — which is the intended behavior.
 zizmor is the strongest GitHub-only comparison. Run config-free on identical
 inputs:
 
-| Project | zizmor | Portcullis | Notes |
+| Project | zizmor | Pipeward | Notes |
 |---|---|---|---|
 | flask, click, requests | clean (inline `# zizmor: ignore` in repo) | 85–95, hygiene only | strong agreement |
 | spring-petclinic | 22 findings (7 high, 6 medium) | 13 findings (0 P0, 2 P1) | both flag it; both agree it needs work |
 | actions/runner | **230 findings** (66 high) | **81 findings** (0 P0, 10 P1) | philosophy divergence (below) |
-| GitLab / Jenkins files | **"no audit was performed"** — unsupported | scanned all 8, scores 85–100 | **Portcullis-only capability** |
+| GitLab / Jenkins files | **"no audit was performed"** — unsupported | scanned all 8, scores 85–100 | **Pipeward-only capability** |
 
 Three honest takeaways:
 
 1. **Directional agreement.** Independently, both tools rank the same projects
-   healthy vs. problematic. That Portcullis flags what zizmor flags (unpinned
+   healthy vs. problematic. That Pipeward flags what zizmor flags (unpinned
    actions, missing/loose permissions on `actions/runner` and
    `spring-petclinic`) is corroboration that it catches real issues, not noise.
 2. **Different calibration philosophy — by design.** zizmor is lint-style: its
    blanket policy makes *every* unpinned action (first-party included) an error,
-   producing 230 findings / 66 "high" on `actions/runner`. Portcullis
+   producing 230 findings / 66 "high" on `actions/runner`. Pipeward
    distinguishes first-party (P2 hygiene) from third-party (P1), reserves P0 for
    attacker-reachable criticals, and produces 81 findings / 0 P0. The 2026
    scanner-comparison study
    ([arXiv:2601.14455](https://arxiv.org/html/2601.14455v2)) documents exactly
    this spread across tools (e.g. 125 vs 3,620 findings on one corpus) and
-   recommends layering complementary scanners — Portcullis is a
+   recommends layering complementary scanners — Pipeward is a
    priority-first, multi-platform layer, not a zizmor replacement.
 3. **Platform breadth is a real, demonstrated gap.** zizmor (and actionlint)
    are GitHub-only; on the GitLab and Jenkins files here zizmor exits with *"no
-   audit was performed."* Portcullis scanned all of them through the same rule
+   audit was performed."* Pipeward scanned all of them through the same rule
    set. For a shop running mixed CI, that is the deciding difference.
 
 ### Reproduce it
@@ -236,8 +236,8 @@ git clone --depth 1 https://gitlab.com/gitlab-org/cli glab-cli
 git clone --depth 1 https://github.com/jenkinsci/pipeline-examples
 
 # scan each; well-maintained repos score high, problematic ones low
-for d in */; do portcullis scan "$d" --format md --out "reports/$d" --quiet; done
+for d in */; do pipeward scan "$d" --format md --out "reports/$d" --quiet; done
 ```
 
-Portcullis version at evaluation: 0.1.0. zizmor version: 1.27.0.
+Pipeward version at evaluation: 0.1.0. zizmor version: 1.27.0.
 Third-party scan outputs are intentionally **not** committed to this repo.

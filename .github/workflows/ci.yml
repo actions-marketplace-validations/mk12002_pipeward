@@ -1,4 +1,4 @@
-# Portcullis CI — written to pass Portcullis's own rules:
+# Pipeward CI — written to pass Pipeward's own rules:
 # least-privilege permissions (R4), SHA-pinned actions (R3), no untrusted
 # triggers with secrets exposure (R1/R5), no curl|bash installs (R6).
 name: ci
@@ -8,7 +8,7 @@ on:
   pull_request:
 
 permissions:
-  contents: read # least privilege — passes Portcullis R4
+  contents: read # least privilege — passes Pipeward R4
 
 jobs:
   test:
@@ -35,9 +35,9 @@ jobs:
       - name: format-check
         run: python -m ruff format --check .
       - name: type-check
-        run: python -m mypy src/portcullis
+        run: python -m mypy src/pipeward
       - name: test
-        run: python -m pytest --cov=portcullis --cov-report=term-missing --cov-fail-under=90
+        run: python -m pytest --cov=pipeward --cov-report=term-missing --cov-fail-under=90
 
   dogfood:
     name: dogfood (gates + self-scan)
@@ -55,15 +55,15 @@ jobs:
         shell: bash
         run: |
           set +e
-          portcullis scan tests/fixtures/github --no-config --fail-on P0 --quiet --format json --out /tmp/pc-gate
+          pipeward scan tests/fixtures/github --no-config --fail-on P0 --quiet --format json --out /tmp/pc-gate
           code=$?
           set -e
           echo "exit code: $code"
           test "$code" -eq 1
       - name: clean fixture must pass the strictest gate
-        run: portcullis scan tests/fixtures/clean --no-config --fail-on P3 --quiet --format json --out /tmp/pc-clean
-      - name: the whole repository must pass Portcullis (via .portcullis.yml)
-        run: portcullis scan . --format md,json --out /tmp/pc-self
+        run: pipeward scan tests/fixtures/clean --no-config --fail-on P3 --quiet --format json --out /tmp/pc-clean
+      - name: the whole repository must pass Pipeward (via .pipeward.yml)
+        run: pipeward scan . --format md,json --out /tmp/pc-self
 
   action:
     name: GitHub Action smoke test
@@ -73,15 +73,15 @@ jobs:
         with:
           persist-credentials: false
       - name: run the action from this checkout
-        id: portcullis
+        id: pipeward
         uses: ./
         with:
           fail-on: P3
           upload-sarif: "false"
       - name: check outputs
         env:
-          SCORE: ${{ steps.portcullis.outputs.score }}
-          GRADE: ${{ steps.portcullis.outputs.grade }}
+          SCORE: ${{ steps.pipeward.outputs.score }}
+          GRADE: ${{ steps.pipeward.outputs.grade }}
         run: |
           echo "score=$SCORE grade=$GRADE"
           test "$SCORE" = "100"
@@ -105,5 +105,5 @@ jobs:
       - name: upload artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: portcullis-dist
+          name: pipeward-dist
           path: dist/*

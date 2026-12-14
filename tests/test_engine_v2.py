@@ -10,13 +10,13 @@ from pathlib import Path
 import pytest
 from conftest import FIXED_NOW, FIXTURES, kinds, scan_fixture, scan_tree, write_tree
 
-from portcullis.core import risk
-from portcullis.core.baseline import BaselineError, load_baseline, render_baseline
-from portcullis.core.config import ConfigError, find_config, load_config
-from portcullis.core.engine import _excluded, scan
-from portcullis.core.models import ScanConfig
-from portcullis.emitters import emit_codequality, emit_github, emit_html, emit_markdown, emit_sarif
-from portcullis.rules.catalog import BY_KIND, CHECKS
+from pipeward.core import risk
+from pipeward.core.baseline import BaselineError, load_baseline, render_baseline
+from pipeward.core.config import ConfigError, find_config, load_config
+from pipeward.core.engine import _excluded, scan
+from pipeward.core.models import ScanConfig
+from pipeward.emitters import emit_codequality, emit_github, emit_html, emit_markdown, emit_sarif
+from pipeward.rules.catalog import BY_KIND, CHECKS
 
 VULN = (
     "on: pull_request_target\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n"
@@ -28,7 +28,7 @@ VULN = (
 
 
 def test_config_roundtrip(tmp_path):
-    cfg_path = tmp_path / ".portcullis.yml"
+    cfg_path = tmp_path / ".pipeward.yml"
     cfg_path.write_text(
         "exclude: [a/**]\ndisable: R6\nplatforms: [github]\ntrusted-actions: [org/]\n"
         "fail-on: p1\nbaseline: b.json\nformat: [md, sarif]\nout: rep\n",
@@ -51,14 +51,14 @@ def test_config_roundtrip(tmp_path):
     ],
 )
 def test_config_errors(tmp_path, text, needle):
-    path = tmp_path / ".portcullis.yml"
+    path = tmp_path / ".pipeward.yml"
     path.write_text(text, encoding="utf-8")
     with pytest.raises(ConfigError, match=needle):
         load_config(path)
 
 
 def test_empty_config_is_fine(tmp_path):
-    path = tmp_path / ".portcullis.yml"
+    path = tmp_path / ".pipeward.yml"
     path.write_text("", encoding="utf-8")
     assert load_config(path).exclude == []
 
@@ -90,7 +90,7 @@ def test_exclude_and_disable_in_scan(tmp_path):
 def test_suppression_by_check_kind(tmp_path):
     text = VULN.replace(
         '      - run: echo "${{ github.event.pull_request.title }}"\n',
-        "      # portcullis: ignore[expression-injection]\n"
+        "      # pipeward: ignore[expression-injection]\n"
         '      - run: echo "${{ github.event.pull_request.title }}"\n',
     )
     r = scan_tree(tmp_path, {".github/workflows/a.yml": text})
@@ -286,7 +286,7 @@ def test_github_annotations():
     out = emit_github(scan_fixture("github"))
     lines = out.strip().splitlines()
     assert lines[0].startswith("::error file=.github/workflows/")
-    assert lines[-1].startswith("::notice title=Portcullis::score")
+    assert lines[-1].startswith("::notice title=Pipeward::score")
     assert all("\n" not in ln for ln in lines)
 
 

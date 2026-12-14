@@ -1062,7 +1062,7 @@
   "suppressed": [],
   "target": "tests/fixtures",
   "tool": {
-    "name": "portcullis",
+    "name": "pipeward",
     "version": "0.2.0"
   }
 }

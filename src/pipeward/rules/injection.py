@@ -11,8 +11,8 @@ from __future__ import annotations
 
 import re
 
-from portcullis.core import taint
-from portcullis.core.models import (
+from pipeward.core import taint
+from pipeward.core.models import (
     Confidence,
     Finding,
     Pipeline,
@@ -21,7 +21,7 @@ from portcullis.core.models import (
     Severity,
     Step,
 )
-from portcullis.rules.common import capped_confidence
+from pipeward.rules.common import capped_confidence
 
 RULES = [
     RuleMeta(

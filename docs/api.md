@@ -1,14 +1,14 @@
 # Python API
 
-Portcullis can be used as a library as well as a CLI. The package ships type
+Pipeward can be used as a library as well as a CLI. The package ships type
 hints (`py.typed`), so your editor and `mypy` see the full API.
 
 ## Scan a path
 
 ```python
 from pathlib import Path
-from portcullis.core.engine import scan
-from portcullis.core.models import ScanConfig
+from pipeward.core.engine import scan
+from pipeward.core.models import ScanConfig
 
 config = ScanConfig(                        # every field is optional
     trusted_action_prefixes=("myorg/",),
@@ -39,7 +39,7 @@ for ap in report.attack_paths:
 Every emitter is a pure function of the `Report`:
 
 ```python
-from portcullis.emitters import (
+from pipeward.emitters import (
     emit_json, emit_html, emit_sarif, emit_markdown, emit_github, emit_codequality,
 )
 
@@ -54,11 +54,11 @@ cq_text    = emit_codequality(report)   # GitLab Code Quality JSON
 ## Baselines and autofix
 
 ```python
-from portcullis.core.baseline import load_baseline, render_baseline
-from portcullis.fix import fix_text, fix_tree
+from pipeward.core.baseline import load_baseline, render_baseline
+from pipeward.fix import fix_text, fix_tree
 
-Path(".portcullis-baseline.json").write_text(render_baseline(report), encoding="utf-8")
-accepted = load_baseline(Path(".portcullis-baseline.json"))
+Path(".pipeward-baseline.json").write_text(render_baseline(report), encoding="utf-8")
+accepted = load_baseline(Path(".pipeward-baseline.json"))
 report = scan(Path("."), ScanConfig(baseline=accepted))   # accepted -> report.baselined
 
 result = fix_text(workflow_text, ".github/workflows/ci.yml")   # verified fixes
@@ -78,7 +78,7 @@ print(result.diff())
 - `AttackPath`: `id`, `title`, `severity`, `confidence`, `entry`, `hops`
   (`PathHop(label, description, file_path, line)`), `impact`,
   `finding_fingerprints`.
-- `portcullis.rules.catalog`: `CHECKS`, `BY_KIND[kind]` → `CheckInfo` (rule,
+- `pipeward.rules.catalog`: `CHECKS`, `BY_KIND[kind]` → `CheckInfo` (rule,
   title, platforms, OWASP, CWE, explanation, autofix).
 - Enums: `Severity`, `Confidence`, `Priority`, all `IntEnum`. Note that
   **`Priority.P0 == 0` is falsy**, so always compare `priority is not None`.

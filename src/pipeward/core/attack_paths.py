@@ -25,7 +25,7 @@ from __future__ import annotations
 import posixpath
 import re
 
-from portcullis.core.models import (
+from pipeward.core.models import (
     AttackPath,
     Confidence,
     Finding,
@@ -34,8 +34,8 @@ from portcullis.core.models import (
     Pipeline,
     Severity,
 )
-from portcullis.platforms.azure_pipelines import is_self_hosted_pool
-from portcullis.platforms.github_actions import (
+from pipeward.platforms.azure_pipelines import is_self_hosted_pool
+from pipeward.platforms.github_actions import (
     effective_permissions,
     is_artifact_download,
     is_artifact_upload,
@@ -44,7 +44,7 @@ from portcullis.platforms.github_actions import (
     publishes,
     uses_cache,
 )
-from portcullis.rules.common import SECRETISH_NAME_RE
+from pipeward.rules.common import SECRETISH_NAME_RE
 
 FOOTHOLD_KINDS = {
     "pwn-request": "attacker-controlled PR code is checked out and executed",

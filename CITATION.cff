@@ -1,13 +1,13 @@
 cff-version: 1.2.0
-title: "Portcullis: a static security analyzer for CI/CD pipeline definitions"
-message: "If you use Portcullis in your research or tooling, please cite it."
+title: "Pipeward: a static security analyzer for CI/CD pipeline definitions"
+message: "If you use Pipeward in your research or tooling, please cite it."
 type: software
 authors:
-  - name: "Portcullis contributors"
-repository-code: "https://github.com/mk12002/Portcullis"
-url: "https://github.com/mk12002/Portcullis"
+  - name: "Pipeward contributors"
+repository-code: "https://github.com/mk12002/pipeward"
+url: "https://github.com/mk12002/pipeward"
 abstract: >-
-  Portcullis is a static, offline security analyzer for CI/CD pipeline
+  Pipeward is a static, offline security analyzer for CI/CD pipeline
   definitions across GitHub Actions, GitLab CI, Jenkins, Azure Pipelines and
   Forgejo/Gitea Actions. It normalizes each platform into a shared model and
   applies platform-agnostic detection rules for dangerous triggers

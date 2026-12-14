@@ -1,4 +1,4 @@
-# INERT-BUT-VULNERABLE FIXTURE — test data for Portcullis, not a real pipeline.
+# INERT-BUT-VULNERABLE FIXTURE — test data for Pipeward, not a real pipeline.
 # The variable value below is fake (contains "Fake"), the domain is example.com,
 # and every payload is an inert echo.
 # Known answers:

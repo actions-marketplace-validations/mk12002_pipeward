@@ -1,19 +1,19 @@
-# Portcullis ↔ OWASP Top 10 CI/CD Security Risks
+# Pipeward ↔ OWASP Top 10 CI/CD Security Risks
 
-Every Portcullis check maps to one risk in the **[OWASP Top 10 CI/CD Security
+Every Pipeward check maps to one risk in the **[OWASP Top 10 CI/CD Security
 Risks](https://owasp.org/www-project-top-10-ci-cd-security-risks/)**
 (Krivelevich & Gil, 2022) and to a CWE. The mapping is part of the check
-catalog in `src/portcullis/rules/catalog.py`. It appears in
-`portcullis explain <check>`, and every SARIF rule carries it as tags, so code
+catalog in `src/pipeward/rules/catalog.py`. It appears in
+`pipeward explain <check>`, and every SARIF rule carries it as tags, so code
 scanning can filter by OWASP risk or CWE.
 
 Each check has one *primary* risk. Many checks also touch a second risk; for
 example, `pwn-request` is primarily Poisoned Pipeline Execution (SEC-4) but
 also leads to credential exposure (SEC-6).
 
-| OWASP CI/CD risk | What it means | Portcullis checks |
+| OWASP CI/CD risk | What it means | Pipeward checks |
 |---|---|---|
-| **CICD-SEC-1** Insufficient Flow Control | Changes reach sensitive stages without adequate review or gating | R7 `unsound-condition`, `spoofable-bot-check`, `unsound-contains`: gates written in `if:` that do not gate. Portcullis is also the **enforcement mechanism** for this risk through `--fail-on` / `--fail-on-attack-path`. |
+| **CICD-SEC-1** Insufficient Flow Control | Changes reach sensitive stages without adequate review or gating | R7 `unsound-condition`, `spoofable-bot-check`, `unsound-contains`: gates written in `if:` that do not gate. Pipeward is also the **enforcement mechanism** for this risk through `--fail-on` / `--fail-on-attack-path`. |
 | **CICD-SEC-2** Inadequate Identity and Access Management | Identities that can be abused to act as the pipeline | R4 `oidc-untrusted`: an OIDC identity that mints cloud credentials, reachable by an outsider. |
 | **CICD-SEC-3** Dependency Chain Abuse | Pulling in code you don't control or can't verify | R3 `unpinned-third-party`, `unpinned-first-party`, `image-mutable-latest`, `image-pinned-tag`, `include-remote`, `include-unpinned`, `unpinned-library`, `unpinned-repository-resource` |
 | **CICD-SEC-4** Poisoned Pipeline Execution (PPE) | Attacker-controlled code or text runs in the pipeline | R1 `pwn-request`, `unsafe-checkout-opt-in`, `dangerous-trigger`, `mr-untrusted-context`, `pr-context-credentials`; R2 `expression-injection`, `indirect-injection`, `input-injection`, `env-injection`, `script-injection`, `variable-injection`, `groovy-interpolation`, `macro-injection` |
@@ -26,7 +26,7 @@ also leads to credential exposure (SEC-6).
 
 ## Coverage summary
 
-Portcullis has **detection coverage for 9 of the 10** OWASP CI/CD risks
+Pipeward has **detection coverage for 9 of the 10** OWASP CI/CD risks
 (SEC-1 to SEC-7, SEC-9, SEC-10). For SEC-1 it is also the enforcement gate.
 It does **not** cover SEC-8, which is about third-party service governance
 outside pipeline files. SEC-10 coverage is limited to committed logging
@@ -35,13 +35,13 @@ scanner's reach.
 
 ## Why this mapping matters
 
-- **For adopters:** a security team can place Portcullis in a framework it
+- **For adopters:** a security team can place Pipeward in a framework it
   already uses, and see which risks it does and does not address.
 - **For triage:** SARIF rule tags (`CICD-SEC-4`, `CWE-78`) let code scanning
   dashboards group findings by risk.
 - **For contribution:** a new check must declare its OWASP risk and CWE in the
   catalog, and a test fails if any check is left undocumented.
 
-> **Honesty note.** This maps Portcullis onto a published OWASP taxonomy. It
+> **Honesty note.** This maps Pipeward onto a published OWASP taxonomy. It
 > does not claim endorsement by or affiliation with OWASP. The CICD-SEC
 > identifiers and definitions are OWASP's; the mapping of checks is ours.

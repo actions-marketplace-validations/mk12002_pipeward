@@ -6,10 +6,10 @@ from __future__ import annotations
 import pytest
 from conftest import FIXTURES, scan_fixture
 
-from portcullis.core.models import Step, UsesRef
-from portcullis.platforms import ALL_PLATFORMS
-from portcullis.platforms.azure_pipelines import AzurePipelinesPlatform, is_self_hosted_pool
-from portcullis.platforms.github_actions import (
+from pipeward.core.models import Step, UsesRef
+from pipeward.platforms import ALL_PLATFORMS
+from pipeward.platforms.azure_pipelines import AzurePipelinesPlatform, is_self_hosted_pool
+from pipeward.platforms.github_actions import (
     GitHubActionsPlatform,
     checkout_protection,
     condition_events,
@@ -17,8 +17,8 @@ from portcullis.platforms.github_actions import (
     is_unsound_condition,
     split_top_level,
 )
-from portcullis.platforms.gitlab_ci import GitLabCIPlatform
-from portcullis.platforms.jenkins import JenkinsPlatform
+from pipeward.platforms.gitlab_ci import GitLabCIPlatform
+from pipeward.platforms.jenkins import JenkinsPlatform
 
 GH = GitHubActionsPlatform()
 

@@ -12,8 +12,8 @@ from __future__ import annotations
 import posixpath
 from typing import Any
 
-from portcullis.core.models import ImageRef, IncludeRef, Job, Pipeline, Step, Trigger
-from portcullis.platforms.base import (
+from pipeward.core.models import ImageRef, IncludeRef, Job, Pipeline, Step, Trigger
+from pipeward.platforms.base import (
     ParseError,
     Platform,
     as_str_dict,
@@ -189,12 +189,23 @@ def _job_is_mr_triggered(node: dict, workflow_mr: bool) -> bool:
     if _rules_mention_mr(node.get("rules")):
         return True
     only = node.get("only")
+    if isinstance(only, dict):  # only: {refs: [merge_requests]}
+        only = only.get("refs")
+    if isinstance(only, str):
+        only = [only]
     if isinstance(only, list) and any(str(o) in MR_MARKERS for o in only):
         return True
-    # With a workflow-level MR rule and no job-level restriction, jobs run in MR pipelines.
-    if workflow_mr and "rules" not in node and "only" not in node:
+    if not workflow_mr or "only" in node:
+        return False
+    # The workflow creates MR pipelines; a job without its own restriction, or
+    # with an unconditional rule (`- when: always`), runs in them too.
+    rules = node.get("rules")
+    if rules is None:
         return True
-    return False
+    return isinstance(rules, list) and any(
+        isinstance(r, dict) and "if" not in r and str(r.get("when", "on_success")) != "never"
+        for r in rules
+    )
 
 
 def _parse_includes(node: Any, default_line: int) -> list[IncludeRef]:

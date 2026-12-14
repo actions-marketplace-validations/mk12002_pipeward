@@ -1,18 +1,18 @@
-# Threat model — for Portcullis itself
+# Threat model — for Pipeward itself
 
-A security tool is attack surface. This document states what Portcullis does
+A security tool is attack surface. This document states what Pipeward does
 with the untrusted input it consumes and what it guarantees about its own
 behavior.
 
-## What Portcullis consumes
+## What Pipeward consumes
 
 Pipeline definition files from arbitrary repositories: GitHub/Forgejo/Gitea
 workflows and `action.yml` composite actions, `.gitlab-ci.yml`, `Jenkinsfile`,
 and `azure-pipelines*.yml`. These are **untrusted input**, because a scanned
 repository may be attacker-controlled.
 
-The same applies to the repository's own `.portcullis.yml` and baseline file.
-When Portcullis gates a pull request, the PR author can edit both. See
+The same applies to the repository's own `.pipeward.yml` and baseline file.
+When Pipeward gates a pull request, the PR author can edit both. See
 [Configuration is attacker-editable](#configuration-is-attacker-editable)
 below.
 
@@ -36,12 +36,12 @@ below.
 5. **Deterministic output.** Same input tree → byte-identical
    JSON/HTML/SARIF/Markdown (the single top-level timestamp excepted), so
    reports are diffable and a tampered rerun is detectable.
-6. **Suppressions are never silent.** Inline `portcullis: ignore` comments
+6. **Suppressions are never silent.** Inline `pipeward: ignore` comments
    remove a finding from the findings list, but the suppression itself is
    reported (file, line, rule) in every output format. Baselined findings are
    listed too. An attacker who quietly suppresses a finding leaves a visible
    trace.
-7. **Autofix never makes a file worse.** `portcullis fix` changes only
+7. **Autofix never makes a file worse.** `pipeward fix` changes only
    GitHub-family workflow files, edits lines in place, and writes only with
    `--write`. Each fix is verified by parsing and re-scanning the result. The
    fix must remove its finding, keep the job count, and introduce no new
@@ -53,7 +53,7 @@ below.
 
 Because pipeline files come from untrusted repositories, the parser is
 hardened against a malicious file trying to hang or exhaust a scan — important
-when Portcullis runs as a CI gate on pull-request content:
+when Pipeward runs as a CI gate on pull-request content:
 
 - **YAML alias bombs ("billion laughs").** ruamel's round-trip loader keeps
   aliases as shared references, so a bomb parses instantly but explodes when
@@ -76,7 +76,7 @@ when Portcullis runs as a CI gate on pull-request content:
 
 - **Symlinks are not followed.** A pipeline file that is a symlink is skipped,
   not read — a malicious repo cannot use `.gitlab-ci.yml → /etc/passwd` to make
-  Portcullis read an arbitrary host file into its report. `os.walk` does not
+  Pipeward read an arbitrary host file into its report. `os.walk` does not
   descend into symlinked directories either. Regression: `tests/test_security.py`.
 - **Report is derived from hostile input, but inert.** Evidence strings
   originate in scanned files. The HTML emitter escapes *all* interpolated
@@ -89,12 +89,12 @@ when Portcullis runs as a CI gate on pull-request content:
 
 ## Configuration is attacker-editable
 
-When Portcullis gates a pull request from the PR's own checkout, the PR
-author controls `.portcullis.yml`, the baseline file and inline suppression
+When Pipeward gates a pull request from the PR's own checkout, the PR
+author controls `.pipeward.yml`, the baseline file and inline suppression
 comments, so they could `disable:` a check or baseline their own finding.
 
 - Every suppression, disabled check and baselined finding is **reported**, not
-  hidden. Review changes to `.portcullis.yml` and the baseline like code, for
+  hidden. Review changes to `.pipeward.yml` and the baseline like code, for
   example by listing them in `CODEOWNERS`.
 - For a gate that PR content cannot weaken, run with `--no-config` and pass
   options on the command line from a workflow file on the protected branch.
@@ -103,7 +103,7 @@ comments, so they could `disable:` a check or baseline their own finding.
 
 ## The GitHub Action
 
-`action.yml` is itself scanned by Portcullis in CI. All inputs reach shell
+`action.yml` is itself scanned by Pipeward in CI. All inputs reach shell
 steps through `env:` and quoted variables, never `${{ }}` in `run:`. All
 actions it uses are SHA-pinned. It needs `contents: read`, plus
 `security-events: write` only when SARIF upload is enabled.
@@ -115,12 +115,12 @@ actions it uses are SHA-pinned. It needs `contents: read`, plus
   and chosen over unsafe loaders (no `!!python/object` construction — the
   round-trip loader rejects arbitrary tags, so YAML cannot execute code). The
   node-budget and size caps above bound its resource use.
-- **Findings are advice.** Portcullis output gates merges; a wrong LOW/clean
+- **Findings are advice.** Pipeward output gates merges; a wrong LOW/clean
   verdict is possible (see Limitations in README). It is one layer, not an
   authorization system.
 - **Markdown output is for trusted renderers.** The Markdown emitter escapes
   table-breaking characters; it is intended for GitHub/GitLab PR comments,
-  which sanitize HTML. Do not render Portcullis Markdown through a non-
+  which sanitize HTML. Do not render Pipeward Markdown through a non-
   sanitizing HTML renderer on untrusted input — use the HTML report (CSP-
   protected) for that.
 

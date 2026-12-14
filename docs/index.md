@@ -1,12 +1,12 @@
-# Portcullis
+# Pipeward
 
 **Static security analyzer for CI/CD pipelines: GitHub Actions, GitLab CI, Jenkins, Azure Pipelines and Forgejo/Gitea Actions.**
 
-CI/CD pipelines hold repository secrets, carry write-capable tokens, and routinely run code from untrusted pull requests. One misconfiguration turns that combination into a full repository compromise. Portcullis finds those misconfigurations statically. Unlike a linter, it ranks each finding by whether an attacker can actually reach the job, and it shows the **attack path** from the outsider's action to the secrets, tokens or runners they would get.
+CI/CD pipelines hold repository secrets, carry write-capable tokens, and routinely run code from untrusted pull requests. One misconfiguration turns that combination into a full repository compromise. Pipeward finds those misconfigurations statically. Unlike a linter, it ranks each finding by whether an attacker can actually reach the job, and it shows the **attack path** from the outsider's action to the secrets, tokens or runners they would get.
 
 ![Architecture](images/architecture.svg)
 
-## Why Portcullis
+## Why Pipeward
 
 - **Five CI systems, one model.** Every check is written once against a normalized pipeline model.
 - **Context is the ranking backbone.** Trigger escalation, `if:` event filters, fork and maintainer guards, and `needs:` propagation decide reachability. P0 is reserved for criticals an attacker can reach.
@@ -18,9 +18,9 @@ CI/CD pipelines hold repository secrets, carry write-capable tokens, and routine
 ## 30-second start
 
 ```bash
-pip install -e .          # from a checkout
-portcullis scan . --fail-on P0
-portcullis fix .          # preview verified autofixes
+pip install pipeward      # or, from a checkout: pip install -e .
+pipeward scan . --fail-on P0
+pipeward fix .          # preview verified autofixes
 ```
 
 See [Installation](installation.md), [Integrations](integrations.md), the [CLI Reference](cli.md) and [Configuration](configuration.md).

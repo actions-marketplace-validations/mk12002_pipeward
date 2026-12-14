@@ -2,7 +2,7 @@
 # pipeline security. It fails the build on any P0 (attacker-reachable
 # critical) finding, annotates the PR diff, writes a job summary, and uploads
 # SARIF to the repository's Security tab. Replace <sha> with a commit SHA of
-# the Portcullis release you want (pin it — tags are mutable).
+# the Pipeward release you want (pin it — tags are mutable).
 name: pipeline-security
 on:
   pull_request:
@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 jobs:
-  portcullis:
+  pipeward:
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -22,11 +22,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mk12002/Portcullis@<sha> # v0.2.0
+      - uses: mk12002/pipeward@<sha> # v0.2.0
         with:
           fail-on: P0
           fail-on-attack-path: "true"
 
 # Without the action (any CI system):
-#   pip install portcullis-scanner
-#   portcullis scan . --format sarif,md --out ./portcullis-report --fail-on P0
+#   pip install pipeward
+#   pipeward scan . --format sarif,md --out ./pipeward-report --fail-on P0

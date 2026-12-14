@@ -1,12 +1,12 @@
 # Examples
 
-Runnable examples live in the [`examples/`](https://github.com/mk12002/Portcullis/tree/main/examples)
+Runnable examples live in the [`examples/`](https://github.com/mk12002/pipeward/tree/main/examples)
 folder.
 
 ## Scan a vulnerable repo
 
 ```bash
-portcullis scan examples/vulnerable-repo --format all --out ./demo-report
+pipeward scan examples/vulnerable-repo --format all --out ./demo-report
 ```
 
 `examples/vulnerable-repo` contains an inert-but-vulnerable workflow (a
@@ -16,7 +16,7 @@ Open `demo-report/report.html`.
 ## Scan a secure repo
 
 ```bash
-portcullis scan examples/clean-repo
+pipeward scan examples/clean-repo
 ```
 
 The same task done right — SHA-pinned, least-privilege, untrusted input routed
@@ -33,8 +33,8 @@ See the [Python API](api.md) page.
 ## Fix it automatically
 
 ```bash
-portcullis fix examples/vulnerable-repo          # show the diff
-portcullis fix examples/vulnerable-repo --check  # exit 1: fixes are available
+pipeward fix examples/vulnerable-repo          # show the diff
+pipeward fix examples/vulnerable-repo --check  # exit 1: fixes are available
 ```
 
 The fixer moves the PR title into `env:` and adds `persist-credentials: false`.
@@ -44,7 +44,7 @@ itself needs a human, so it stays reported.
 ## Attack paths across files
 
 ```bash
-portcullis scan tests/fixtures/chain --no-config --format html --out ./chain-report
+pipeward scan tests/fixtures/chain --no-config --format html --out ./chain-report
 ```
 
 The `chain` fixture shows two cross-file paths:
@@ -55,10 +55,10 @@ The `chain` fixture shows two cross-file paths:
 - a `pull_request` build uploads an artifact that a `workflow_run` deploy job
   downloads and runs next to a deploy secret.
 
-## Add Portcullis as a CI gate
+## Add Pipeward as a CI gate
 
-[`examples/portcullis-gate.yml`](https://github.com/mk12002/Portcullis/blob/main/examples/portcullis-gate.yml)
-is a copy-paste workflow that uses the Portcullis GitHub Action. It annotates
+[`examples/pipeward-gate.yml`](https://github.com/mk12002/pipeward/blob/main/examples/pipeward-gate.yml)
+is a copy-paste workflow that uses the Pipeward GitHub Action. It annotates
 the PR, writes a job summary, uploads SARIF, and fails on any P0 finding or
 attack path. For GitLab, pre-commit and Docker, see
 [Integrations](integrations.md).

@@ -10,7 +10,7 @@ core.risk when R2/R5 corroborate on the same job.
 
 from __future__ import annotations
 
-from portcullis.core.models import (
+from pipeward.core.models import (
     Confidence,
     Finding,
     Job,
@@ -20,8 +20,8 @@ from portcullis.core.models import (
     Severity,
     Step,
 )
-from portcullis.platforms.azure_pipelines import is_self_hosted_pool
-from portcullis.platforms.github_actions import (
+from pipeward.platforms.azure_pipelines import is_self_hosted_pool
+from pipeward.platforms.github_actions import (
     allows_unsafe_checkout,
     checkout_protection,
     checkout_ref_from_step_output,
@@ -33,7 +33,7 @@ from portcullis.platforms.github_actions import (
     job_events,
     persists_credentials,
 )
-from portcullis.rules.common import SECRETISH_NAME_RE, capped_confidence
+from pipeward.rules.common import SECRETISH_NAME_RE, capped_confidence
 
 RULES = [
     RuleMeta(

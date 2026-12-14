@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from portcullis.core.models import Report
+from pipeward.core.models import Report
 
 
 def emit_json(report: Report) -> str:

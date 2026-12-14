@@ -3,13 +3,13 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "portcullis-scanner"
+name = "pipeward"
 version = "0.2.0"
 description = "Static security analyzer for CI/CD pipelines (GitHub Actions, GitLab CI, Jenkins, Azure Pipelines, Forgejo/Gitea) with attack-path analysis."
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
-authors = [{ name = "Portcullis contributors" }]
+authors = [{ name = "Pipeward contributors" }]
 keywords = ["security", "ci", "cd", "pipeline", "github-actions", "gitlab-ci", "jenkins", "azure-pipelines", "forgejo", "sarif", "supply-chain", "static-analysis"]
 classifiers = [
     "Development Status :: 4 - Beta",
@@ -24,7 +24,7 @@ classifiers = [
 ]
 # Dependency policy: stdlib-first. ruamel.yaml is the single runtime dependency,
 # chosen over PyYAML because its round-trip loader preserves line and column
-# numbers for every node — Portcullis's evidence model requires accurate
+# numbers for every node — Pipeward's evidence model requires accurate
 # file:line traceability for each finding, which PyYAML cannot provide.
 dependencies = ["ruamel.yaml>=0.18,<0.19"]
 
@@ -37,21 +37,21 @@ dev = ["pytest>=8.0", "pytest-cov>=5.0", "ruff>=0.4", "mypy>=1.10", "jsonschema>
 docs = ["mkdocs>=1.6", "mkdocs-material>=9.5"]
 
 [project.scripts]
-portcullis = "portcullis.cli:main"
+pipeward = "pipeward.cli:main"
 
 [project.urls]
-Homepage = "https://github.com/mk12002/Portcullis"
-Repository = "https://github.com/mk12002/Portcullis"
-Documentation = "https://github.com/mk12002/Portcullis/tree/main/docs"
-Changelog = "https://github.com/mk12002/Portcullis/blob/main/docs/CHANGELOG.md"
-Issues = "https://github.com/mk12002/Portcullis/issues"
+Homepage = "https://github.com/mk12002/pipeward"
+Repository = "https://github.com/mk12002/pipeward"
+Documentation = "https://github.com/mk12002/pipeward/tree/main/docs"
+Changelog = "https://github.com/mk12002/pipeward/blob/main/docs/CHANGELOG.md"
+Issues = "https://github.com/mk12002/pipeward/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-include = ["portcullis*"]
+include = ["pipeward*"]
 
 [tool.setuptools.package-data]
-portcullis = ["py.typed"]
+pipeward = ["py.typed"]
 
 [tool.ruff]
 line-length = 100

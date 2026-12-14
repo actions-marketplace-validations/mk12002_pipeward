@@ -1,7 +1,7 @@
-# Portcullis — 12-Day Twitter/X Thread Series
+# Pipeward — 12-Day Twitter/X Thread Series
 
 Twelve self-contained threads, one per day, that together tell the whole
-Portcullis story — problem, tool, proof, philosophy. Each thread stands alone
+Pipeward story — problem, tool, proof, philosophy. Each thread stands alone
 (so a new follower on Day 9 isn't lost) but they build momentum across the two
 weeks.
 
@@ -33,7 +33,7 @@ Your pipeline is the most over-privileged machine you don't watch. It has your s
 
 //
 
-Portcullis reads your pipeline files (GitHub Actions, GitLab CI, Jenkins) and flags the mistakes behind real supply-chain compromises. Statically. Offline. Never runs your pipeline.
+Pipeward reads your pipeline files (GitHub Actions, GitLab CI, Jenkins) and flags the mistakes behind real supply-chain compromises. Statically. Offline. Never runs your pipeline.
 
 [IMAGE: report-preview]
 
@@ -47,7 +47,7 @@ And the real data caught TWO bugs in my *own* scoring — it was over-reacting t
 
 Repo + write-up in the reply 👇 Follow along.
 
-// (reply) 🔗 [LINK to repo] — Apache-2.0, install with `pip install portcullis-scanner`.
+// (reply) 🔗 [LINK to repo] — Apache-2.0, install with `pip install pipeward`.
 
 ---
 
@@ -82,7 +82,7 @@ The fix is boring and total: route the value through an environment variable so 
 
 //
 
-Trusted values (`github.sha`) → fine to interpolate. Attacker values (`.title`, `.body`, `.head_ref`) → never. Portcullis flags exactly this, and tells you when the value is actually reachable.
+Trusted values (`github.sha`) → fine to interpolate. Attacker values (`.title`, `.body`, `.head_ref`) → never. Pipeward flags exactly this, and tells you when the value is actually reachable.
 
 🔗 [LINK] (reply)
 
@@ -116,7 +116,7 @@ Analogy: it's fine for a bank teller to have vault keys. It's fine to help walk-
 
 //
 
-Portcullis rates this CRITICAL/P0 — and because the job is attacker-reachable, every OTHER finding on it escalates too. Context makes the danger, and the scoring reflects it.
+Pipeward rates this CRITICAL/P0 — and because the job is attacker-reachable, every OTHER finding on it escalates too. Context makes the danger, and the scoring reflects it.
 
 Full breakdown 🔗 [LINK] (reply)
 
@@ -138,7 +138,7 @@ GitHub isn't alone. GitLab has attacker-controlled MR variables (`$CI_MERGE_REQU
 
 //
 
-Portcullis carries a curated list of untrusted sources per platform and a lightweight taint check: does that value land in a shell context *directly*, or safely via `env:`? Only the dangerous form is flagged.
+Pipeward carries a curated list of untrusted sources per platform and a lightweight taint check: does that value land in a shell context *directly*, or safely via `env:`? Only the dangerous form is flagged.
 
 [IMAGE: terminal-scan]
 
@@ -221,11 +221,11 @@ I benchmarked my scanner against zizmor — a mature, genuinely great GitHub Act
 
 //
 
-First: we AGREE on substance. On the repos zizmor flagged, Portcullis flagged the same real issues — unpinned actions, loose permissions. Independent corroboration is the best evidence your findings are real.
+First: we AGREE on substance. On the repos zizmor flagged, Pipeward flagged the same real issues — unpinned actions, loose permissions. Independent corroboration is the best evidence your findings are real.
 
 //
 
-We differ on philosophy. zizmor is lint-style: every unpinned action is an error → 230 findings (66 "high") on one repo. Portcullis is priority-first → 81 findings, 0 P0. Neither is wrong. A 2026 paper on 9 scanners says: combine them.
+We differ on philosophy. zizmor is lint-style: every unpinned action is an error → 230 findings (66 "high") on one repo. Pipeward is priority-first → 81 findings, 0 P0. Neither is wrong. A 2026 paper on 9 scanners says: combine them.
 
 //
 
@@ -235,7 +235,7 @@ But one difference isn't philosophy — it's coverage. Point zizmor at a GitLab 
 
 //
 
-Portcullis read every GitLab and Jenkins file through the SAME rules, because all three platforms normalize to one shared model. For a team on mixed CI, that's the whole ballgame.
+Pipeward read every GitLab and Jenkins file through the SAME rules, because all three platforms normalize to one shared model. For a team on mixed CI, that's the whole ballgame.
 
 🔗 [LINK] (reply)
 
@@ -253,7 +253,7 @@ A dumb scanner scores by the rule: both get the same severity. So you either ove
 
 //
 
-The smart version asks one question first: can an attacker reach this job? Portcullis computes that for every job at parse time — from the triggers — and stores it on a shared model.
+The smart version asks one question first: can an attacker reach this job? Pipeward computes that for every job at parse time — from the triggers — and stores it on a shared model.
 
 [IMAGE: architecture]
 
@@ -277,7 +277,7 @@ Deep dive 🔗 [LINK] (reply)
 
 //
 
-Portcullis's formula, printed on every report:
+Pipeward's formula, printed on every report:
 
 `score = max(0, 100 − 30·P0 − 15·P1 − 5·P2 − 1·P3)`
 
@@ -305,7 +305,7 @@ Why care? Because a score you can explain is a score your team will trust — an
 
 > **Image:** `../images/architecture.svg` (the normalized-model panel).
 
-Writing a security rule three times — once for GitHub, once for GitLab, once for Jenkins — is how rules drift and bugs hide. Portcullis writes each rule once. 🧵 (Day 10 of 12)
+Writing a security rule three times — once for GitHub, once for GitLab, once for Jenkins — is how rules drift and bugs hide. Pipeward writes each rule once. 🧵 (Day 10 of 12)
 
 //
 
@@ -319,7 +319,7 @@ So the pwn-request rule, the injection rule, the pinning rule — each is writte
 
 //
 
-Jenkins is the honest hard case: Groovy can't be parsed safely without running it, which Portcullis never does. So the Jenkins parser is best-effort and structurally caps its findings at MEDIUM confidence. Overclaiming there would be dishonest.
+Jenkins is the honest hard case: Groovy can't be parsed safely without running it, which Pipeward never does. So the Jenkins parser is best-effort and structurally caps its findings at MEDIUM confidence. Overclaiming there would be dishonest.
 
 //
 
@@ -337,7 +337,7 @@ How do you ship a repo full of "vulnerable pipelines" for testing without shippi
 
 //
 
-Portcullis's test fixtures are genuinely misconfigured — real pwn-request triggers, real injection sinks. But every payload is a harmless `echo`. Every URL is `example.com`. Every "secret" is obviously fake.
+Pipeward's test fixtures are genuinely misconfigured — real pwn-request triggers, real injection sinks. But every payload is a harmless `echo`. Every URL is `example.com`. Every "secret" is obviously fake.
 
 //
 
@@ -347,7 +347,7 @@ Vulnerable-looking, harmless-acting. That's the inert-fixture law. And it's not 
 
 //
 
-Same discipline everywhere: the tool never executes your pipeline, never touches the network, redacts any secret it detects in every output, and its own CI is SHA-pinned and least-privilege — so Portcullis passes its own scan at 100/100.
+Same discipline everywhere: the tool never executes your pipeline, never touches the network, redacts any secret it detects in every output, and its own CI is SHA-pinned and least-privilege — so Pipeward passes its own scan at 100/100.
 
 //
 
@@ -387,7 +387,7 @@ A defensive tool that isn't obsessive about its own safety has no business gatin
 
 //
 
-Portcullis is open-source (Apache-2.0), scans GitHub Actions + GitLab CI + Jenkins, runs offline, and gates your merges. If you run CI, give it a spin — and tell me where it's wrong.
+Pipeward is open-source (Apache-2.0), scans GitHub Actions + GitLab CI + Jenkins, runs offline, and gates your merges. If you run CI, give it a spin — and tell me where it's wrong.
 
 🔗 [LINK] — thanks for following along 🙏 (reply)
 
@@ -395,10 +395,10 @@ Portcullis is open-source (Apache-2.0), scans GitHub Actions + GitLab CI + Jenki
 
 ### Second short thread for Day 12 (the CTA / "try it")
 
-Portcullis v0.1.0 is out. Open-source CI/CD pipeline security scanner. 🏰
+Pipeward v0.1.0 is out. Open-source CI/CD pipeline security scanner. 🛡️
 
-`pip install portcullis-scanner`
-`portcullis scan . --fail-on P0`
+`pip install pipeward`
+`pipeward scan . --fail-on P0`
 
 • GitHub Actions + GitLab CI + Jenkins
 • Offline, deterministic, never runs your pipeline

@@ -42,7 +42,7 @@ platform. That makes the cost O(rules + platforms).
 ## Module layout (src layout)
 
 ```
-src/portcullis/
+src/pipeward/
   core/       models.py · engine.py · taint.py · risk.py · attack_paths.py
               config.py · baseline.py
   platforms/  base.py · github_actions.py · gitlab_ci.py · jenkins.py
@@ -107,7 +107,7 @@ A sink reached only through such an intermediate value is an
 A finding inside a job an attacker can reach (`reachable_from_untrusted`) is
 escalated one severity level. The same expression injection is HIGH/P1 on a
 `push` trigger and CRITICAL/P0 under `pull_request_target`. This is what makes
-Portcullis a risk ranker rather than a per-line linter, and it reserves the
+Pipeward a risk ranker rather than a per-line linter, and it reserves the
 merge-blocking P0 bucket for criticals that are actually reachable.
 
 Priority P0–P3 is a deterministic function of severity, confidence,

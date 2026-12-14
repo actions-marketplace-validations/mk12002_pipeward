@@ -6,7 +6,7 @@ import math
 import re
 from collections import Counter
 
-from portcullis.core.models import Confidence, Pipeline
+from pipeward.core.models import Confidence, Pipeline
 
 SECRETISH_NAME_RE = re.compile(
     r"(?i)(secret|token|passwd|password|api[_-]?key|access[_-]?key|private[_-]?key|credential)"

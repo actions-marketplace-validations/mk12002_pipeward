@@ -6,7 +6,7 @@ import json
 
 from conftest import scan_fixture
 
-from portcullis.emitters import emit_html, emit_json, emit_markdown, emit_sarif
+from pipeward.emitters import emit_html, emit_json, emit_markdown, emit_sarif
 
 FAKE_SECRET_VALUE = "Fake9qWz3xVr7pLm2kJn8tBs4dCg6hYu"
 
@@ -16,7 +16,7 @@ def test_json_valid_and_deterministic():
     b = emit_json(scan_fixture("github"))
     assert a == b
     data = json.loads(a)
-    assert data["tool"]["name"] == "portcullis"
+    assert data["tool"]["name"] == "pipeward"
     assert data["summary"]["findings_total"] == len(data["findings"])
     assert data["summary"]["score_formula"].startswith("file score =")
     assert data["summary"]["grade"] in {"A", "B", "C", "D", "F"}
@@ -83,7 +83,7 @@ def test_markdown_deterministic_and_pr_sized():
     a = emit_markdown(scan_fixture("github"))
     b = emit_markdown(scan_fixture("github"))
     assert a == b
-    assert a.startswith("## 🛡️ Portcullis")
+    assert a.startswith("## 🛡️ Pipeward")
     assert "| Priority |" in a and "**P0**" in a
     assert "Remediations" in a
     clean = emit_markdown(scan_fixture("clean"))

@@ -11,15 +11,15 @@ from __future__ import annotations
 
 import json
 
-from portcullis import TOOL_NAME, __version__
-from portcullis.core.models import AttackPath, Report, Severity
-from portcullis.rules import all_rule_metas
-from portcullis.rules.catalog import CHECKS
+from pipeward import TOOL_NAME, __version__
+from pipeward.core.models import AttackPath, Report, Severity
+from pipeward.rules import all_rule_metas
+from pipeward.rules.catalog import CHECKS
 
 SARIF_SCHEMA = (
     "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json"
 )
-INFORMATION_URI = "https://github.com/mk12002/Portcullis"
+INFORMATION_URI = "https://github.com/mk12002/pipeward"
 
 _LEVELS = {
     Severity.CRITICAL: "error",
@@ -117,7 +117,7 @@ def _path_result(path: AttackPath, rule_index: int) -> dict:
                 ],
             }
         ],
-        "partialFingerprints": {"portcullisFinding": path.id},
+        "partialFingerprints": {"pipewardFinding": path.id},
         "properties": {
             "attack_path_id": path.id,
             "security-severity": _SECURITY_SEVERITY[path.severity],
@@ -150,7 +150,7 @@ def emit_sarif(report: Report) -> str:
                         ),
                     }
                 ],
-                "partialFingerprints": {"portcullisFinding": f.fingerprint},
+                "partialFingerprints": {"pipewardFinding": f.fingerprint},
                 "properties": {
                     "rule_family": f.rule_id,
                     "kind": f.kind,

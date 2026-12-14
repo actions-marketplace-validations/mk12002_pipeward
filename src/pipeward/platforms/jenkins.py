@@ -1,6 +1,6 @@
 """Jenkins parser: ``Jenkinsfile`` → normalized Pipeline (best-effort).
 
-Groovy is not cleanly parseable without executing it, which Portcullis will
+Groovy is not cleanly parseable without executing it, which Pipeward will
 never do. This parser does a pragmatic *structural* extraction — stages,
 ``sh`` steps with their Groovy quoting style, agent images, and credentials
 bindings — and marks the pipeline ``fidelity="best-effort"`` so rules cap
@@ -12,8 +12,8 @@ from __future__ import annotations
 import posixpath
 import re
 
-from portcullis.core.models import ImageRef, IncludeRef, Job, Pipeline, Step, Trigger
-from portcullis.platforms.base import ParseError, Platform
+from pipeward.core.models import ImageRef, IncludeRef, Job, Pipeline, Step, Trigger
+from pipeward.platforms.base import ParseError, Platform
 
 STAGE_RE = re.compile(r"""\bstage\s*\(\s*['"]([^'"]+)['"]\s*\)""")
 SH_START_RE = re.compile(r"""\b(sh|bat|powershell)\s*\(?\s*(?:script\s*:\s*)?('{3}|"{3}|'|")""")

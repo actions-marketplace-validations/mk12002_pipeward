@@ -55,7 +55,7 @@ finding stands on its own.
 
 On GitHub (`pull_request`) and Azure (PR validation builds), a pull request
 from a fork runs with **no secrets and a read-only token**. When the only
-entry to a job is such a non-privileged trigger, Portcullis keeps only the
+entry to a job is such a non-privileged trigger, Pipeward keeps only the
 `runner` capability. An injection there can still take over a self-hosted
 runner, but it cannot steal secrets. Same-repository pull requests do get
 secrets, but their authors already have write access.

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from conftest import by_kind, line_of, scan_fixture
 
-from portcullis.core.models import Confidence, Priority, Severity
+from pipeward.core.models import Confidence, Priority, Severity
 
 CI = ".gitlab-ci.yml"
 

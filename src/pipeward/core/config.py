@@ -1,4 +1,4 @@
-"""Project configuration: ``.portcullis.yml`` at the scan root (or ``--config``).
+"""Project configuration: ``.pipeward.yml`` at the scan root (or ``--config``).
 
 Every key is optional; command-line flags override file values::
 
@@ -8,9 +8,9 @@ Every key is optional; command-line flags override file values::
     platforms: [github, gitlab]
     trusted-actions: [my-org/]           # treated as first-party for pinning
     fail-on: P1
-    baseline: .portcullis-baseline.json
+    baseline: .pipeward-baseline.json
     format: [sarif, md]
-    out: ./portcullis-report
+    out: ./pipeward-report
 
 Unknown keys are an error (a typo must never silently disable a policy).
 """
@@ -21,9 +21,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from portcullis.platforms.base import ParseError, load_yaml
+from pipeward.platforms.base import ParseError, load_yaml
 
-CONFIG_NAMES = (".portcullis.yml", ".portcullis.yaml")
+CONFIG_NAMES = (".pipeward.yml", ".pipeward.yaml")
 KNOWN_KEYS = {
     "exclude",
     "disable",

@@ -1,8 +1,8 @@
-site_name: Portcullis
+site_name: Pipeward
 site_description: Static security analyzer for CI/CD pipelines (GitHub Actions, GitLab CI, Jenkins, Azure Pipelines, Forgejo/Gitea) with attack-path analysis
-site_url: https://mk12002.github.io/Portcullis/
-repo_url: https://github.com/mk12002/Portcullis
-repo_name: mk12002/Portcullis
+site_url: https://mk12002.github.io/pipeward/
+repo_url: https://github.com/mk12002/pipeward
+repo_name: mk12002/pipeward
 copyright: Apache-2.0
 
 theme:
@@ -70,5 +70,5 @@ nav:
       - Roadmap: research-notes/roadmap.md
   # CONTRIBUTING.md and CHANGELOG.md live at the repo root (GitHub convention),
   # outside docs_dir, so the site links to them on GitHub.
-  - Contributing: https://github.com/mk12002/Portcullis/blob/main/CONTRIBUTING.md
-  - Changelog: https://github.com/mk12002/Portcullis/blob/main/CHANGELOG.md
+  - Contributing: https://github.com/mk12002/pipeward/blob/main/CONTRIBUTING.md
+  - Changelog: https://github.com/mk12002/pipeward/blob/main/CHANGELOG.md

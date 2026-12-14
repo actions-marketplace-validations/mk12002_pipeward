@@ -2,9 +2,29 @@
 
 ## 0.2.0 — unreleased
 
-The release that turns Portcullis from a ranked scanner into a full
+The release that turns Pipeward from a ranked scanner into a full
 pipeline-security platform: five CI systems, cross-file taint, attack paths,
 and the tooling to adopt it on real repositories.
+
+### Renamed: Portcullis → Pipeward
+The project was called **Portcullis** up to 0.1.0. That name is taken on PyPI
+by an unrelated project and used by 170+ other repositories, including a
+Docker Inc. credential-redaction library in the same space, so 0.2.0 ships
+under a unique, short name:
+
+| | 0.1.0 | 0.2.0 |
+|---|---|---|
+| Install | `pip install portcullis-scanner` | `pip install pipeward` |
+| Command | `portcullis scan .` | `pipeward scan .` (or `python -m pipeward`) |
+| Python package | `import portcullis` | `import pipeward` |
+| Config file | `.portcullis.yml` | `.pipeward.yml` |
+| Suppression | `# portcullis: ignore[...]` | `# pipeward: ignore[...]` |
+| Report directory | `./portcullis-report` | `./pipeward-report` |
+| GitHub Action | `mk12002/Portcullis` | `mk12002/pipeward` |
+| pre-commit hook id | `portcullis` | `pipeward` |
+| GitLab template | `portcullis.gitlab-ci.yml`, `PORTCULLIS_FAIL_ON` | `pipeward.gitlab-ci.yml`, `PIPEWARD_FAIL_ON` |
+
+Rename these in existing configuration when upgrading.
 
 ### Breaking changes
 - **SARIF `ruleId` is now the check kind** (`pwn-request`), not the rule
@@ -62,7 +82,7 @@ and the tooling to adopt it on real repositories.
 - Every check has a catalog entry with OWASP CI/CD and CWE mappings.
 
 ### Adoption
-- **`.portcullis.yml`** with `exclude`, `disable`, `platforms`,
+- **`.pipeward.yml`** with `exclude`, `disable`, `platforms`,
   `trusted-actions`, `fail-on`, `baseline`, `format`, `out`. Unknown keys are
   errors.
 - `--exclude`, `--disable` (rule or check), `--config` / `--no-config`.
@@ -71,10 +91,10 @@ and the tooling to adopt it on real repositories.
   `partialFingerprints`.
 - Inline suppressions accept check kinds (`ignore[pwn-request]`) as well as
   rule ids.
-- **`portcullis fix`**: verified autofix for `credential-persistence`,
+- **`pipeward fix`**: verified autofix for `credential-persistence`,
   `expression-injection`, and with `--unsafe` also `missing-permissions`.
   `--write` applies the fixes and `--check` gates CI.
-- **`portcullis explain <check|rule>`**, `rules list --checks`,
+- **`pipeward explain <check|rule>`**, `rules list --checks`,
   `--version`.
 - `--fail-on-attack-path`.
 
@@ -98,9 +118,23 @@ and the tooling to adopt it on real repositories.
 - `issue_comment` workflows checking out `refs/pull/N/head` were not detected
   as `pwn-request`.
 - All workflow actions were updated to current SHA pins.
+- `fix --write` rewrote every line ending of a
+  CRLF file to LF; the file's line endings and final newline are now kept.
+- Action references are case-insensitive on GitHub, but `Actions/Checkout`
+  was not recognized as `actions/checkout` (missed pwn-requests, cache and
+  publish steps). Names are now normalized.
+- An `--exclude` / `exclude:` pattern starting with `./.` (e.g.
+  `./.github/**`) lost its leading dot and excluded nothing.
+- GitLab: `only: {refs: [merge_requests]}` and jobs with unconditional
+  rules under a workflow-level MR rule were not treated as MR-reachable.
+- `docker/build-push-action` without `push: true` and `changesets/action`
+  without `publish:` were counted as publish steps.
+- A config-file `out:` was resolved against the working directory; it is now
+  relative to the config file, like `baseline:`.
 
 ### Quality
-- 337 tests, 96% coverage. CI enforces a 90% coverage floor, tests on
+- 382 tests (unit, plus end-to-end tests that drive the CLI, the Action
+  script, the pre-commit hook and the GitLab template), 98% coverage. CI enforces a 90% coverage floor, tests on
   Windows, smoke-tests the Action, and requires a 100/100 self-scan.
 - Validated on 163 real pipeline files from 11 projects (see
   `docs/benchmarks/evaluation.md`).
@@ -108,18 +142,18 @@ and the tooling to adopt it on real repositories.
 ### Packaging and product hardening (since 0.1.0)
 
 #### Packaging
-- **`src/` layout** (`src/portcullis/`) — the standard package layout that
+- **`src/` layout** (`src/pipeward/`) — the standard package layout that
   prevents accidental imports of the working tree instead of the installed
   package. `pip install .` / `pip install -e .` unchanged for users.
 - Ships **type information** (`py.typed`, PEP 561) so downstream `mypy` sees the
   API. Verified `python -m build` produces a valid sdist + wheel that pass
-  `twine check`, and a clean-venv wheel install exposes the `portcullis` command
+  `twine check`, and a clean-venv wheel install exposes the `pipeward` command
   with **only `ruamel.yaml`** as a runtime dependency.
 - Added `requirements.txt` / `requirements-dev.txt` (mirroring pyproject),
   richer `[project.urls]`, and a `docs` extra (`mkdocs-material`).
 
 #### Observability
-- **Logging** (`portcullis.logging_config`): stderr, silent by default,
+- **Logging** (`pipeward.logging_config`): stderr, silent by default,
   `-v`/`-vv` for INFO/DEBUG. As a library it never configures the host app's
   logging. Console summary made ASCII-safe for legacy Windows terminals.
 
@@ -130,7 +164,7 @@ and the tooling to adopt it on real repositories.
   and deployable to GitHub Pages via a workflow.
 - `SECURITY.md`, `CODE_OF_CONDUCT.md`, `CITATION.cff`, GitHub issue/PR templates,
   Dependabot (pip + actions), and CI/CodeQL/release/docs workflows — all
-  SHA-pinned and least-privilege, so they pass Portcullis's own dogfood scan.
+  SHA-pinned and least-privilege, so they pass Pipeward's own dogfood scan.
 - `docs/BENCHMARKS` — measured throughput (~360 files/s synthetic; 66 real files
   in ~1.4 s, zero crashes).
 
@@ -174,10 +208,10 @@ Initial release.
 actionlint, and the ARGUS paper — see docs/benchmarks/comparison.md.)
 
 ### Interface
-- `portcullis scan` with `--format json|html|sarif|md|all`, `--out`,
+- `pipeward scan` with `--format json|html|sarif|md|all`, `--out`,
   `--fail-on P0..P3` exit-code gate, `--platforms`, `--trusted-actions`,
-  `--quiet`; `portcullis rules list`; `portcullis version`.
-- Inline suppressions: `# portcullis: ignore` / `# portcullis: ignore[R2,R5]`
+  `--quiet`; `pipeward rules list`; `pipeward version`.
+- Inline suppressions: `# pipeward: ignore` / `# pipeward: ignore[R2,R5]`
   (trailing or line-above; `//` for Jenkinsfiles), reported in every output.
 - Deterministic output in all four formats (timestamp excepted).
 
@@ -193,7 +227,7 @@ fastapi, requests, actions/runner, gitlab-runner, jenkinsci/pipeline-examples,
   `name`, `platforms`, URLs, refs…) plus rejection of path/list/URL-shaped
   values eliminated 9 false positives with no loss of genuine detections.
 - Verified head-to-head vs zizmor 1.27.0: directional agreement on repo health,
-  and Portcullis scanned the GitLab/Jenkins files zizmor cannot.
+  and Pipeward scanned the GitLab/Jenkins files zizmor cannot.
 
 ### Security hardening (the parser processes untrusted repos)
 A self-security-review found and fixed a real denial-of-service, plus added
@@ -217,7 +251,7 @@ defense-in-depth. All covered by `tests/test_security.py`:
   determinism-under-shuffle, per-platform known-answer fixtures, emitter
   byte-determinism, secret redaction (verified on real data: 0 leaks), CLI exit
   codes, edge cases, automated inertness guard, and a dogfood test asserting
-  Portcullis's own CI passes its own scan at 100/100. Every rule `kind` the
+  Pipeward's own CI passes its own scan at 100/100. Every rule `kind` the
   engine can emit has an explicit test.
 - **SARIF output is validated against the official SARIF 2.1.0 JSON schema** in
   the test suite (`tests/test_sarif_schema.py`, schema vendored at

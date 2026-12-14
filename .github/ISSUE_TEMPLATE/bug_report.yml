@@ -5,14 +5,14 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting! For **security vulnerabilities in Portcullis itself**,
+        Thanks for reporting! For **security vulnerabilities in Pipeward itself**,
         do not use this form — follow [SECURITY.md](../blob/main/SECURITY.md).
   - type: input
     id: version
     attributes:
-      label: Portcullis version
-      description: Output of `portcullis version`
-      placeholder: portcullis 0.1.0
+      label: Pipeward version
+      description: Output of `pipeward version`
+      placeholder: pipeward 0.1.0
     validations:
       required: true
   - type: dropdown

@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from portcullis.core.engine import scan
-from portcullis.core.models import Finding, Report, ScanConfig
+from pipeward.core.engine import scan
+from pipeward.core.models import Finding, Report, ScanConfig
 
 FIXTURES = Path(__file__).parent / "fixtures"
 FIXED_NOW = "2026-01-01T00:00:00+00:00"

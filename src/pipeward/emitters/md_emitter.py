@@ -7,7 +7,7 @@ sections. Deterministic like every other emitter.
 
 from __future__ import annotations
 
-from portcullis.core.models import Report
+from pipeward.core.models import Report
 
 _MAX_TABLE_ROWS = 30
 
@@ -19,7 +19,7 @@ def _cell(value: object) -> str:
 def emit_markdown(report: Report) -> str:
     counts = report.priority_counts
     lines: list[str] = []
-    lines.append("## 🛡️ Portcullis — pipeline security report")
+    lines.append("## 🛡️ Pipeward — pipeline security report")
     lines.append("")
     lines.append(
         f"**Score: {report.score}/100 (grade {report.grade or '—'})** · "
@@ -30,7 +30,7 @@ def emit_markdown(report: Report) -> str:
     lines.append("")
     lines.append(
         f"<sub>target `{_cell(report.target)}` · generated {report.generated_at} · "
-        f"portcullis v{report.version} · {report.score_formula}</sub>"
+        f"pipeward v{report.version} · {report.score_formula}</sub>"
     )
     lines.append("")
 
@@ -98,7 +98,7 @@ def emit_markdown(report: Report) -> str:
         lines.append("")
         lines.append(
             f"<sub>{len(report.suppressed)} finding(s) suppressed by inline "
-            "`portcullis: ignore` comments.</sub>"
+            "`pipeward: ignore` comments.</sub>"
         )
     if report.skipped:
         lines.append("")

@@ -7,8 +7,8 @@ import json
 import pytest
 from conftest import FIXTURES, write_tree
 
-from portcullis.cli import main
-from portcullis.fix import fix_text
+from pipeward.cli import main
+from pipeward.fix import fix_text
 
 VULN = (
     "on: pull_request_target\npermissions: {}\njobs:\n  t:\n    runs-on: ubuntu-latest\n"
@@ -60,18 +60,18 @@ def test_config_file_drives_scan_and_errors(tmp_path, capsys):
         tmp_path,
         {
             ".github/workflows/a.yml": VULN,
-            ".portcullis.yml": "fail-on: P0\nformat: md\nout: rep\n",
+            ".pipeward.yml": "fail-on: P0\nformat: md\nout: rep\n",
         },
     )
     code, _, err = run(["scan", str(tmp_path)], capsys)
     assert code == 1 and "gate:" in err
     # a config-file `out:` is relative to the config file, like `baseline:`
     assert (tmp_path / "rep" / "report.md").is_file()
-    (tmp_path / ".portcullis.yml").write_text(
+    (tmp_path / ".pipeward.yml").write_text(
         "exclude: ['.github/**']\nfail-on: P0\n", encoding="utf-8"
     )
     assert run(["scan", str(tmp_path), "--format", "none"], capsys)[0] == 0
-    (tmp_path / ".portcullis.yml").write_text("bogus: 1\n", encoding="utf-8")
+    (tmp_path / ".pipeward.yml").write_text("bogus: 1\n", encoding="utf-8")
     code, _, err = run(["scan", str(tmp_path), "--format", "none"], capsys)
     assert code == 2 and "unknown key" in err
     assert run(["scan", str(tmp_path), "--format", "none", "--no-config"], capsys)[0] == 0
@@ -126,7 +126,7 @@ def test_baseline_from_config_is_relative_to_config(tmp_path, capsys):
         ["scan", str(tmp_path), "--format", "none", "--write-baseline", str(tmp_path / "b.json")],
         capsys,
     )
-    (tmp_path / ".portcullis.yml").write_text("baseline: b.json\nfail-on: P3\n", encoding="utf-8")
+    (tmp_path / ".pipeward.yml").write_text("baseline: b.json\nfail-on: P3\n", encoding="utf-8")
     assert run(["scan", str(tmp_path), "--format", "none"], capsys)[0] == 0
 
 
@@ -137,7 +137,7 @@ def test_explain(capsys):
     assert code == 0 and "unsound-contains" in out
     assert run(["explain", "nope"], capsys)[0] == 2
     code, out, _ = run(["explain", "credential-persistence"], capsys)
-    assert "portcullis fix (safe)" in out
+    assert "pipeward fix (safe)" in out
 
 
 def test_rules_list_checks(capsys):
@@ -148,7 +148,7 @@ def test_rules_list_checks(capsys):
 def test_version_flag(capsys):
     with pytest.raises(SystemExit):
         main(["--version"])
-    assert "portcullis 0.2.0" in capsys.readouterr().out
+    assert "pipeward 0.2.0" in capsys.readouterr().out
 
 
 # -- fix -----------------------------------------------------------------------------------
@@ -221,7 +221,7 @@ def test_explain_is_console_safe(monkeypatch, capsys):
 
     buf = io.TextIOWrapper(io.BytesIO(), encoding="ascii", errors="strict")
     monkeypatch.setattr("sys.stdout", buf)
-    from portcullis.cli import main
+    from pipeward.cli import main
 
     assert main(["explain", "pwn-request"]) == 0
     assert main(["rules", "list", "--checks"]) == 0
@@ -249,7 +249,7 @@ def test_fixed_output_is_valid_and_quieter(tmp_path, capsys):
 
 
 def test_fix_skips_oversized_files(tmp_path, monkeypatch):
-    import portcullis.fix as fixmod
+    import pipeward.fix as fixmod
 
     write_tree(tmp_path, {".github/workflows/a.yml": FIXABLE})
     monkeypatch.setattr(fixmod, "MAX_FILE_BYTES", 10)

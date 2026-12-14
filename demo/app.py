@@ -1,7 +1,7 @@
-"""Portcullis — "Try it in your browser" demo (Gradio / Hugging Face Space).
+"""Pipeward — "Try it in your browser" demo (Gradio / Hugging Face Space).
 
 Paste a CI/CD pipeline definition, pick the platform (or let it auto-detect),
-and get Portcullis's findings, score, and the self-contained HTML report — the
+and get Pipeward's findings, score, and the self-contained HTML report — the
 exact same engine the CLI uses, running fully offline and statically.
 
 Deploy: create a Hugging Face Space (SDK: Gradio) and push this folder. HF runs
@@ -14,10 +14,10 @@ import html as _html
 import tempfile
 from pathlib import Path
 
-from portcullis import __version__
-from portcullis.core.engine import scan
-from portcullis.core.models import ScanConfig
-from portcullis.emitters import emit_html
+from pipeward import __version__
+from pipeward.core.engine import scan
+from pipeward.core.models import ScanConfig
+from pipeward.emitters import emit_html
 
 # Where to write the pasted text so the engine's file-discovery matches it.
 PLATFORM_PATHS = {
@@ -122,9 +122,9 @@ def _build_ui():  # pragma: no cover - UI wiring, exercised by launching the app
         )
         return _render_markdown(summary), iframe
 
-    with gr.Blocks(title="Portcullis — CI/CD pipeline security scanner") as demo:
+    with gr.Blocks(title="Pipeward — CI/CD pipeline security scanner") as demo:
         gr.Markdown(
-            f"# 🏰 Portcullis\n"
+            f"# 🛡️ Pipeward\n"
             f"Static security scanner for CI/CD pipelines (GitHub Actions · GitLab CI · "
             f"Jenkins). Paste a pipeline, get prioritized findings. Runs offline; never "
             f"executes your pipeline. `v{__version__}`"
@@ -143,7 +143,7 @@ def _build_ui():  # pragma: no cover - UI wiring, exercised by launching the app
         out_html = gr.HTML(label="Full report")
         btn.click(run, inputs=[inp, plat], outputs=[out_md, out_html])
         gr.Markdown(
-            "Source & docs: [github.com/mk12002/Portcullis](https://github.com/mk12002/Portcullis)"
+            "Source & docs: [github.com/mk12002/pipeward](https://github.com/mk12002/pipeward)"
         )
     return demo
 

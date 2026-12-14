@@ -1,4 +1,4 @@
-<!-- Thanks for contributing to Portcullis! -->
+<!-- Thanks for contributing to Pipeward! -->
 
 ## What does this PR do?
 
@@ -17,7 +17,7 @@
 
 - [ ] `pytest` passes locally (and new behavior has a test)
 - [ ] `ruff check .` and `ruff format --check .` pass
-- [ ] `mypy src/portcullis` passes
+- [ ] `mypy src/pipeward` passes
 - [ ] Every new rule `kind` has an explicit test (`test_rule_coverage_gaps.py` pattern)
 - [ ] If a rule changed what fires or how it's scored, I updated `CHANGELOG.md`
 - [ ] New/changed fixtures obey the **inert-fixture law** (echo payloads, `example.com`, fake secrets) and pass `test_inertness.py`

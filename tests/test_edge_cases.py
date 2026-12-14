@@ -5,9 +5,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from portcullis.core.engine import scan
-from portcullis.core.models import ScanConfig
-from portcullis.platforms.github_actions import GitHubActionsPlatform
+from pipeward.core.engine import scan
+from pipeward.core.models import ScanConfig
+from pipeward.platforms.github_actions import GitHubActionsPlatform
 
 
 def _scan_tree(tmp_path: Path, rel: str, content: str | bytes):

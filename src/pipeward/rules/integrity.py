@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 
-from portcullis.core.models import (
+from pipeward.core.models import (
     Confidence,
     Finding,
     Pipeline,
@@ -18,8 +18,8 @@ from portcullis.core.models import (
     ScanConfig,
     Severity,
 )
-from portcullis.platforms.github_actions import publishes, uses_cache
-from portcullis.rules.common import capped_confidence
+from pipeward.platforms.github_actions import publishes, uses_cache
+from pipeward.rules.common import capped_confidence
 
 RULES = [
     RuleMeta(

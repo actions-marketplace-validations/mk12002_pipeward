@@ -1,12 +1,12 @@
-# PORTCULLIS — Detailed Phased Execution Plan
+# PIPEWARD — Detailed Phased Execution Plan
 
-*A complete, phase-by-phase build plan for the Portcullis CI/CD pipeline security analyzer. Every phase has objectives, concrete tasks, deliverables, an acceptance gate, and its risks. Appendices carry the hard detail (rule catalog, scoring truth table, untrusted-source list, output schemas, test matrix, CI). Do not advance past a phase until its gate passes.*
+*A complete, phase-by-phase build plan for the Pipeward CI/CD pipeline security analyzer. Every phase has objectives, concrete tasks, deliverables, an acceptance gate, and its risks. Appendices carry the hard detail (rule catalog, scoring truth table, untrusted-source list, output schemas, test matrix, CI). Do not advance past a phase until its gate passes.*
 
 ---
 
 ## 0. How To Use This Plan
 
-**Dual execution modes.** Hand Fable one phase at a time for control (recommended first build), or hand it `PORTCULLIS_BUILD_SPEC.md` for a single one-shot run reviewed against the gates afterward.
+**Dual execution modes.** Hand Fable one phase at a time for control (recommended first build), or hand it `PIPEWARD_BUILD_SPEC.md` for a single one-shot run reviewed against the gates afterward.
 
 **You own the gates.** A gate is a hard stop; criteria must be demonstrably true before advancing. A failed gate returns you inside the current phase.
 
@@ -18,7 +18,7 @@
 
 ## Guiding Principles (apply in every phase)
 
-1. **Context is the core insight.** A `curl|bash` step on a push trigger is hygiene; the same step in a job reachable from `pull_request_target` checking out PR code is a compromise. Trigger-context escalation — not per-line linting — is what makes Portcullis more than a YAML linter.
+1. **Context is the core insight.** A `curl|bash` step on a push trigger is hygiene; the same step in a job reachable from `pull_request_target` checking out PR code is a compromise. Trigger-context escalation — not per-line linting — is what makes Pipeward more than a YAML linter.
 2. **Calibration over noise.** Pipeline scanners that flood PRs with false HIGHs get disabled. Confidence marking and reachability-aware escalation keep signal high.
 3. **Static only, offline only, never execute.** Parse YAML/pipeline structures; never run them; never resolve action versions over the network.
 4. **Every finding traceable** to a file:line + YAML key path.
@@ -34,14 +34,14 @@
 
 **Tasks**
 - Repo + **Apache-2.0** license.
-- `pyproject.toml`: Python `>=3.11`, entry point `portcullis = "portcullis.cli:main"`.
+- `pyproject.toml`: Python `>=3.11`, entry point `pipeward = "pipeward.cli:main"`.
 - **YAML parser decision:** choose `ruamel.yaml` (preserves line numbers — the evidence model depends on file:line accuracy) over `PyYAML`, or justify otherwise. This is the one meaningful dependency; document why.
 - Dependency philosophy: stdlib-first otherwise; every dep justified in README (a security tool's own tree is attack surface).
 - Full directory skeleton (empty modules + docstrings) per the build-spec architecture.
 - Dev tooling: `black`, `ruff`, `mypy`, `pytest`, coverage.
 - `VISION.md`: what it is, who it's for (platform/security engineers gating pipelines, teams hardening CI post-incident), **non-goals** (not a general YAML linter, not a SAST-for-app-code tool, not a secrets scanner for the whole repo — it targets *pipeline* security specifically).
 
-**Gate 0:** `pip install -e .` works; `portcullis version` prints; `pytest` runs clean (zero tests); linter + type-checker pass; license + VISION committed.
+**Gate 0:** `pip install -e .` works; `pipeward version` prints; `pytest` runs clean (zero tests); linter + type-checker pass; license + VISION committed.
 
 **Risks:** wrong YAML parser choice losing line numbers (mitigate: verify line-number preservation in a spike before Phase 1); dependency bloat (mitigate: stdlib default).
 
@@ -98,10 +98,10 @@
   - `integrity.py` (curl|bash, unverified downloads)
 - `core/engine.py` (minimal): discover → GitHub parser → rules → risk → Report.
 - `emitters/json_emitter.py` (minimal, deterministic).
-- `cli.py` (minimal): `portcullis scan <path> --format json`.
+- `cli.py` (minimal): `pipeward scan <path> --format json`.
 - **GitHub fixture** (`tests/fixtures/github/`), inert-but-vulnerable: a `pull_request_target` job that checks out PR head and echoes an injected title (inert), a third-party action pinned `@v3`, `permissions: write-all`, a `curl|bash` step, and known-answer comments.
 
-**Gate 2 (critical):** `portcullis scan tests/fixtures/github --format json` finds exactly the known issues at correct confidence/severity, **the injection inside `pull_request_target` escalates to CRITICAL** while an identical pattern on `push` does not, and JSON is valid + deterministic across two runs. Pipeline proven → fan-out safe.
+**Gate 2 (critical):** `pipeward scan tests/fixtures/github --format json` finds exactly the known issues at correct confidence/severity, **the injection inside `pull_request_target` escalates to CRITICAL** while an identical pattern on `push` does not, and JSON is valid + deterministic across two runs. Pipeline proven → fan-out safe.
 
 **Risks:** matrix jobs / reusable workflows complicating parsing (fixture must include a matrix job); escalation not wired through to rules (that's exactly what Gate 2 checks).
 
@@ -140,12 +140,12 @@ Each ships an inert-but-vulnerable fixture + a test asserting exact firings, reu
 
 ## Phase 5 — Orchestration, CLI, CI Gating
 
-**Objective:** finish the CLI contract; make Portcullis CI-ready.
+**Objective:** finish the CLI contract; make Pipeward CI-ready.
 
 **Tasks (full CLI in Appendix F):**
 - Flags: `--format`, `--out`, `--fail-on`, `--platforms`, `--trusted-actions` (repeatable, mark prefixes first-party), `--quiet`.
 - `--fail-on P0..P3`: exit non-zero at/above threshold — the merge gate.
-- `portcullis rules list`: print every rule + FP note.
+- `pipeward rules list`: print every rule + FP note.
 - Robustness: unparseable workflow → warn + LOW finding, continue; never crash a scan on one bad file.
 - Auto-discovery of all three platforms' files; respect `.gitignore`.
 
@@ -179,11 +179,11 @@ Each ships an inert-but-vulnerable fixture + a test asserting exact firings, reu
 
 **Tasks**
 - Finalize `pyproject.toml`; verify clean fresh-venv install.
-- GitHub Actions: matrix over Python versions → install → `ruff` → `mypy` → `pytest` + coverage → **dogfood**: Portcullis scans its own fixtures asserting expected exit codes (the CRITICAL fixture trips `--fail-on P0`). Bonus irony/credibility: Portcullis's own CI is a clean, SHA-pinned, least-privilege workflow — it passes its own scan.
+- GitHub Actions: matrix over Python versions → install → `ruff` → `mypy` → `pytest` + coverage → **dogfood**: Pipeward scans its own fixtures asserting expected exit codes (the CRITICAL fixture trips `--fail-on P0`). Bonus irony/credibility: Pipeward's own CI is a clean, SHA-pinned, least-privilege workflow — it passes its own scan.
 - Release workflow (tag → build → optional PyPI). Tagged GitHub release suffices for v1.
-- A copy-paste "Portcullis as a CI gate" snippet.
+- A copy-paste "Pipeward as a CI gate" snippet.
 
-**Gate 7:** CI green on clean checkout; fresh-venv install works; tagged release; the gate snippet works pasted; **Portcullis's own workflows pass Portcullis** (dogfooding credibility).
+**Gate 7:** CI green on clean checkout; fresh-venv install works; tagged release; the gate snippet works pasted; **Pipeward's own workflows pass Pipeward** (dogfooding credibility).
 
 **Risks:** environment-specific install bugs (mitigate: fresh-venv test); CI not actually running the tool (mitigate: dogfood mandatory).
 
@@ -196,7 +196,7 @@ Each ships an inert-but-vulnerable fixture + a test asserting exact firings, reu
 **Tasks**
 - `README.md`: the CI/CD threat in three sentences; install; quickstart; sample-report walkthrough; extension pointer; explicit **Limitations** (static reachability is approximate; Jenkins/Groovy parse is best-effort; reusable workflows followed shallowly; high-entropy secret detection has FPs; clean scan = evidence, not proof).
 - `CONTRIBUTING.md`: add a platform via `base.Platform`; add a rule against the normalized model; the inert-fixture policy as a hard rule.
-- `THREAT_MODEL.md` for Portcullis itself: parses untrusted pipeline files → never executes, no network, redacts secrets.
+- `THREAT_MODEL.md` for Pipeward itself: parses untrusted pipeline files → never executes, no network, redacts secrets.
 - Docstrings on every public function; rule catalog commented with FP rationale; Apache-2.0.
 
 **Gate 8:** a newcomer installs, runs, interprets a report from the README alone; a contributor adds a trivial rule from CONTRIBUTING alone; Limitations honest and present.
@@ -211,11 +211,11 @@ Each ships an inert-but-vulnerable fixture + a test asserting exact firings, reu
 
 **Tasks**
 - Run on several well-known public repos; capture honest results (pinning/permissions findings are common and legitimate to show — they're hygiene, not zero-days). **If you find a genuinely exploitable pwn-request in a real project: coordinate disclosure privately; never publish a working exploit or name-and-shame unverified.** Hard rule.
-- Launch post (LinkedIn + longer README/blog): the pipeline-security problem, what Portcullis catches that YAML linters don't (the trigger-context reasoning), a real sample report, honest limitations. Proof-of-work over proclamation; acknowledge prior art (existing pipeline-security tools) and position on the normalized-model + injection-reachability angle.
+- Launch post (LinkedIn + longer README/blog): the pipeline-security problem, what Pipeward catches that YAML linters don't (the trigger-context reasoning), a real sample report, honest limitations. Proof-of-work over proclamation; acknowledge prior art (existing pipeline-security tools) and position on the normalized-model + injection-reachability angle.
 - Tagged v0.1.0 + changelog; optional 90-second demo GIF.
 - File good-first-issues (add platform X, add rule Y).
 
-**Gate 9:** public, installable, documented; launch post links a reproducible run; ≥1 good-first-issue filed; Portcullis's own repo passes Portcullis.
+**Gate 9:** public, installable, documented; launch post links a reproducible run; ≥1 good-first-issue filed; Pipeward's own repo passes Pipeward.
 
 **Risks:** irresponsible disclosure (mitigate: coordinated disclosure, no exploit/naming); overclaiming novelty (mitigate: acknowledge prior art honestly).
 
@@ -228,7 +228,7 @@ Each ships an inert-but-vulnerable fixture + a test asserting exact firings, reu
 - **More platforms:** CircleCI, Azure Pipelines, Buildkite — each a clean `Platform` addition to the normalized model.
 - **Auto-fix suggestions:** emit the corrected YAML (route injection through `env:`, pin to SHA) as a diff.
 - **VEX-style suppression:** accept-and-annotate specific findings so CI stays intentionally green.
-- **Pairing:** a combined report across Portcullis + Stowaway + Lattice — the supply-chain-to-crypto portfolio thesis made literal.
+- **Pairing:** a combined report across Pipeward + Stowaway + Lattice — the supply-chain-to-crypto portfolio thesis made literal.
 
 Each item = its own mini-cycle against the existing spine.
 
@@ -251,14 +251,14 @@ Each item = its own mini-cycle against the existing spine.
 
 ## Master Definition of Done (v1)
 
-- [ ] Clean-venv `pip install` → `portcullis scan <repo>` produces JSON + HTML + SARIF.
+- [ ] Clean-venv `pip install` → `pipeward scan <repo>` produces JSON + HTML + SARIF.
 - [ ] All three platforms + all six rules pass fixture tests; trigger-context escalation fires.
 - [ ] Risk truth table + taint tests 100% green.
 - [ ] Deterministic output across runs in all formats.
 - [ ] `--fail-on` gates correctly; malformed input never crashes.
 - [ ] Inertness guard passes; no functional exploit or real secret in the repo; secrets redacted in output.
 - [ ] No network calls at scan time; no fabricated intel; no unverified real-repo accusations.
-- [ ] CI green, dogfoods Portcullis on its own fixtures, and Portcullis's own workflows pass Portcullis.
+- [ ] CI green, dogfoods Pipeward on its own fixtures, and Pipeward's own workflows pass Pipeward.
 - [ ] README (honest Limitations), CONTRIBUTING (inert-fixture rule), THREAT_MODEL complete.
 - [ ] Public tagged release + launch post linking a reproducible run.
 
@@ -341,15 +341,15 @@ Single file, inline CSS, no external requests.
 # Appendix F — CLI Reference
 
 ```
-portcullis scan <path>
+pipeward scan <path>
     --format {json,html,sarif,all}   default: html
-    --out DIR                        default: ./portcullis-report
+    --out DIR                        default: ./pipeward-report
     --fail-on {P0,P1,P2,P3}          exit nonzero if findings >= threshold
     --platforms LIST                 e.g. github,gitlab,jenkins
     --trusted-actions PREFIX         repeatable; treat as first-party (lower pinning urgency)
     --quiet
-portcullis rules list                print rule catalog + FP notes
-portcullis version
+pipeward rules list                print rule catalog + FP notes
+pipeward version
 ```
 Auto-discovers `.github/workflows/*.y*ml`, `.gitlab-ci.yml`, `Jenkinsfile`. Respects `.gitignore`. Unparseable file → warn + LOW finding, continue.
 
@@ -369,7 +369,7 @@ Auto-discovers `.github/workflows/*.y*ml`, `.gitlab-ci.yml`, `Jenkinsfile`. Resp
 | Edge cases | empty/matrix/reusable/anchors/non-UTF-8/multi-doc/no-steps |
 | **Inertness guard** | no functional exploit or real secret in any fixture |
 | CLI | `--fail-on` exit codes; `--platforms`/`--trusted-actions` filtering; malformed resilience |
-| Dogfood (CI) | Portcullis scans own fixtures; own workflows pass Portcullis |
+| Dogfood (CI) | Pipeward scans own fixtures; own workflows pass Pipeward |
 
 ---
 
@@ -379,7 +379,7 @@ Auto-discovers `.github/workflows/*.y*ml`, `.gitlab-ci.yml`, `Jenkinsfile`. Resp
 name: ci
 on: [push, pull_request]
 permissions:
-  contents: read            # least privilege — Portcullis passes its own R4
+  contents: read            # least privilege — Pipeward passes its own R4
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -391,14 +391,14 @@ jobs:
         with: { python-version: "${{ matrix.python }}" }
       - run: pip install -e ".[dev]"
       - run: ruff check .
-      - run: mypy portcullis
-      - run: pytest --cov=portcullis --cov-report=term-missing
+      - run: mypy pipeward
+      - run: pytest --cov=pipeward --cov-report=term-missing
       # dogfood: the CRITICAL github fixture must trip the gate
-      - run: portcullis scan tests/fixtures/github --fail-on P0 || test $? -eq 1
+      - run: pipeward scan tests/fixtures/github --fail-on P0 || test $? -eq 1
 ```
 
-The workflow is written to **pass Portcullis's own rules** (SHA-pinned actions, least-privilege permissions) — the dogfooding is both a functional test and a credibility signal.
+The workflow is written to **pass Pipeward's own rules** (SHA-pinned actions, least-privilege permissions) — the dogfooding is both a functional test and a credibility signal.
 
 ---
 
-*Build the normalized model and the risk truth table with disproportionate care, prove the pipeline on GitHub Actions, then fan out to GitLab and Jenkins against the same model. Every gate is a real stop. The inert-fixture law is absolute. Trigger-context reasoning — not per-line linting — is what makes Portcullis worth building.*
+*Build the normalized model and the risk truth table with disproportionate care, prove the pipeline on GitHub Actions, then fan out to GitLab and Jenkins against the same model. Every gate is a real stop. The inert-fixture law is absolute. Trigger-context reasoning — not per-line linting — is what makes Pipeward worth building.*

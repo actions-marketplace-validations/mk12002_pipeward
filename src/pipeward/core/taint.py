@@ -12,7 +12,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass, field
 
-from portcullis.core.models import Job, Pipeline, Step
+from pipeward.core.models import Job, Pipeline, Step
 
 # --- GitHub Actions -----------------------------------------------------------
 # Attacker-controllable context fields. Entries ending in "." are prefixes that
@@ -241,7 +241,7 @@ TAINTED_ACTION_OUTPUTS: dict[str, tuple[str, ...]] = {
     "xt0rted/pull-request-comment-branch": ("*",),
     "peter-evans/find-comment": ("comment-body",),
     "actions-ecosystem/action-get-merged-pull-request": ("title", "body"),
-    "8BitJonny/gh-get-current-pr": ("*",),
+    "8bitjonny/gh-get-current-pr": ("*",),
 }
 
 _GITHUB_FILE_WRITE_RE = re.compile(r">>\s*[\"']?\$\{?(GITHUB_OUTPUT|GITHUB_ENV)\}?[\"']?")

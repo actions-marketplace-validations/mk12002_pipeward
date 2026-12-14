@@ -16,7 +16,7 @@ Your CI/CD pipeline is the most over-privileged machine in your company that nob
 > - The classic failure — the *pwn-request* — is a workflow that runs on `pull_request_target` **and** checks out the pull request's code. That hands attacker-controlled code your secrets.
 > - A second failure — *expression injection* — pastes an attacker-controlled string (like a PR title) straight into a shell command.
 > - The same misconfiguration is far more dangerous when attacker input can reach it. That context is what separates a real risk from a harmless lint warning.
-> - I built **[Portcullis](https://github.com/<you>/portcullis)**, an open-source scanner that catches these statically, across GitHub Actions, GitLab CI, and Jenkins.
+> - I built **[Pipeward](https://github.com/<you>/pipeward)**, an open-source scanner that catches these statically, across GitHub Actions, GitLab CI, and Jenkins.
 
 ## Why this matters
 
@@ -48,7 +48,7 @@ Individually, each ingredient is fine. Secrets are necessary. Write access is ne
 
 On GitHub, the `pull_request` trigger runs a fork's code but **withholds your secrets** — safe by design. So maintainers who need secrets during PR checks often reach for `pull_request_target` instead, which *does* provide secrets. The catch: `pull_request_target` is meant to run *your* code, not the PR's. The moment you also check out the pull request's code, you've handed the attacker everything.
 
-Here's the vulnerable shape (payload defanged to a harmless `echo` — this is from Portcullis's own inert test fixtures):
+Here's the vulnerable shape (payload defanged to a harmless `echo` — this is from Pipeward's own inert test fixtures):
 
 ```yaml
 on: pull_request_target        # ← runs WITH your secrets
@@ -129,21 +129,21 @@ Do these in order — the first two close the most dangerous holes:
 
 That last point is why I built a tool.
 
-## Meet Portcullis
+## Meet Pipeward
 
-[Portcullis](https://github.com/<you>/portcullis) is an open-source, offline, static scanner that reads your pipeline files and flags exactly the patterns above — across **GitHub Actions, GitLab CI, and Jenkins** through one shared model. It never executes your pipeline and never touches the network.
+[Pipeward](https://github.com/<you>/pipeward) is an open-source, offline, static scanner that reads your pipeline files and flags exactly the patterns above — across **GitHub Actions, GitLab CI, and Jenkins** through one shared model. It never executes your pipeline and never touches the network.
 
 Its distinguishing idea is **context**: a finding inside a job that an attacker can reach is escalated one severity level, because the same mistake is genuinely more dangerous there. That keeps the noise down — hygiene stays hygiene, real incidents rise to the top.
 
-[SCREENSHOT: terminal-scan — `portcullis scan tests/fixtures/github --format all` showing the score and top P0 finding]
+[SCREENSHOT: terminal-scan — `pipeward scan tests/fixtures/github --format all` showing the score and top P0 finding]
 
 [SCREENSHOT: html-report — the self-contained HTML report's score band and findings table]
 
 You can run it as a CI gate that fails the build when a critical issue appears:
 
 ```bash
-pip install portcullis-scanner
-portcullis scan . --format sarif --fail-on P0
+pip install pipeward
+pipeward scan . --format sarif --fail-on P0
 ```
 
 [SCREENSHOT: ci-gate — the --fail-on P0 run exiting with code 1]
@@ -159,7 +159,7 @@ portcullis scan . --format sarif --fail-on P0
 
 ## Further reading
 
-- [Portcullis on GitHub](https://github.com/<you>/portcullis) — the scanner from this post, with an inert-but-vulnerable fixture suite you can learn from.
+- [Pipeward on GitHub](https://github.com/<you>/pipeward) — the scanner from this post, with an inert-but-vulnerable fixture suite you can learn from.
 - [zizmor](https://docs.zizmor.sh/audits/) — an excellent GitHub-Actions-focused scanner with a large audit catalog.
 - [ARGUS: Staged Static Taint Analysis of GitHub Workflows (USENIX Security 2023)](https://www.usenix.org/conference/usenixsecurity23/presentation/muralee) — the research that maps the injection problem at scale.
 - [GitHub's own security hardening guide for Actions](https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions) — the vendor's canonical advice.

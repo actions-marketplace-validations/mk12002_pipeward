@@ -1,4 +1,4 @@
-"""Use Portcullis as a Python library.
+"""Use Pipeward as a Python library.
 
 Scans a directory programmatically and prints the findings, then shows how to
 get each report format. Run:
@@ -11,9 +11,9 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from portcullis.core.engine import scan
-from portcullis.core.models import ScanConfig
-from portcullis.emitters import emit_json, emit_markdown, emit_sarif
+from pipeward.core.engine import scan
+from pipeward.core.models import ScanConfig
+from pipeward.emitters import emit_json, emit_markdown, emit_sarif
 
 
 def main() -> int:

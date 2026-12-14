@@ -1,4 +1,4 @@
-# INERT-BUT-VULNERABLE FIXTURE — test data for Portcullis, not a real workflow.
+# INERT-BUT-VULNERABLE FIXTURE — test data for Pipeward, not a real workflow.
 # Deliberately misconfigured to exercise the detection rules; every "payload"
 # is an inert echo and every secret reference is an obviously fake name.
 # Known answers:

@@ -1,14 +1,14 @@
 # pre-commit hook: block commits that introduce CI/CD pipeline security issues.
 #
 #   repos:
-#     - repo: https://github.com/mk12002/Portcullis
+#     - repo: https://github.com/mk12002/pipeward
 #       rev: <tag or sha>
 #       hooks:
-#         - id: portcullis
-- id: portcullis
-  name: portcullis (CI/CD pipeline security)
+#         - id: pipeward
+- id: pipeward
+  name: pipeward (CI/CD pipeline security)
   description: Static security analysis of GitHub Actions, GitLab CI, Jenkins and Azure Pipelines definitions.
-  entry: portcullis scan . --format none --fail-on P1
+  entry: pipeward scan . --format none --fail-on P1
   language: python
   pass_filenames: false
-  files: (^|/)(\.github/workflows/.*\.ya?ml|\.forgejo/workflows/.*\.ya?ml|\.gitea/workflows/.*\.ya?ml|action\.ya?ml|\.gitlab-ci\.ya?ml|Jenkinsfile.*|azure-pipelines.*\.ya?ml|\.portcullis\.ya?ml)$
+  files: (^|/)(\.github/workflows/.*\.ya?ml|\.forgejo/workflows/.*\.ya?ml|\.gitea/workflows/.*\.ya?ml|action\.ya?ml|\.gitlab-ci\.ya?ml|Jenkinsfile.*|azure-pipelines.*\.ya?ml|\.pipeward\.ya?ml)$

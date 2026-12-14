@@ -3,8 +3,8 @@ of (severity, confidence, untrusted-reachability, corroboration)."""
 
 from __future__ import annotations
 
-from portcullis.core import risk
-from portcullis.core.models import Confidence, Finding, Priority, Severity
+from pipeward.core import risk
+from pipeward.core.models import Confidence, Finding, Priority, Severity
 
 
 def make(

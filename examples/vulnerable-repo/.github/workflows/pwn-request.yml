@@ -1,8 +1,8 @@
-# INERT-BUT-VULNERABLE EXAMPLE — for demonstrating Portcullis, not for real use.
+# INERT-BUT-VULNERABLE EXAMPLE — for demonstrating Pipeward, not for real use.
 # Genuinely misconfigured (pwn-request + expression injection + write-all), but
 # every payload is a harmless echo and every secret name is obviously fake.
 #
-# Portcullis flags, among others:
+# Pipeward flags, among others:
 #   R1 pwn-request       — pull_request_target + checkout of PR-head code
 #   R2 expression-injection — PR title interpolated into a run script (→ CRITICAL/P0)
 #   R4 write-all         — over-broad token

@@ -7,7 +7,7 @@ import json
 import pytest
 from conftest import FIXTURES
 
-from portcullis.cli import main
+from pipeward.cli import main
 
 
 def run(args: list[str], capsys) -> tuple[int, str, str]:
@@ -18,7 +18,7 @@ def run(args: list[str], capsys) -> tuple[int, str, str]:
 
 def test_version(capsys):
     code, out, _ = run(["version"], capsys)
-    assert code == 0 and out.startswith("portcullis ")
+    assert code == 0 and out.startswith("pipeward ")
 
 
 def test_rules_list_prints_catalog(capsys):

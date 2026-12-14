@@ -1,4 +1,4 @@
-# Portcullis — LinkedIn posts
+# Pipeward — LinkedIn posts
 
 Three posts, one per blog. **Put the link in the first comment, not the post
 body** — LinkedIn suppresses reach on posts with external links in-body. Post
@@ -47,7 +47,7 @@ Here's the mechanism, in plain terms:
 
 The fix is architectural: untrusted pull-request code and secrets must never share a job. And a second, subtler bug — pasting an attacker-controlled PR title straight into a shell command — is defeated by one habit: route dynamic values through environment variables so the shell treats them as data, never as code.
 
-I wrote up the full anatomy of a pipeline compromise — accessible whether or not you write YAML for a living — and built an open-source scanner (Portcullis) that catches these across GitHub Actions, GitLab CI, and Jenkins.
+I wrote up the full anatomy of a pipeline compromise — accessible whether or not you write YAML for a living — and built an open-source scanner (Pipeward) that catches these across GitHub Actions, GitLab CI, and Jenkins.
 
 Link in the comments 👇
 
@@ -70,7 +70,7 @@ The failure mode of static analysis isn't missing bugs. It's crying wolf until n
 → Reserve your top "block the merge" priority for genuinely reachable criticals
 → Make confidence first-class, so uncertain findings never manufacture a false emergency
 
-That's the load-bearing idea in Portcullis, my open-source pipeline scanner. I wrote up how it works — and why "severity is a property of a pattern in a context, not of the pattern alone" is the insight that makes the whole thing trustworthy.
+That's the load-bearing idea in Pipeward, my open-source pipeline scanner. I wrote up how it works — and why "severity is a property of a pattern in a context, not of the pattern alone" is the insight that makes the whole thing trustworthy.
 
 Link in the comments 👇
 

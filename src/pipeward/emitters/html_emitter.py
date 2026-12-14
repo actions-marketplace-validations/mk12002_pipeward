@@ -12,7 +12,7 @@ from __future__ import annotations
 import html
 from collections import defaultdict
 
-from portcullis.core.models import Finding, Priority, Report
+from pipeward.core.models import Finding, Priority, Report
 
 _CSS = """
 :root { --bg:#12151a; --panel:#1b2027; --line:#2b323c; --text:#e6e9ed; --muted:#9aa4b2;
@@ -112,13 +112,13 @@ def emit_html(report: Report) -> str:
         # self-contained (inline CSS only), so this never breaks rendering.
         '<meta http-equiv="Content-Security-Policy" content="'
         "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'\">"
-        f"<title>Portcullis report — {_esc(report.target)}</title>"
+        f"<title>Pipeward report — {_esc(report.target)}</title>"
         f'<style>{_CSS}</style></head><body><div class="wrap">'
     )
     parts.append(
-        f"<header><h1>Portcullis — pipeline security report</h1>"
+        f"<header><h1>Pipeward — pipeline security report</h1>"
         f'<div class="meta">target: <code>{_esc(report.target)}</code> · '
-        f"generated: {_esc(report.generated_at)} · portcullis v{_esc(report.version)} · "
+        f"generated: {_esc(report.generated_at)} · pipeward v{_esc(report.version)} · "
         f"platforms: {_esc(', '.join(report.platforms) or 'none detected')} · "
         f"files scanned: {len(report.files_scanned)}</div></header>"
     )
@@ -263,7 +263,7 @@ def emit_html(report: Report) -> str:
         parts.append("</ul>")
 
     parts.append(
-        "<footer><b>Methodology.</b> Portcullis statically parses pipeline "
+        "<footer><b>Methodology.</b> Pipeward statically parses pipeline "
         "definitions into a normalized model (triggers, permissions, jobs, "
         "steps) and evaluates platform-agnostic rules R1–R7 against it, following "
         "local reusable workflows and composite actions across files. "

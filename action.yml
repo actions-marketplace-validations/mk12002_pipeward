@@ -1,4 +1,4 @@
-# Portcullis GitHub Action — scan this repository's CI/CD pipeline definitions.
+# Pipeward GitHub Action — scan this repository's CI/CD pipeline definitions.
 #
 #   permissions:
 #     contents: read
@@ -7,17 +7,17 @@
 #     - uses: actions/checkout@<sha>
 #       with:
 #         persist-credentials: false
-#     - uses: mk12002/Portcullis@<sha>
+#     - uses: mk12002/pipeward@<sha>
 #       with:
 #         fail-on: P1
 #
 # Every input reaches the scripts through env: and quoted shell variables, and
-# every action is SHA-pinned, so this action passes Portcullis's own scan.
-name: Portcullis CI/CD pipeline security scan
+# every action is SHA-pinned, so this action passes Pipeward's own scan.
+name: Pipeward CI/CD pipeline security scan
 description: >-
   Static security analysis for GitHub Actions, GitLab CI, Jenkins, Azure Pipelines
   and Forgejo/Gitea workflows, with attack-path analysis and SARIF upload.
-author: Portcullis contributors
+author: Pipeward contributors
 branding:
   icon: shield
   color: blue
@@ -37,12 +37,12 @@ inputs:
     default: "html"
   out:
     description: Report output directory.
-    default: "portcullis-report"
+    default: "pipeward-report"
   upload-sarif:
     description: Upload the SARIF report to GitHub code scanning (needs security-events write).
     default: "true"
   version:
-    description: Install this portcullis-scanner version from PyPI instead of the action's own source.
+    description: Install this pipeward version from PyPI instead of the action's own source.
     default: ""
 
 outputs:
@@ -69,14 +69,14 @@ runs:
       with:
         python-version: "3.12"
 
-    - name: install portcullis
+    - name: install pipeward
       shell: bash
       env:
         ACTION_PATH: ${{ github.action_path }}
         PC_VERSION: ${{ inputs.version }}
       run: |
         if [ -n "$PC_VERSION" ]; then
-          python -m pip install --disable-pip-version-check "portcullis-scanner==$PC_VERSION"
+          python -m pip install --disable-pip-version-check "pipeward==$PC_VERSION"
         else
           python -m pip install --disable-pip-version-check "$ACTION_PATH"
         fi
@@ -95,7 +95,7 @@ runs:
         if [ -n "$PC_FAIL_ON" ]; then args+=(--fail-on "$PC_FAIL_ON"); fi
         if [ "$PC_FAIL_ON_PATH" = "true" ]; then args+=(--fail-on-attack-path); fi
         set +e
-        portcullis "${args[@]}"
+        pipeward "${args[@]}"
         code=$?
         set -e
         python - "$PC_OUT/report.json" >> "$GITHUB_OUTPUT" <<'PY'
@@ -115,7 +115,7 @@ runs:
       uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
       with:
         sarif_file: ${{ steps.scan.outputs.sarif }}
-        category: portcullis
+        category: pipeward
 
     - name: enforce gate
       if: ${{ steps.scan.outputs.exit-code != '0' }}
@@ -123,5 +123,5 @@ runs:
       env:
         CODE: ${{ steps.scan.outputs.exit-code }}
       run: |
-        echo "Portcullis gate failed (exit $CODE) — see the job summary and annotations."
+        echo "Pipeward gate failed (exit $CODE) — see the job summary and annotations."
         exit "$CODE"

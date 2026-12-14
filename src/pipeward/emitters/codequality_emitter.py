@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 
-from portcullis.core.models import Priority, Report
+from pipeward.core.models import Priority, Report
 
 _SEVERITY = {
     Priority.P0: "blocker",
@@ -25,7 +25,7 @@ def emit_codequality(report: Report) -> str:
         issues.append(
             {
                 "type": "issue",
-                "check_name": f"portcullis/{f.kind}",
+                "check_name": f"pipeward/{f.kind}",
                 "description": f"[{f.rule_id}] {f.message}",
                 "content": {"body": f"Remediation: {f.remediation}"},
                 "categories": ["Security"],

@@ -1,7 +1,7 @@
 """Detection rules R1–R7, written once against the normalized Pipeline model."""
 
-from portcullis.core.models import RuleMeta
-from portcullis.rules import (
+from pipeward.core.models import RuleMeta
+from pipeward.rules import (
     conditions,
     injection,
     integrity,
