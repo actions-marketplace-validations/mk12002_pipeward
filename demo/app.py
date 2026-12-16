@@ -18,12 +18,14 @@ from pipeward import __version__
 from pipeward.core.engine import scan
 from pipeward.core.models import ScanConfig
 from pipeward.emitters import emit_html
+from pipeward.platforms.azure_pipelines import AzurePipelinesPlatform
 
 # Where to write the pasted text so the engine's file-discovery matches it.
 PLATFORM_PATHS = {
     "GitHub Actions": ".github/workflows/pasted.yml",
     "GitLab CI": ".gitlab-ci.yml",
     "Jenkins": "Jenkinsfile",
+    "Azure Pipelines": "azure-pipelines.yml",
 }
 
 EXAMPLE = """# An inert-but-vulnerable example (paste your own instead)
@@ -46,6 +48,8 @@ def _detect_platform(text: str) -> str:
     lowered = text.lower()
     if "pipeline {" in text or "\nnode" in text or "stage(" in text:
         return "Jenkins"
+    if AzurePipelinesPlatform().sniff(text):
+        return "Azure Pipelines"
     if "stages:" in lowered or "\nscript:" in lowered or ".gitlab" in lowered:
         return "GitLab CI"
     return "GitHub Actions"
@@ -126,14 +130,14 @@ def _build_ui():  # pragma: no cover - UI wiring, exercised by launching the app
         gr.Markdown(
             f"# 🛡️ Pipeward\n"
             f"Static security scanner for CI/CD pipelines (GitHub Actions · GitLab CI · "
-            f"Jenkins). Paste a pipeline, get prioritized findings. Runs offline; never "
+            f"Jenkins · Azure Pipelines; Forgejo/Gitea use the GitHub syntax). Paste a pipeline, get prioritized findings. Runs offline; never "
             f"executes your pipeline. `v{__version__}`"
         )
         with gr.Row():
             with gr.Column(scale=1):
                 inp = gr.Code(value=EXAMPLE, language="yaml", label="Pipeline definition")
                 plat = gr.Dropdown(
-                    ["auto", "GitHub Actions", "GitLab CI", "Jenkins"],
+                    ["auto", "GitHub Actions", "GitLab CI", "Jenkins", "Azure Pipelines"],
                     value="auto",
                     label="Platform",
                 )

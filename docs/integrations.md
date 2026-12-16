@@ -51,6 +51,7 @@ On every run the action:
 | `format` | `html` | Extra formats (comma list) |
 | `out` | `pipeward-report` | Report directory |
 | `upload-sarif` | `true` | Upload SARIF to code scanning |
+| `config` | *(empty)* | Config file to use instead of the repository's `.pipeward.yml`, or `none` to ignore it |
 | `version` | *(empty)* | Install this `pipeward` version from PyPI instead |
 
 | Output | Meaning |
@@ -64,9 +65,13 @@ tag pin itself. The action follows its own rules. Inputs reach the shell only
 through `env:`, every action it uses is SHA-pinned, and Pipeward's CI scans
 `action.yml` and smoke-tests it on every change.
 
-The repository's `.pipeward.yml` is used if present. See the
-[threat model](threat-model/overview.md#configuration-is-attacker-editable)
-before relying on it for pull requests from forks.
+The repository's `.pipeward.yml` is used if present. On a pull request the PR
+author controls that file and could disable checks in it. For a strict gate on
+untrusted PRs, set `config: none`, or point `config:` at a file checked out
+from the base branch. An end-to-end test proves the difference: a PR config
+that disables every rule silences the default gate, and `config: none`
+restores it. See the
+[threat model](threat-model/overview.md#configuration-is-attacker-editable).
 
 ## GitLab CI
 
@@ -104,13 +109,33 @@ keep autofixable issues out of commits, add a local hook that runs
 ## Docker
 
 ```bash
+# Pull the published image (no build needed):
+docker run --rm -v "$PWD:/repo" ghcr.io/mk12002/pipeward:latest scan . --format md --out /tmp/r
+
+# Or build it yourself:
 docker build -t pipeward .
 docker run --rm -v "$PWD:/repo" pipeward scan . --format md --out /tmp/r
 docker run --rm -v "$PWD:/repo" pipeward fix .
 ```
 
 The image runs as an unprivileged user (uid 10001) with `/repo` as its
-working directory.
+working directory. The release workflow publishes `ghcr.io/mk12002/pipeward`
+tagged with the version and `latest` on every tagged release.
+
+## Keeping the advisory data fresh
+
+The `known-vulnerable-action` check reads an advisory snapshot that ships with
+each release, so scans are offline. Refresh it on demand:
+
+```bash
+pipeward update                         # fetch the latest, written to your user data dir
+pipeward scan . --advisory-db ~/.local/share/pipeward/action_advisories.json
+```
+
+For always-current data without any manual step, let Dependabot or Renovate
+keep Pipeward itself up to date: each Pipeward release ships a newer snapshot,
+and new detection rules arrive the same way. `pipeward update` is for when you
+want the newest advisories between Pipeward releases.
 
 ## Azure Pipelines, Jenkins and others
 

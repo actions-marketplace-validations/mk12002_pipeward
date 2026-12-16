@@ -41,6 +41,11 @@ def test_clean_snippet_scores_100():
         ("on: push\njobs: {}\n", "GitHub Actions"),
         ("stages: [test]\nbuild:\n  script:\n    - echo hi\n", "GitLab CI"),
         ("pipeline {\n  stages { stage('x') { steps { sh 'echo' } } }\n}\n", "Jenkins"),
+        ("pool:\n  vmImage: ubuntu-latest\nsteps:\n- script: echo hi\n", "Azure Pipelines"),
+        (
+            "stages:\n- stage: build\n  jobs:\n  - job: a\n    steps:\n    - script: x\n",
+            "Azure Pipelines",
+        ),
     ],
 )
 def test_platform_autodetect(text, expected):
@@ -51,3 +56,13 @@ def test_markdown_render_has_table_when_findings():
     summary, _ = app.scan_pipeline_text(app.EXAMPLE, "auto")
     md = app._render_markdown(summary)
     assert "Score:" in md and "| Priority |" in md
+
+
+def test_pasted_azure_pipeline_is_scanned():
+    text = (
+        "trigger: none\npr: [main]\npool:\n  vmImage: ubuntu-latest\n"
+        "steps:\n- script: echo $(System.PullRequest.SourceBranch)\n"
+    )
+    summary, html = app.scan_pipeline_text(text)
+    assert summary["platform"] == "Azure Pipelines"
+    assert summary["findings"] and "macro-injection" in html

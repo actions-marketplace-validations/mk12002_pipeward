@@ -9,6 +9,7 @@ Confidence on findings reflects this simplicity honestly.
 
 from __future__ import annotations
 
+import fnmatch
 import re
 from dataclasses import dataclass, field
 
@@ -94,24 +95,209 @@ def _normalize(expr: str) -> str:
     return re.sub(r"\s+", "", expr).lower()
 
 
+# Leaf fields under an untrusted subtree whose values GitHub types as numbers,
+# booleans, hex SHAs, opaque ids or timestamps: an outsider cannot put shell or
+# script syntax in them (e.g. pull_request.head.repo.fork, head.sha).
+_SAFE_LEAF_RE = re.compile(
+    r"\.(?:sha|head_sha|id|node_id|number|fork|private|archived|disabled|size"
+    r"|[a-z_]+_count|created_at|updated_at|pushed_at|timestamp)$"
+    # GitHub restricts account and repository names to [A-Za-z0-9._-].
+    r"|\.(?:repo|head_repository|repository)\.(?:full_name|name)$"
+    r"|\.(?:owner|user|sender)\.login$"
+    # URLs built only from name-constrained owner/repo components.
+    r"|\.(?:clone_url|html_url|git_url|ssh_url|svn_url|url)$"
+)
+_CONTEXT_PATH_RE = re.compile(r"[a-z_][a-z0-9_-]*(?:\.[a-z0-9_*-]+|\[[^\]]*\])+")
+
+
+# Operators/functions that reduce their operands to a boolean or a number, so
+# the attacker text they read cannot survive into the interpolated value.
+_COMPARISON_RE = re.compile(r"[=!<>]=|&&|\|\||[<>]| and | or | not ")
+_BOOL_FUNC_RE = re.compile(r"\b(contains|startswith|endswith)\s*\(", re.IGNORECASE)
+_LITERAL_RE = re.compile(r"^(?:'(?:[^']|'')*'|-?\d+(?:\.\d+)?|true|false|null)$", re.IGNORECASE)
+
+
+def expression_result_is_inert(expr: str) -> bool:
+    """True when an expression's *value* cannot carry attacker text, even though
+    it references an untrusted field: a pure comparison/boolean (``x == 'a'``,
+    ``contains(title, 'z')``) or a ternary whose value branches are all literals
+    (``head_ref == 'main' && 'critical' || 'pr'``)."""
+    e = expr.strip()
+    # Ternary: `cond && A || B`  →  value is A or B.
+    ors = split_top_level_expr(e, "||")
+    if len(ors) >= 2:
+        branches: list[str] = []
+        for part in ors:
+            ands = split_top_level_expr(part, "&&")
+            branches.append(ands[-1].strip())  # value branch is the last &&-term
+        return all(_LITERAL_RE.match(b) or expression_result_is_inert(b) for b in branches)
+    # Pure comparison or boolean function over the whole expression.
+    if _COMPARISON_RE.search(e) and "+" not in e and not e.lower().startswith("format("):
+        return True
+    if _BOOL_FUNC_RE.match(e) and _top_level_call_is_whole(e):
+        return True
+    return False
+
+
+def split_top_level_expr(expr: str, op: str) -> list[str]:
+    parts: list[str] = []
+    buf: list[str] = []
+    depth, i, instr = 0, 0, False
+    while i < len(expr):
+        ch = expr[i]
+        if ch == "'":
+            instr = not instr
+        if not instr:
+            if ch == "(":
+                depth += 1
+            elif ch == ")":
+                depth -= 1
+            elif depth == 0 and expr.startswith(op, i):
+                parts.append("".join(buf))
+                buf = []
+                i += len(op)
+                continue
+        buf.append(ch)
+        i += 1
+    parts.append("".join(buf))
+    return parts
+
+
+def _top_level_call_is_whole(e: str) -> bool:
+    """True if `e` is a single function call spanning the whole expression."""
+    open_at = e.find("(")
+    if open_at < 0 or not e.endswith(")"):
+        return False
+    depth = 0
+    for i in range(open_at, len(e)):
+        depth += e[i] == "("
+        depth -= e[i] == ")"
+        if depth == 0 and i < len(e) - 1:
+            return False
+    return True
+
+
 def github_untrusted_sources(expr: str) -> list[str]:
     """Untrusted GitHub context paths referenced anywhere in an expression.
 
-    Substring matching intentionally catches wrapped forms such as
-    ``format('{0}', github.event.issue.title)``.
+    Each context path in the expression is checked on its own, so wrapped
+    forms such as ``format('{0}', github.event.issue.title)`` are caught,
+    while typed leaves of an untrusted subtree (``...head.repo.fork``,
+    ``...head.sha``, ``pull_requests[0].number``) are not. An expression whose
+    value is inert (a comparison or a literal-only ternary) yields nothing.
     """
+    if expression_result_is_inert(expr):
+        return []
     norm = _normalize(expr)
-    return [s for s in GITHUB_UNTRUSTED_SOURCES if s.rstrip(".") in norm and s in norm + "."]
+    found: list[str] = []
+    for m in _CONTEXT_PATH_RE.finditer(norm):
+        path = re.sub(r"\[[^\]]*\]", "", m.group(0))
+        for s in GITHUB_UNTRUSTED_SOURCES:
+            if s in found:
+                continue
+            exact = path == s.rstrip(".")
+            under = path.startswith(s if s.endswith(".") else s + ".")
+            if not (exact or under):
+                continue
+            if under and _SAFE_LEAF_RE.search(path):
+                continue
+            found.append(s)
+    return found
 
 
 def is_github_untrusted(expr: str) -> bool:
     return bool(github_untrusted_sources(expr))
 
 
+# Branch-filter glob metacharacters; a pattern free of these is an exact name.
+_GLOB_CHARS = frozenset("*?[]!+")
+# Payloads that exist only on a `push` event (which requires write access).
+_PUSH_PAYLOAD_RE = re.compile(r"github\.event\.(?:head_commit|commits)\b")
+
+
+def _workflow_run_head_branch_pinned(pipeline: Pipeline) -> bool:
+    """True when every ``workflow_run`` trigger restricts the upstream run to an
+    exact (non-glob) ``branches:`` list, so ``workflow_run.head_branch`` can only
+    equal one of those constant names and cannot also carry an injection payload."""
+    runs = [t for t in pipeline.triggers if t.event == "workflow_run"]
+    if not runs:
+        return False
+    for t in runs:
+        branches = t.qualifiers.get("branches")
+        if not branches:
+            return False  # unfiltered head_branch is free
+        patterns = [b.strip() for b in branches.splitlines() if b.strip()]
+        if not patterns or any(c in p for p in patterns for c in _GLOB_CHARS):
+            return False
+    return True
+
+
+def source_outsider_reachable(pipeline: Pipeline, job: Job, source: str) -> bool:
+    """Whether a (syntactically untrusted) source can actually be controlled by
+    an *outside* attacker, given the events that reach ``job`` and the
+    ``workflow_run`` filters. This governs reachability only; the source stays
+    untrusted. Covers three payload subtleties that otherwise over-report:
+
+    - ``github.event.head_commit.*`` / ``github.event.commits`` exist only on a
+      ``push`` event, which an outsider cannot trigger (push needs write access);
+    - ``github.event.workflow_run.pull_requests`` is empty for fork pull requests
+      (populated only for same-repo PRs, i.e. write access);
+    - ``github.event.workflow_run.head_branch`` is pinned to a constant when the
+      ``workflow_run`` trigger has an exact ``branches:`` filter.
+    """
+    s = source.strip().lower().rstrip(".")
+    if _PUSH_PAYLOAD_RE.match(s):
+        untrusted = {
+            t.event for t in pipeline.triggers if t.untrusted_privileged or t.untrusted_input
+        }
+        reaching = job.events if job.events is not None else pipeline.trigger_events()
+        if "push" not in (untrusted & reaching):
+            return False
+    if s.startswith("github.event.workflow_run.pull_requests"):
+        return False
+    if s == "github.event.workflow_run.head_branch" and _workflow_run_head_branch_pinned(pipeline):
+        return False
+    return True
+
+
+# A heredoc opener: `<<`/`<<-` then an optionally quoted/backslashed delimiter.
+_HEREDOC_RE = re.compile(r"<<[-]?\s*(?P<q>[\'\"\\]?)(?P<d>[A-Za-z_][A-Za-z0-9_]*)")
+
+
+def _quoted_heredoc_body_lines(lines: list[str]) -> set[int]:
+    """Indices (into `lines`) that sit inside a *quoted* heredoc body
+    (single/double-quoted or backslash-escaped delimiter), where the shell performs no
+    expansion, so an interpolated value is inert data, not a command."""
+    inside: set[int] = set()
+    delim: str | None = None
+    quoted = False
+    for i, line in enumerate(lines):
+        if delim is not None:
+            if line.strip() == delim:
+                delim = None
+            elif quoted:
+                inside.add(i)
+            continue
+        m = _HEREDOC_RE.search(line)
+        if m:
+            delim = m.group("d")
+            quoted = bool(m.group("q"))
+    return inside
+
+
 def github_run_sinks(step: Step) -> list[TaintHit]:
-    """Untrusted ``${{ }}`` expressions interpolated directly into a run script."""
+    """Untrusted ``${{ }}`` expressions interpolated directly into a run script.
+
+    Interpolations inside a quoted heredoc body are skipped: the shell never
+    parses that text, so it becomes inert data rather than a command. (An
+    *unquoted* heredoc still expands, so it is not skipped.)
+    """
     hits: list[TaintHit] = []
-    for line_no, text in step.run_lines():
+    numbered = list(step.run_lines())
+    skip = _quoted_heredoc_body_lines([t for _, t in numbered])
+    for idx, (line_no, text) in enumerate(numbered):
+        if idx in skip:
+            continue
         for m in GITHUB_EXPR_RE.finditer(text):
             expr = m.group(1).strip()
             for source in github_untrusted_sources(expr):
@@ -129,15 +315,19 @@ def github_env_routed(step: Step) -> list[str]:
 
 
 def _shell_var_occurrences(text: str, var: str) -> list[bool]:
-    """Occurrences of $VAR / ${VAR} in a shell line → quoted-in-double-quotes flags.
+    """Occurrences of $VAR / ${VAR} in a shell line → "safe" flags.
 
     Occurrences inside single quotes are not expanded by the shell and are
-    ignored. Returns one bool per expanding occurrence: True if it sits inside
-    double quotes (safe from word-splitting/injection-adjacent behavior).
+    ignored. Returns one bool per expanding occurrence: True if it is safe from
+    word splitting and globbing, i.e. inside double quotes or inside a bash
+    ``[[ … ]]`` test (where the shell performs neither).
     """
     out: list[bool] = []
     in_single = False
     in_double = False
+    test_depth = 0
+    braced = "{" + var + "}"
+    bare = re.compile(re.escape(var) + r"(?![A-Za-z0-9_])")
     i = 0
     n = len(text)
     while i < n:
@@ -146,12 +336,21 @@ def _shell_var_occurrences(text: str, var: str) -> list[bool]:
             in_single = not in_single
         elif ch == '"' and not in_single:
             in_double = not in_double
-        elif ch == "$" and not in_single:
-            rest = text[i + 1 :]
-            if rest.startswith("{" + var + "}") or re.match(
-                re.escape(var) + r"(?![A-Za-z0-9_])", rest
+        elif in_single or in_double:
+            if (
+                ch == "$"
+                and in_double
+                and (text.startswith(braced, i + 1) or bare.match(text, i + 1))
             ):
-                out.append(in_double)
+                out.append(True)
+        elif text.startswith("[[", i) and (i == 0 or text[i - 1] in " \t;&|(!"):
+            test_depth += 1
+            i += 1
+        elif text.startswith("]]", i) and test_depth:
+            test_depth -= 1
+            i += 1
+        elif ch == "$" and (text.startswith(braced, i + 1) or bare.match(text, i + 1)):
+            out.append(test_depth > 0)
         i += 1
     return out
 
@@ -237,7 +436,9 @@ def azure_script_sinks(step: Step) -> list[TaintHit]:
 TAINTED_ACTION_OUTPUTS: dict[str, tuple[str, ...]] = {
     "tj-actions/changed-files": ("*",),
     "tj-actions/branch-names": ("*",),
-    "dorny/paths-filter": ("*",),
+    # `<filter>` and `<filter>_count` are true/false and numbers; only the
+    # changed-file list (`<filter>_files`) carries PR-controlled names.
+    "dorny/paths-filter": ("*_files",),
     "xt0rted/pull-request-comment-branch": ("*",),
     "peter-evans/find-comment": ("comment-body",),
     "actions-ecosystem/action-get-merged-pull-request": ("title", "body"),
@@ -285,6 +486,8 @@ class _Ctx:
     env: dict[str, list[str]] = field(default_factory=dict)
     step_out: dict[tuple[str, str], list[str]] = field(default_factory=dict)
     step_all: dict[str, list[str]] = field(default_factory=dict)
+    # step id -> (origin, output-name glob patterns such as "*_files")
+    step_glob: dict[str, tuple[list[str], tuple[str, ...]]] = field(default_factory=dict)
     needs_out: dict[tuple[str, str], list[str]] = field(default_factory=dict)
     inputs: dict[str, list[str]] = field(default_factory=dict)
 
@@ -302,6 +505,9 @@ def _expr_chain(expr: str, ctx: _Ctx, direct: bool = True) -> list[str] | None:
                 return ctx.step_out[key] + [f"steps.{key[0]}.outputs.{key[1]}"]
             if m.group(2) in ctx.step_all:
                 return ctx.step_all[m.group(2)] + [f"steps.{key[0]}.outputs.{key[1]}"]
+            glob = ctx.step_glob.get(m.group(2))
+            if glob and any(fnmatch.fnmatchcase(key[1], pat) for pat in glob[1]):
+                return glob[0] + [f"steps.{key[0]}.outputs.{key[1]}"]
         elif m.group(4):
             key = (m.group(5), m.group(6))
             if key in ctx.needs_out:
@@ -442,7 +648,11 @@ def github_propagation(pipeline: Pipeline) -> tuple[list[IndirectHit], list[Call
                         ctx.step_all[step.id] = origin
                     else:
                         for n in names:
-                            ctx.step_out[(step.id, n)] = origin
+                            if "*" in n:
+                                prev = ctx.step_glob.get(step.id, (origin, ()))[1]
+                                ctx.step_glob[step.id] = (origin, (*prev, n))
+                            else:
+                                ctx.step_out[(step.id, n)] = origin
 
             if step.uses and step.uses.is_local:
                 for name, value in step.with_.items():

@@ -29,6 +29,9 @@ def shannon_entropy(value: str) -> float:
     return -sum((c / n) * math.log2(c / n) for c in counts.values())
 
 
+_PRIVATE_KEY_RE = re.compile(r"-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----")
+
+
 def looks_high_entropy(value: str) -> bool:
     """Heuristic for a hardcoded credential-shaped string.
 
@@ -37,6 +40,12 @@ def looks_high_entropy(value: str) -> bool:
     and are confidence-marked by the caller, never asserted as certain.
     """
     v = value.strip()
+    if _PRIVATE_KEY_RE.search(v):
+        return True  # an embedded PEM private key, whatever its length
+    if "\n" in v:
+        # A token is one line. Multi-line values are scripts, lists or
+        # NAME=vault/path mappings (e.g. get-vault-secrets inputs), not secrets.
+        return False
     if len(v) < 16 or len(v) > 512:
         return False
     if "${{" in v or v.startswith("$") or " " in v:
@@ -87,8 +96,26 @@ NON_SECRET_KEYS = frozenset(
 )
 
 
+# Identifier-shaped key names: the value names or locates something, it is not
+# a credential (ARTIFACT_NAME, AppRegistrationClientId, TenantId…). Client and
+# tenant IDs are public identifiers; the matching secret has its own key.
+_NON_SECRET_LAST_WORDS = frozenset(
+    {
+        "name", "names", "id", "ids", "guid", "uuid", "path", "dir", "directory", "file",
+        "url", "uri", "version", "tag", "ref", "branch", "sha", "hash", "digest",
+        "checksum", "image", "os", "arch", "platform", "flags", "mode", "level", "label",
+        "labels", "pool", "channel", "configuration", "config", "target", "godebug",
+    }
+)  # fmt: skip
+_KEY_WORD_RE = re.compile(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+")
+
+
 def is_non_secret_key(key: str) -> bool:
-    return key.strip().lower() in NON_SECRET_KEYS
+    key = key.strip()
+    if key.lower() in NON_SECRET_KEYS:
+        return True
+    words = _KEY_WORD_RE.findall(key)
+    return bool(words) and words[-1].lower() in _NON_SECRET_LAST_WORDS
 
 
 def redact(key: str, value: str) -> str:

@@ -68,16 +68,53 @@ when Pipeward runs as a CI gate on pull-request content:
   than read into memory, bounding parse time, regex work, and memory.
 - **Deep nesting.** ruamel raises on excessive recursion; the engine catches it
   and degrades the file to a LOW finding instead of crashing.
-- **Regex safety.** Detection patterns avoid nested quantifiers; worst-case
-  behavior is linear-to-quadratic in a single line's length, which the file
-  size cap bounds — no catastrophic (exponential) backtracking.
+- **Regex and per-finding work.** Detection patterns avoid nested quantifiers
+  (no catastrophic backtracking). Evidence is capped at 300 characters per
+  finding and identical findings collapse into one, so a line repeating one
+  expression 20,000 times scans in seconds instead of minutes (it was
+  quadratic before v0.2.0). Shell-quoting analysis is a single linear pass.
+  Regression: `tests/test_security_hardening.py`.
+
+## Output injection
+
+Everything a report says about a file (job and step names, evidence, paths)
+comes from that file, which a pull request controls.
+
+- **Terminal and log escapes.** C0/C1 control characters (ESC, BEL, CSI/OSC
+  sequences), DEL, zero-width characters and Unicode bidirectional overrides
+  ("Trojan Source") are replaced by visible escapes such as `\x1b` and
+  `\u202e` before any output is produced. A hostile job name cannot recolor or
+  clear the console, spoof CI log lines, or make displayed text differ from
+  what it is.
+- **HTML.** All content is HTML-escaped, and the report carries a strict CSP
+  (below).
+- **Markdown** (job summaries, PR comments). Prose is HTML-escaped and
+  Markdown syntax (`` ` * _ [ ] ! | ~ # \ ``) is backslash-escaped, and code
+  spans cannot be broken out of. A hostile name cannot inject a tracking image,
+  a link or raw HTML into a job summary.
+- **GitHub annotations.** `%`, CR and LF are encoded as the workflow-command
+  syntax requires, so a payload cannot start its own `::error::` or
+  `::add-mask::` line.
+
+Regression: `tests/test_security_hardening.py` runs a workflow stuffed with
+all of these payloads through every output format and the console.
 
 ## Confidentiality & integrity of the scan
 
 - **Symlinks are not followed.** A pipeline file that is a symlink is skipped,
   not read — a malicious repo cannot use `.gitlab-ci.yml → /etc/passwd` to make
   Pipeward read an arbitrary host file into its report. `os.walk` does not
-  descend into symlinked directories either. Regression: `tests/test_security.py`.
+  descend into symlinked directories either. A symlinked `.pipeward.yml` is
+  refused. Regression: `tests/test_security.py`, `tests/test_security_hardening.py`.
+- **Config paths stay inside the repository.** `out:` and `baseline:` in a
+  config file must be relative paths inside the config file's directory; an
+  absolute path or `..` escape is a configuration error (exit 2). A scanned
+  repository cannot make Pipeward read or write elsewhere on the host. Paths
+  given on the command line are trusted, since the operator typed them.
+- **Never executes content, never opens a socket.** A test patches
+  `subprocess`, `os.system` and `socket` to fail, then scans a repository whose
+  every pipeline would create a marker file if run, and writes all report
+  formats. Nothing runs and no file appears.
 - **Report is derived from hostile input, but inert.** Evidence strings
   originate in scanned files. The HTML emitter escapes *all* interpolated
   content (`html.escape(quote=True)`), and — as defense-in-depth — the report
@@ -86,6 +123,22 @@ when Pipeward runs as a CI gate on pull-request content:
   even if an escaping bug ever slipped through. The report is fully
   self-contained, so the CSP never affects rendering. Regression:
   `tests/test_security.py`.
+
+## Evasion: what a pull request could try
+
+- **Hiding a workflow with `.gitignore`.** `.gitignore` is honored (with `!`
+  negation, as git does), except for pipeline files in their canonical
+  locations (`.github/workflows/`, `.forgejo/`, `.gitea/`, `.gitlab-ci.yml`,
+  `Jenkinsfile*`, `azure-pipelines*.yml`, `.azure-pipelines/`). CI runs a
+  committed file whether or not it is ignored, so ignoring one cannot hide it.
+- **Duplicate YAML keys.** A harmless `script:` followed by a malicious
+  duplicate `script:` is analyzed the way GitLab and Azure run it: the last
+  value wins. Each duplicate is listed in the report's notes. Several `<<:`
+  merge keys in one mapping are applied in order, as GitLab does.
+- **Splitting a pipeline across files.** GitLab `include: local:` files
+  (including globs and nested includes, up to GitLab's limit of 150) are
+  scanned with the including file's `workflow:` rules. Paths with `..` or CI
+  variables are not followed.
 
 ## Configuration is attacker-editable
 
@@ -98,6 +151,10 @@ comments, so they could `disable:` a check or baseline their own finding.
   example by listing them in `CODEOWNERS`.
 - For a gate that PR content cannot weaken, run with `--no-config` and pass
   options on the command line from a workflow file on the protected branch.
+  The GitHub Action does this with `config: none`, or `config: <path>` for a
+  file checked out from the base branch. An end-to-end test shows a PR config
+  that disables every rule silences the default gate, and `config: none`
+  restores it.
 - The config loader rejects unknown keys and wrong types (exit code 2) instead
   of silently ignoring them, so a typo cannot disable gating by accident.
 
@@ -106,7 +163,19 @@ comments, so they could `disable:` a check or baseline their own finding.
 `action.yml` is itself scanned by Pipeward in CI. All inputs reach shell
 steps through `env:` and quoted variables, never `${{ }}` in `run:`. All
 actions it uses are SHA-pinned. It needs `contents: read`, plus
-`security-events: write` only when SARIF upload is enabled.
+`security-events: write` only when SARIF upload is enabled. The Markdown
+report it appends to the job summary is escaped as described above.
+
+## Pipeward's own supply chain
+
+- One runtime dependency (ruamel.yaml). CI runs `pip-audit` on the dependency
+  tree, `bandit` on the source, and CodeQL on every push.
+- Every action in Pipeward's workflows is SHA-pinned; Dependabot proposes
+  updates for pip, GitHub Actions and the Docker base image.
+- The Docker image's base is pinned by digest and the image runs as an
+  unprivileged user (uid 10001).
+- Releases are published to PyPI with trusted publishing (OIDC), no stored
+  token (see `RELEASING.md`).
 
 ## Residual risks
 
@@ -118,11 +187,9 @@ actions it uses are SHA-pinned. It needs `contents: read`, plus
 - **Findings are advice.** Pipeward output gates merges; a wrong LOW/clean
   verdict is possible (see Limitations in README). It is one layer, not an
   authorization system.
-- **Markdown output is for trusted renderers.** The Markdown emitter escapes
-  table-breaking characters; it is intended for GitHub/GitLab PR comments,
-  which sanitize HTML. Do not render Pipeward Markdown through a non-
-  sanitizing HTML renderer on untrusted input — use the HTML report (CSP-
-  protected) for that.
+- **Markdown renderers differ.** The Markdown report escapes HTML and Markdown
+  syntax, which covers GitHub, GitLab and CommonMark renderers. For an
+  arbitrary renderer, prefer the HTML report, which is also CSP-protected.
 
 ## Fixture policy
 

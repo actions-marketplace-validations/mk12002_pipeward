@@ -57,9 +57,27 @@ class FileConfig:
 def find_config(root: Path) -> Path | None:
     for name in CONFIG_NAMES:
         candidate = root / name
+        # A symlinked config in a scanned (possibly untrusted) repo could point
+        # anywhere on the host; it is never followed. Pass --config to use one.
+        if candidate.is_symlink():
+            raise ConfigError(f"{candidate}: refusing a symlinked config file (use --config)")
         if candidate.is_file():
             return candidate
     return None
+
+
+def _contained_path(path: Path, key: str, value: Any) -> str:
+    """A path in a config file must stay inside the config file's directory:
+    a scanned repo's config must not read or write elsewhere on the host."""
+    text = str(value)
+    base = path.parent.resolve()
+    target = (base / text).resolve()
+    if Path(text).is_absolute() or (target != base and base not in target.parents):
+        raise ConfigError(
+            f"{path}: '{key}' must be a relative path inside {base} (got {text!r}); "
+            "pass an outside path on the command line instead"
+        )
+    return text
 
 
 def _str_list(value: Any, key: str) -> list[str]:
@@ -102,9 +120,9 @@ def load_config(path: Path) -> FileConfig:
             raise ConfigError(f"{path}: fail-on must be one of P0, P1, P2, P3")
         cfg.fail_on = fail_on
     if data.get("baseline") is not None:
-        cfg.baseline = str(data["baseline"])
+        cfg.baseline = _contained_path(path, "baseline", data["baseline"])
     if "format" in data:
         cfg.formats = _str_list(data["format"], "format")
     if data.get("out") is not None:
-        cfg.out = str(data["out"])
+        cfg.out = _contained_path(path, "out", data["out"])
     return cfg

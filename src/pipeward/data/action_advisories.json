@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "source": "GitHub Advisory Database (ecosystem: actions) and public incident reports",
+  "generated": "2026-12-15",
+  "note": "Offline snapshot shipped with Pipeward. Refresh with `pipeward update`. Each entry lists an action, the versions affected by a published advisory or a known supply-chain compromise, and the first fixed version. 'tags_poisoned' means the incident rewrote existing git tags, so ANY non-SHA pin is unsafe and only a commit SHA at or after the fix is trusted.",
+  "advisories": [
+    {
+      "action": "tj-actions/changed-files",
+      "id": "GHSA-mrrh-fwg8-r2c3",
+      "cve": "CVE-2025-30066",
+      "severity": "critical",
+      "introduced": "0",
+      "fixed": "46.0.1",
+      "tags_poisoned": true,
+      "summary": "Supply-chain compromise: a malicious commit was pushed and existing tags were re-pointed to it, leaking CI secrets to build logs. Pin to a commit SHA at or after the fix.",
+      "url": "https://github.com/advisories/GHSA-mrrh-fwg8-r2c3"
+    },
+    {
+      "action": "reviewdog/action-setup",
+      "id": "GHSA-7rqg-8g6j-6j6w",
+      "cve": "CVE-2025-30154",
+      "severity": "high",
+      "introduced": "0",
+      "fixed": "1.3.1",
+      "tags_poisoned": true,
+      "summary": "Supply-chain compromise in the reviewdog action wave of March 2025; the v1 tag was re-pointed to a malicious commit that dumped secrets. Pin to a commit SHA at or after the fix.",
+      "url": "https://github.com/advisories/GHSA-7rqg-8g6j-6j6w"
+    }
+  ]
+}

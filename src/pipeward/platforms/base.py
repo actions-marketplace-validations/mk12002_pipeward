@@ -11,9 +11,14 @@ from __future__ import annotations
 import io
 import re
 from abc import ABC, abstractmethod
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from typing import Any
 
 from ruamel.yaml import YAML
+from ruamel.yaml.constructor import RoundTripConstructor
+from ruamel.yaml.nodes import MappingNode, SequenceNode
 
 from pipeward.core.models import Pipeline
 
@@ -75,6 +80,74 @@ class Platform(ABC):
     def parse(self, text: str, rel_path: str) -> Pipeline:
         """Parse file content into the normalized model. Raises ParseError."""
 
+    def candidate(self, rel_path: str) -> bool:
+        """A path that *may* be a pipeline of this platform (no fixed file name):
+        it is scanned only if ``sniff`` recognizes its content."""
+        return False
+
+    def sniff(self, text: str) -> bool:
+        """Whether a candidate file's content is a pipeline of this platform."""
+        return False
+
+
+class _LastWinsConstructor(RoundTripConstructor):
+    """Duplicate mapping keys: keep the *last* value, as GitLab (Ruby Psych),
+    Azure and most YAML consumers do, and record each duplicate.
+
+    ruamel keeps the first value by default; analyzing the first while the CI
+    system runs the last would let a harmless duplicate hide a malicious one.
+    """
+
+    def check_mapping_key(
+        self, node: Any, key_node: Any, mapping: Any, key: Any, value: Any
+    ) -> bool:
+        if key in mapping:
+            dups = self.__dict__.setdefault("duplicates", [])
+            dups.append((str(key), key_node.start_mark.line + 1))
+            del mapping[key]
+        return True
+
+    def flatten_mapping(self, node: Any) -> Any:
+        """Several `<<:` merge keys in one mapping (a common GitLab idiom) are
+        folded into one `<<: [...]`. GitLab applies them in order, so a later
+        merge overrides an earlier one; in a merge sequence the earlier entry
+        wins, hence the reversed order. ruamel would otherwise refuse the file."""
+        merges = [
+            (i, v) for i, (k, v) in enumerate(node.value) if k.tag == "tag:yaml.org,2002:merge"
+        ]
+        if len(merges) > 1:
+            items: list[Any] = []
+            for _, value in reversed(merges):
+                if isinstance(value, SequenceNode):
+                    items.extend(value.value)
+                elif isinstance(value, MappingNode):
+                    items.append(value)
+            first_key = node.value[merges[0][0]][0]
+            combined = SequenceNode(
+                "tag:yaml.org,2002:seq", items, first_key.start_mark, first_key.end_mark
+            )
+            drop = {i for i, _ in merges[1:]}
+            node.value = [
+                (k, combined) if i == merges[0][0] else (k, v)
+                for i, (k, v) in enumerate(node.value)
+                if i not in drop
+            ]
+        return super().flatten_mapping(node)
+
+
+_YAML_NOTES: ContextVar[list[str] | None] = ContextVar("pipeward_yaml_notes", default=None)
+
+
+@contextmanager
+def collect_yaml_notes() -> Iterator[list[str]]:
+    """Collect notes (e.g. duplicate keys) raised by load_yaml in this block."""
+    notes: list[str] = []
+    token = _YAML_NOTES.set(notes)
+    try:
+        yield notes
+    finally:
+        _YAML_NOTES.reset(token)
+
 
 def load_yaml(text: str, rel_path: str) -> Any:
     """Round-trip-load YAML so every node carries line/column info.
@@ -84,10 +157,18 @@ def load_yaml(text: str, rel_path: str) -> Any:
     """
     yaml = YAML(typ="rt")
     yaml.preserve_quotes = True
+    yaml.Constructor = _LastWinsConstructor
     try:
         docs = list(yaml.load_all(io.StringIO(text)))
     except Exception as exc:  # ruamel raises many error types (incl. RecursionError)
         raise ParseError(f"{rel_path}: YAML parse error: {exc}") from exc
+    notes = _YAML_NOTES.get()
+    if notes is not None:
+        for key, line in getattr(yaml.constructor, "duplicates", []):
+            notes.append(
+                f"duplicate key '{key}' at line {line}: the last value is analyzed, as GitLab "
+                "and Azure use it (GitHub rejects workflows with duplicate keys)"
+            )
     docs = [d for d in docs if d is not None]
     if not docs:
         raise ParseError(f"{rel_path}: empty or null YAML document")

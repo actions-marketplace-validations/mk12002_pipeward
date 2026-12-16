@@ -194,3 +194,62 @@ def test_single_format_writes_only_that_file(fmt, tmp_path, capsys):
     assert code == 0
     files = {p.name for p in tmp_path.iterdir()}
     assert files == {f"report.{fmt}"}
+
+
+def test_explain_prints_reference_links(capsys):
+    code, out, _ = run(["explain", "known-vulnerable-action"], capsys)
+    assert code == 0
+    assert "References:" in out
+    assert "cwe.mitre.org/data/definitions/1104.html" in out
+    assert "owasp.org/www-project-top-10-ci-cd-security-risks/" in out
+
+
+def test_explain_ai_without_key_prints_hint_and_stays_offline(capsys, monkeypatch):
+    for var in (
+        "ANTHROPIC_API_KEY",
+        "OPENAI_API_KEY",
+        "GEMINI_API_KEY",
+        "GOOGLE_API_KEY",
+        "OPENROUTER_API_KEY",
+        "AZURE_OPENAI_API_KEY",
+        "AZURE_OPENAI_ENDPOINT",
+        "PIPEWARD_AI_PROVIDER",
+        "PIPEWARD_AI_MODEL",
+        "PIPEWARD_AI_BASE_URL",
+        "PIPEWARD_AI_API_KEY",
+    ):
+        monkeypatch.delenv(var, raising=False)
+
+    def no_network(*a, **k):  # the hint path must not reach urllib
+        raise AssertionError("explain --ai must not open a connection without a key")
+
+    monkeypatch.setattr("urllib.request.urlopen", no_network)
+    code, out, _ = run(["explain", "pwn-request", "--ai"], capsys)
+    assert code == 0
+    assert "no AI provider configured" in out
+    assert "OPENAI_API_KEY" in out and "GEMINI_API_KEY" in out
+
+
+def test_explain_ai_provider_flag_reaches_the_ai_module(capsys, monkeypatch):
+    seen = {}
+
+    def fake_explain(kind, title, explanation, *, provider=None, model=None, **_):
+        seen.update(kind=kind, provider=provider, model=model)
+        return "  AI note (fake)"
+
+    monkeypatch.setattr("pipeward.ai.explain", fake_explain)
+    code, out, _ = run(
+        ["explain", "pwn-request", "--ai", "--ai-provider", "gemini", "--ai-model", "m1"],
+        capsys,
+    )
+    assert code == 0 and "AI note (fake)" in out
+    assert seen == {"kind": "pwn-request", "provider": "gemini", "model": "m1"}
+
+
+def test_update_check_reports_count_without_network(capsys, monkeypatch):
+    def no_network(*a, **k):
+        raise AssertionError("update --check must not fetch")
+
+    monkeypatch.setattr("urllib.request.urlopen", no_network)
+    code, out, _ = run(["update", "--check"], capsys)
+    assert code == 0 and "advisories" in out

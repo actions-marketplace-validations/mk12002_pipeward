@@ -51,6 +51,23 @@ RULES = [
 
 GITHUB_SECRET_EXPR_RE = re.compile(r"\$\{\{\s*secrets\.([A-Za-z0-9_]+)\s*\}\}")
 ECHO_RE = re.compile(r"^\s*(echo|printf|print)\b")
+_QUOTED_RE = re.compile(r"'[^']*'|\"(?:\\.|[^\"\\])*\"")
+# Output piped into another command (not tee) or redirected into a file never
+# reaches the job log: `echo "$PW" | docker login --password-stdin` is the
+# recommended safe pattern, not an exposure.
+_LEAVES_LOG_RE = re.compile(
+    r"(?<!\|)\|(?!\|)(?!\s*tee\b)|(?<![0-9&>])>>?(?!>)(?!\s*&)(?!\s*/dev/std)"
+)
+
+
+def _echo_reaches_log(text: str) -> bool:
+    if not ECHO_RE.match(text):
+        return False
+    bare = _QUOTED_RE.sub("''", text)
+    first_cmd = re.split(r"&&|;|\|\|", bare, maxsplit=1)[0]
+    return not _LEAVES_LOG_RE.search(first_cmd)
+
+
 SHELL_SECRETISH_VAR_RE = re.compile(
     r"\$\{?([A-Za-z_][A-Za-z0-9_]*(?:SECRET|TOKEN|PASSWORD|PASSWD|API_KEY|ACCESS_KEY|CREDENTIAL)[A-Za-z0-9_]*)\}?",
     re.IGNORECASE,
@@ -207,7 +224,7 @@ def _github_job(pipeline: Pipeline, job: Job) -> list[Finding]:
                 continue
             if first_secret_use is None:
                 first_secret_use = (step, line_no)
-            if ECHO_RE.match(text):
+            if _echo_reaches_log(text):
                 findings.append(
                     Finding(
                         rule_id="R5",
@@ -300,7 +317,7 @@ def _shell_echo_job(pipeline: Pipeline, job: Job) -> list[Finding]:
     credential_vars = {k for k, v in pipeline.env.items() if str(v).startswith("credentials(")}
     for step in job.steps:
         for line_no, text in step.run_lines():
-            if not ECHO_RE.match(text.strip()):
+            if not _echo_reaches_log(text.strip()):
                 continue
             hits = {m.group(1) for m in SHELL_SECRETISH_VAR_RE.finditer(text)}
             hits |= {v for v in credential_vars if re.search(r"\$\{?" + re.escape(v), text)}

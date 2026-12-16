@@ -78,7 +78,7 @@
             "untrusted_reachable": true
           },
           "ruleId": "secret-untrusted-context",
-          "ruleIndex": 32
+          "ruleIndex": 33
         },
         {
           "level": "error",
@@ -154,7 +154,7 @@
             "untrusted_reachable": true
           },
           "ruleId": "oidc-untrusted",
-          "ruleIndex": 28
+          "ruleIndex": 29
         },
         {
           "level": "error",
@@ -268,7 +268,7 @@
             "untrusted_reachable": true
           },
           "ruleId": "unpinned-third-party",
-          "ruleIndex": 17
+          "ruleIndex": 18
         },
         {
           "level": "error",
@@ -306,7 +306,7 @@
             "untrusted_reachable": true
           },
           "ruleId": "oidc-untrusted",
-          "ruleIndex": 28
+          "ruleIndex": 29
         },
         {
           "level": "error",
@@ -344,7 +344,7 @@
             "untrusted_reachable": true
           },
           "ruleId": "secret-echoed",
-          "ruleIndex": 30
+          "ruleIndex": 31
         },
         {
           "level": "error",
@@ -382,7 +382,7 @@
             "untrusted_reachable": true
           },
           "ruleId": "secret-untrusted-context",
-          "ruleIndex": 32
+          "ruleIndex": 33
         },
         {
           "level": "error",
@@ -420,7 +420,7 @@
             "untrusted_reachable": true
           },
           "ruleId": "curl-pipe-shell",
-          "ruleIndex": 37
+          "ruleIndex": 38
         },
         {
           "level": "error",
@@ -496,7 +496,7 @@
             "untrusted_reachable": true
           },
           "ruleId": "secret-echoed",
-          "ruleIndex": 30
+          "ruleIndex": 31
         },
         {
           "level": "error",
@@ -534,7 +534,7 @@
             "untrusted_reachable": true
           },
           "ruleId": "curl-pipe-shell",
-          "ruleIndex": 37
+          "ruleIndex": 38
         },
         {
           "level": "error",
@@ -610,7 +610,7 @@
             "untrusted_reachable": true
           },
           "ruleId": "curl-pipe-shell",
-          "ruleIndex": 37
+          "ruleIndex": 38
         },
         {
           "level": "error",
@@ -648,7 +648,7 @@
             "untrusted_reachable": true
           },
           "ruleId": "secret-echoed",
-          "ruleIndex": 30
+          "ruleIndex": 31
         },
         {
           "level": "warning",
@@ -800,7 +800,7 @@
             "untrusted_reachable": false
           },
           "ruleId": "curl-pipe-shell",
-          "ruleIndex": 37
+          "ruleIndex": 38
         },
         {
           "level": "error",
@@ -975,7 +975,7 @@
             "untrusted_reachable": true
           },
           "ruleId": "write-all",
-          "ruleIndex": 26
+          "ruleIndex": 27
         },
         {
           "level": "error",
@@ -1013,7 +1013,7 @@
             "untrusted_reachable": true
           },
           "ruleId": "unpinned-first-party",
-          "ruleIndex": 18
+          "ruleIndex": 19
         },
         {
           "level": "error",
@@ -1051,7 +1051,7 @@
             "untrusted_reachable": true
           },
           "ruleId": "oidc-untrusted",
-          "ruleIndex": 28
+          "ruleIndex": 29
         },
         {
           "level": "error",
@@ -1089,7 +1089,7 @@
             "untrusted_reachable": true
           },
           "ruleId": "unpinned-first-party",
-          "ruleIndex": 18
+          "ruleIndex": 19
         },
         {
           "level": "warning",
@@ -1165,7 +1165,7 @@
             "untrusted_reachable": true
           },
           "ruleId": "image-mutable-latest",
-          "ruleIndex": 19
+          "ruleIndex": 20
         },
         {
           "level": "warning",
@@ -1241,7 +1241,7 @@
             "untrusted_reachable": true
           },
           "ruleId": "image-mutable-latest",
-          "ruleIndex": 19
+          "ruleIndex": 20
         },
         {
           "level": "warning",
@@ -1274,7 +1274,7 @@
             "untrusted_reachable": false
           },
           "ruleId": "unpinned-repository-resource",
-          "ruleIndex": 24
+          "ruleIndex": 25
         },
         {
           "level": "warning",
@@ -1307,7 +1307,7 @@
             "untrusted_reachable": false
           },
           "ruleId": "debug-logging",
-          "ruleIndex": 35
+          "ruleIndex": 36
         },
         {
           "level": "warning",
@@ -1345,7 +1345,7 @@
             "untrusted_reachable": false
           },
           "ruleId": "image-mutable-latest",
-          "ruleIndex": 19
+          "ruleIndex": 20
         },
         {
           "level": "warning",
@@ -1378,7 +1378,7 @@
             "untrusted_reachable": false
           },
           "ruleId": "plaintext-secret",
-          "ruleIndex": 36
+          "ruleIndex": 37
         },
         {
           "level": "note",
@@ -1454,7 +1454,7 @@
             "untrusted_reachable": false
           },
           "ruleId": "image-pinned-tag",
-          "ruleIndex": 20
+          "ruleIndex": 21
         },
         {
           "codeFlows": [
@@ -1585,7 +1585,7 @@
             "security-severity": "9.5"
           },
           "ruleId": "attack-path",
-          "ruleIndex": 44
+          "ruleIndex": 45
         },
         {
           "codeFlows": [
@@ -1700,7 +1700,7 @@
             "security-severity": "9.5"
           },
           "ruleId": "attack-path",
-          "ruleIndex": 44
+          "ruleIndex": 45
         },
         {
           "codeFlows": [
@@ -1852,7 +1852,7 @@
             "security-severity": "9.5"
           },
           "ruleId": "attack-path",
-          "ruleIndex": 44
+          "ruleIndex": 45
         },
         {
           "codeFlows": [
@@ -1949,7 +1949,7 @@
             "security-severity": "9.5"
           },
           "ruleId": "attack-path",
-          "ruleIndex": 44
+          "ruleIndex": 45
         },
         {
           "codeFlows": [
@@ -2046,7 +2046,7 @@
             "security-severity": "9.5"
           },
           "ruleId": "attack-path",
-          "ruleIndex": 44
+          "ruleIndex": 45
         },
         {
           "codeFlows": [
@@ -2162,7 +2162,7 @@
             "security-severity": "8.0"
           },
           "ruleId": "attack-path",
-          "ruleIndex": 44
+          "ruleIndex": 45
         }
       ],
       "tool": {
@@ -2559,6 +2559,29 @@
               },
               "shortDescription": {
                 "text": "Azure predefined variable macro-expanded into a script"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "The pinned version of this action matches a GitHub security advisory or a known supply-chain compromise in Pipeward's offline snapshot. Unlike every other check, this one depends on data that is refreshed with `pipeward update`, so it tracks the threat landscape over time."
+              },
+              "help": {
+                "text": "The pinned version of this action matches a GitHub security advisory or a known supply-chain compromise in Pipeward's offline snapshot. Unlike every other check, this one depends on data that is refreshed with `pipeward update`, so it tracks the threat landscape over time.\n\nRule family R3 (Action / image pinning): Actions, container images, GitLab includes/components, Jenkins shared libraries and Azure repository resources referenced by mutable tags or branches instead of commit SHAs / digests — a supply-chain hijack vector, weighted by first- vs third-party publisher.\n\nFalse-positive note: SHA pinning trades away automatic updates; pair it with an update bot. First-party (actions/, github/) references are lower urgency, not zero.\n\nOWASP: CICD-SEC-3 · CWE-1104"
+              },
+              "helpUri": "https://github.com/mk12002/pipeward/blob/main/docs/architecture/detection-rules.md",
+              "id": "known-vulnerable-action",
+              "name": "KnownVulnerableAction",
+              "properties": {
+                "rule_family": "R3",
+                "tags": [
+                  "security",
+                  "R3",
+                  "CICD-SEC-3",
+                  "CWE-1104"
+                ]
+              },
+              "shortDescription": {
+                "text": "Action version with a published advisory or known compromise"
               }
             },
             {

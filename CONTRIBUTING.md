@@ -44,8 +44,9 @@ existing rule family (R1–R7). A new family is only needed for a new category.
 3. **Add a `CheckInfo` entry** to `rules/catalog.py`: kind, rule, title,
    platforms, OWASP CI/CD risk, CWE, a plain-language explanation, and
    whether it can be autofixed. It feeds `explain`, `rules list --checks` and
-   the SARIF rule metadata. A test fails if any emitted kind is missing from
-   the catalog.
+   the SARIF rule metadata. Add a one-line "how to fix" to `FIXES` in the
+   same file; `explain` prints it. Tests fail if any emitted kind is missing
+   from the catalog or has no fix line.
 4. **Document it** in `docs/architecture/detection-rules.md` (a test checks
    that every kind appears there) and in `docs/methodology/owasp-mapping.md`.
 5. Choose `base_severity` and `confidence` honestly. If the finding's danger already encodes trigger context (like R1), set `escalatable=False` so it isn't double-escalated.

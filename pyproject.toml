@@ -35,6 +35,9 @@ dependencies = ["ruamel.yaml>=0.18,<0.19"]
 dev = ["pytest>=8.0", "pytest-cov>=5.0", "ruff>=0.4", "mypy>=1.10", "jsonschema>=4.0"]
 # Documentation site (MkDocs Material). Installed only when building the docs.
 docs = ["mkdocs>=1.6", "mkdocs-material>=9.5"]
+# For the screenshot and social-card scripts only (needs a headless Chrome too,
+# for the HTML captures). Never imported by the tool.
+screenshots = ["pillow>=10", "markdown>=3.5"]
 
 [project.scripts]
 pipeward = "pipeward.cli:main"
@@ -42,8 +45,8 @@ pipeward = "pipeward.cli:main"
 [project.urls]
 Homepage = "https://github.com/mk12002/pipeward"
 Repository = "https://github.com/mk12002/pipeward"
-Documentation = "https://github.com/mk12002/pipeward/tree/main/docs"
-Changelog = "https://github.com/mk12002/pipeward/blob/main/docs/CHANGELOG.md"
+Documentation = "https://mk12002.github.io/pipeward/"
+Changelog = "https://github.com/mk12002/pipeward/blob/main/CHANGELOG.md"
 Issues = "https://github.com/mk12002/pipeward/issues"
 
 [tool.setuptools.packages.find]
@@ -51,7 +54,7 @@ where = ["src"]
 include = ["pipeward*"]
 
 [tool.setuptools.package-data]
-pipeward = ["py.typed"]
+pipeward = ["py.typed", "data/*.json"]
 
 [tool.ruff]
 line-length = 100
@@ -60,6 +63,12 @@ target-version = "py311"
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B"]
 ignore = ["E501"]
+
+[tool.bandit]
+# B604 (shell=True) is a false positive here: `shell=` is a field of Pipeward's
+# own Step model (the shell a scanned step declares). Pipeward never starts a
+# process; tests/test_security_hardening.py enforces that.
+skips = ["B604"]
 
 [tool.mypy]
 python_version = "3.11"

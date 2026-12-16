@@ -50,11 +50,15 @@ PRIVILEGED_UNTRUSTED_EVENTS = {
     "issues",
     "discussion",
     "discussion_comment",
+}
+# Events carrying attacker input but running *without* secrets, and with a
+# read-only token, when the pull request comes from a fork. GitHub applies the
+# fork restrictions to the review events too, not only to pull_request.
+INPUT_ONLY_UNTRUSTED_EVENTS = {
+    "pull_request",
     "pull_request_review",
     "pull_request_review_comment",
 }
-# Events carrying attacker input but running *without* secrets by default.
-INPUT_ONLY_UNTRUSTED_EVENTS = {"pull_request"}
 
 GITHUB_HOSTED_RUNNER_RE = re.compile(r"^(ubuntu|windows|macos)-", re.IGNORECASE)
 
@@ -183,8 +187,18 @@ class GitHubActionsPlatform(Platform):
             pipeline.warnings.append("unrecognized 'on:' shape")
             return []
 
+        raw_on = on if isinstance(on, dict) else {}
         triggers = []
         for event, quals, ev_line in events:
+            if event == "workflow_run":
+                upstreams = raw_on.get(event)
+                names = upstreams.get("workflows") if isinstance(upstreams, dict) else None
+                if isinstance(names, list):
+                    quals = {**quals, "upstream_workflows": "\n".join(str(n) for n in names)}
+                brs = upstreams.get("branches") if isinstance(upstreams, dict) else None
+                if isinstance(brs, (list, str)):
+                    br_list = brs if isinstance(brs, list) else [brs]
+                    quals = {**quals, "branches": "\n".join(str(b) for b in br_list)}
             triggers.append(
                 Trigger(
                     event=event,
@@ -212,6 +226,11 @@ class GitHubActionsPlatform(Platform):
             needs=[needs] if isinstance(needs, str) else [str(n) for n in needs or [] if n],
             outputs=as_str_dict(node.get("outputs")),
         )
+        env_node = node.get("environment")
+        if isinstance(env_node, dict):
+            env_node = env_node.get("name")
+        if env_node:
+            job.environment = str(env_node)
 
         runs_on = node.get("runs-on")
         if isinstance(runs_on, str):
@@ -282,6 +301,7 @@ class GitHubActionsPlatform(Platform):
             env=as_str_dict(node.get("env")),
             with_=as_str_dict(node.get("with")),
             shell=str(node["shell"]) if "shell" in node else None,
+            working_directory=str(node.get("working-directory") or ""),
             id=str(node["id"]) if "id" in node else None,
             condition=str(node["if"]) if "if" in node else None,
             condition_line=value_line(node, "if", line) if "if" in node else 0,
@@ -394,6 +414,14 @@ def is_unsound_condition(cond: str | None) -> bool:
     )
 
 
+def is_constant_false(cond: str | None) -> bool:
+    """An `if:` that is a literal false (``if: false``, ``if: ${{ false }}``),
+    so the job never runs and is unreachable."""
+    if cond is None or is_unsound_condition(cond):
+        return False
+    return _strip_expr(cond).strip().lower() in ("false", "0", "'false'")
+
+
 def condition_events(cond: str | None, all_events: set[str]) -> set[str] | None:
     """Events a job can run on given its `if:` (None = unrestricted)."""
     if not cond or is_unsound_condition(cond):
@@ -417,7 +445,11 @@ def condition_events(cond: str | None, all_events: set[str]) -> set[str] | None:
     return allowed
 
 
-def condition_guard(cond: str | None) -> str:
+def condition_guard(
+    cond: str | None,
+    all_events: set[str] | None = None,
+    privileged: set[str] | None = None,
+) -> str:
     """A recognized mitigating guard in a job condition ('' if none).
 
     Only guards that hold for the whole condition count: each must sit in a
@@ -427,16 +459,147 @@ def condition_guard(cond: str | None) -> str:
         return ""
     expr = _strip_expr(cond)
     for conjunct in split_top_level(expr, "&&"):
-        if len(split_top_level(conjunct.strip("() "), "||")) > 1:
+        disjuncts = split_top_level(_unwrap(conjunct), "||")
+        if len(disjuncts) > 1:
+            # `a || b` guards only if every branch is guarded or can run only
+            # on an event no outsider controls (e.g. merge_group, push).
+            branch_guards = [_branch_guard(d, all_events, privileged) for d in disjuncts]
+            if all(branch_guards):
+                named = [g for g in branch_guards if g != _TRUSTED_EVENT_BRANCH]
+                if named:
+                    return named[0]
             continue
-        if GUARD_FORK_RE.search(conjunct):
-            return "same-repository (non-fork) check"
-        if GUARD_ASSOCIATION_RE.search(conjunct):
-            return "author_association maintainer gate"
-        m = GUARD_ACTOR_RE.search(conjunct)
-        if m and not m.group(2).endswith("[bot]"):
-            return f"actor gate ({m.group(2)})"
+        found = _single_guard(conjunct)
+        if found:
+            return found
     return ""
+
+
+_TRUSTED_EVENT_BRANCH = "trusted-event branch"
+_OUTSIDER_EVENTS = PRIVILEGED_UNTRUSTED_EVENTS | INPUT_ONLY_UNTRUSTED_EVENTS
+
+
+def _unwrap(text: str) -> str:
+    """Strip parentheses that enclose the whole text."""
+    c = text.strip()
+    while c.startswith("(") and c.endswith(")"):
+        depth = 0
+        for i, ch in enumerate(c):
+            depth += (ch == "(") - (ch == ")")
+            if depth == 0 and i < len(c) - 1:
+                return c  # the first "(" closes early: "(a) || (b)"
+        c = c[1:-1].strip()
+    return c
+
+
+GUARD_UPSTREAM_TRUSTED_RE = re.compile(
+    r"github\.event\.workflow_run\.event\s*==\s*"
+    r"'(push|schedule|workflow_dispatch|release|merge_group)'"
+)
+GUARD_LABEL_RE = re.compile(
+    r"github\.event\.label\.name\s*==|labels\.\*\.name|github\.event\.label\.name\s*!="
+)
+
+
+def _single_guard(text: str) -> str:
+    if GUARD_FORK_RE.search(text):
+        return "same-repository (non-fork) check"
+    m = GUARD_UPSTREAM_TRUSTED_RE.search(text)
+    if m:
+        return f"upstream-run check (workflow_run.event == '{m.group(1)}')"
+    if GUARD_ASSOCIATION_RE.search(text):
+        return "author_association maintainer gate"
+    m = GUARD_ACTOR_RE.search(text)
+    if m and not m.group(2).endswith("[bot]"):
+        return f"actor gate ({m.group(2)})"
+    return ""
+
+
+def _branch_guard(
+    branch: str, all_events: set[str] | None = None, privileged: set[str] | None = None
+) -> str:
+    """The guard protecting one `||` branch, `_TRUSTED_EVENT_BRANCH` when the
+    branch can only run on events outsiders cannot trigger, else ''."""
+    inner = _unwrap(branch)
+    if all_events is not None and privileged is not None:
+        evs = condition_events(inner, all_events)
+        if evs is not None and not (evs & privileged):
+            return _TRUSTED_EVENT_BRANCH
+    for part in split_top_level(inner, "&&"):
+        p = _unwrap(part)
+        m = EVENT_EQ_RE.fullmatch(p)
+        if m and m.group(1) not in _OUTSIDER_EVENTS:
+            return _TRUSTED_EVENT_BRANCH
+    # A branch holds no top-level `||`, so this recursion always shrinks.
+    return condition_guard(inner, all_events, privileged)
+
+
+# `needs.<job>.outputs.<name> == 'true'` where the name says a script decided
+# the actor or commit is trusted (a computed trust check).
+TRUST_OUTPUT_RE = re.compile(
+    r"needs\.[\w-]+\.outputs\.[\w-]*(?:trust|maintainer|allowed|authori[sz]ed|permission"
+    r"|approved|is[-_]?member|collaborator|privileged)[\w-]*\s*==\s*(?:'true'|true)",
+    re.IGNORECASE,
+)
+
+
+def _gate_kind(text: str) -> str:
+    if GUARD_LABEL_RE.search(text):
+        return "label"
+    if TRUST_OUTPUT_RE.search(text):
+        return "trust"
+    return ""
+
+
+def condition_approval_gate(
+    cond: str | None,
+    all_events: set[str] | None = None,
+    privileged: set[str] | None = None,
+) -> str:
+    """'label' or 'trust' when the job only runs behind a human/computed
+    approval in some top-level ``&&`` conjunct ('' otherwise). Each ``||``
+    branch must carry the gate or be unable to run on an outsider event."""
+    if not cond or is_unsound_condition(cond):
+        return ""
+    for conjunct in split_top_level(_strip_expr(cond), "&&"):
+        disjuncts = split_top_level(_unwrap(conjunct), "||")
+        kinds = []
+        for d in disjuncts:
+            kind = _gate_kind(d)
+            if not kind and all_events is not None and privileged is not None:
+                evs = condition_events(_unwrap(d), all_events)
+                if evs is not None and not (evs & privileged):
+                    kind = "trusted-event"
+            kinds.append(kind)
+        if disjuncts and all(kinds):
+            real = [k for k in kinds if k != "trusted-event"]
+            if real:
+                return real[0]
+    return ""
+
+
+def condition_label_gate(cond: str | None) -> bool:
+    """Back-compat helper: is there a label approval gate?"""
+    return condition_approval_gate(cond) == "label"
+
+
+_REQUIRED_OUTPUT_RE = re.compile(
+    r"needs\.([\w-]+)\.outputs\.[\w-]+\s*(?:!=\s*''|!=\s*\"\"|==\s*'[^']+'|==\s*true)"
+)
+
+
+def required_output_deps(cond: str | None) -> set[str]:
+    """Dependencies whose outputs a top-level conjunct requires to be set: the
+    job cannot run unless those dependencies ran, even under always()."""
+    if not cond or is_unsound_condition(cond):
+        return set()
+    deps: set[str] = set()
+    for conjunct in split_top_level(_strip_expr(cond), "&&"):
+        disjuncts = split_top_level(_unwrap(conjunct), "||")
+        found = [set(_REQUIRED_OUTPUT_RE.findall(d)) for d in disjuncts]
+        if found and all(found):
+            deps |= set.intersection(*found)
+    return deps
 
 
 def resolve_reachability(pipeline: Pipeline) -> None:
@@ -455,28 +618,64 @@ def resolve_reachability(pipeline: Pipeline) -> None:
         if job.name in resolved:
             return resolved[job.name]
         events = condition_events(job.condition, all_events)
-        guard = condition_guard(job.condition)
+        guard = condition_guard(job.condition, all_events, privileged)
         status_override = bool(
             job.condition and re.search(r"\b(always|failure|cancelled)\s*\(", job.condition)
         )
-        if not status_override:
-            for dep in job.needs:
-                dep_job = by_name.get(dep)
-                if dep_job is None or dep in seen:
-                    continue
-                dep_events, dep_guard = resolve(dep_job, seen | {job.name})
-                if dep_events is not None:
-                    events = dep_events if events is None else events & dep_events
-                guard = guard or dep_guard
+        deps = (
+            list(job.needs)
+            if not status_override
+            else sorted(required_output_deps(job.condition) & set(job.needs))
+        )
+        for dep in deps:
+            dep_job = by_name.get(dep)
+            if dep_job is None or dep in seen:
+                continue
+            dep_events, dep_guard = resolve(dep_job, seen | {job.name})
+            if dep_events is not None:
+                events = dep_events if events is None else events & dep_events
+            guard = guard or dep_guard
         resolved[job.name] = (events, guard)
         return resolved[job.name]
 
     for job in pipeline.jobs:
+        # Reset: resolve_reachability may run again (cross-workflow linking,
+        # workflow_run demotion), and must be able to clear an earlier verdict.
+        job.reachable_from_untrusted = False
+        job.untrusted_reason = ""
+        job.guard = ""
+        job.approval_gate = ""
         events, guard = resolve(job, frozenset())
+        if is_constant_false(job.condition):
+            events = set()
         effective = all_events if events is None else (events & all_events) or set()
         job.events = frozenset(effective) if events is not None else None
         reachable_events = sorted(effective & privileged)
         job.guard = guard if reachable_events else ""
+        if reachable_events and not guard:
+            gate = condition_approval_gate(job.condition, all_events, privileged)
+            inherited = [
+                t.qualifiers.get("approval_gate")
+                for t in pipeline.triggers
+                if t.event in reachable_events and t.untrusted_privileged
+            ]
+            if gate == "label":
+                job.approval_gate = (
+                    "label gate (runs only after a maintainer adds a label; new "
+                    "commits pushed after labeling still run unless the SHA is pinned)"
+                )
+            elif gate == "trust":
+                job.approval_gate = (
+                    "computed trust check (a job output decides whether the actor or "
+                    "commit is trusted; verify the script that sets it)"
+                )
+            elif inherited and all(inherited):
+                job.approval_gate = str(inherited[0])
+            elif job.environment:
+                job.approval_gate = (
+                    f"deployment environment '{job.environment}' (a gate only if it "
+                    "requires reviewers)"
+                )
         if reachable_events and not guard:
             job.reachable_from_untrusted = True
             job.untrusted_reason = (
@@ -487,6 +686,28 @@ def resolve_reachability(pipeline: Pipeline) -> None:
             job.untrusted_reason = (
                 f"triggered by {', '.join(reachable_events)} but guarded by a {guard}"
             )
+    # A job that needs an approval-gated job runs only after that approval
+    # (unless its own `if:` overrides the dependency status).
+    changed = True
+    while changed:
+        changed = False
+        for job in pipeline.jobs:
+            if job.approval_gate or job.guard or not job.reachable_from_untrusted:
+                continue
+            deps = job.needs
+            if job.condition and re.search(r"\b(always|failure|cancelled)\s*\(", job.condition):
+                deps = sorted(required_output_deps(job.condition) & set(job.needs))
+            gated = next(
+                (
+                    by_name[d].approval_gate
+                    for d in deps
+                    if d in by_name and by_name[d].approval_gate
+                ),
+                "",
+            )
+            if gated:
+                job.approval_gate = gated
+                changed = True
 
 
 def job_events(pipeline: Pipeline, job: Job) -> set[str]:
@@ -523,26 +744,83 @@ def is_checkout(step: Step) -> bool:
     return bool(step.uses and step.uses.name.rstrip("/").endswith("actions/checkout"))
 
 
-def is_pr_head_checkout(step: Step) -> bool:
+# Which events carry the payload a PR-head reference reads. A reference to a
+# payload the triggering event does not have expands to an empty string, so
+# actions/checkout falls back to the default branch (trusted code): e.g.
+# `ref: ${{ github.event.pull_request.head.sha }}` under issue_comment.
+_PR_PAYLOAD_EVENTS = {
+    "pull_request_target",
+    "pull_request",
+    "pull_request_review",
+    "pull_request_review_comment",
+}
+_PAYLOAD_EVENTS: tuple[tuple[re.Pattern[str], frozenset[str]], ...] = (
+    (re.compile(r"github\.event\.pull_request\.|github\.head_ref"), frozenset(_PR_PAYLOAD_EVENTS)),
+    (re.compile(r"github\.event\.workflow_run\."), frozenset({"workflow_run"})),
+    (re.compile(r"github\.event\.issue\."), frozenset({"issue_comment", "issues"})),
+)
+
+
+def _payload_available(text: str, regex: re.Pattern[str], events: set[str] | None) -> bool:
+    """Does `regex` match a reference that at least one of `events` populates?"""
+    for m in regex.finditer(text):
+        if events is None or m.group(0).startswith("refs/pull/"):
+            return True
+        family = next((evs for rx, evs in _PAYLOAD_EVENTS if rx.match(m.group(0))), None)
+        if family is None or family & events:
+            return True
+    return False
+
+
+def is_pr_head_checkout(step: Step, events: set[str] | None = None, job: Job | None = None) -> bool:
     """Does this step check out attacker-controlled PR-head code?
 
     Matches actions/checkout with a PR-head ref or fork repository, or raw
-    git/gh commands fetching PR head refs inside run scripts.
+    git/gh commands fetching PR head refs inside run scripts. With `events`
+    (the privileged events that reach the job), a checkout `ref:`/`repository:`
+    that only reads a payload none of those events carries is not a PR-head
+    checkout: it expands to empty and checks out the default branch.
     """
     if is_checkout(step):
         ref = str(step.with_.get("ref", ""))
-        if PR_HEAD_REF_RE.search(ref):
+        if _payload_available(ref, PR_HEAD_REF_RE, events):
             return True
-        if PR_HEAD_REPO_RE.search(str(step.with_.get("repository", ""))):
+        repo = str(step.with_.get("repository", ""))
+        if _payload_available(repo, PR_HEAD_REPO_RE, events):
             return True
     if step.run:
-        if PR_HEAD_REF_RE.search(step.run) and re.search(
-            r"\bgit\s+(checkout|fetch|pull|clone)\b|\bgh\s+pr\s+checkout\b", step.run
-        ):
-            return True
-        if MANUAL_PR_CHECKOUT_RE.search(step.run):
+        # The PR-head reference must be an argument of a command that brings
+        # PR code into the workspace. `git show/log/diff <head_sha>` only reads
+        # history, and an unrelated `git fetch` elsewhere in the script is not
+        # a checkout of that ref.
+        # `git fetch` alone only adds git objects; PR files reach the working
+        # tree only if the script also checks them out (or merges, resets...).
+        scripts = [s.run for s in (job.steps if job else [step]) if s.run]
+        fetch_only = not any(_WORKTREE_RE.search(text) for text in scripts)
+        for command in _COMMAND_SPLIT_RE.split(step.run):
+            if PR_HEAD_REF_RE.search(command) and _CODE_FETCH_RE.search(command):
+                if fetch_only and _GIT_FETCH_RE.search(command):
+                    continue
+                return True
+        m = MANUAL_PR_CHECKOUT_RE.search(step.run)
+        if m and not (fetch_only and _GIT_FETCH_RE.search(m.group(0))):
             return True
     return False
+
+
+_GIT_FETCH_RE = re.compile(r"\bgit\s+(?:-C\s+\S+\s+)?fetch\b")
+_WORKTREE_RE = re.compile(
+    r"\bgit\s+(?:-C\s+\S+\s+)?(checkout|switch|pull|clone|reset|merge|rebase|"
+    r"cherry-pick|restore|am|apply|worktree\s+add|read-tree|stash\s+apply)(?![\w-])"
+    r"|\bgh\s+(pr|repo)\s+(checkout|clone)\b"
+)
+
+
+_COMMAND_SPLIT_RE = re.compile(r"\n|&&|\|\||;")
+_CODE_FETCH_RE = re.compile(
+    r"\bgit\s+(?:-C\s+\S+\s+)?(checkout|switch|fetch|pull|clone|reset|merge|rebase|"
+    r"cherry-pick|worktree\s+add)\b|\bgh\s+pr\s+checkout\b"
+)
 
 
 def checkout_ref_from_step_output(step: Step) -> bool:
@@ -621,6 +899,25 @@ def is_artifact_download(step: Step) -> bool:
         script = str(step.with_.get("script", ""))
         return bool(re.search(r"\b(downloadArtifact|listWorkflowRunArtifacts)\b", script))
     return bool(step.run and re.search(r"\bgh\s+run\s+download\b", step.run))
+
+
+_OUTSIDE_WORKSPACE_RE = re.compile(
+    r"^\s*(\$\{\{\s*(runner\.temp|env\.RUNNER_TEMP)\s*\}\}|\$\{?RUNNER_TEMP\}?|/tmp\b|/var/tmp\b)"
+)
+
+
+def artifact_outside_workspace(step: Step) -> bool:
+    """Is the artifact extracted outside the workspace (runner.temp, /tmp)?
+
+    Then it cannot replace the scripts and local actions that later steps run
+    from the checkout; its contents are still untrusted *data*.
+    """
+    if step.uses and step.uses.name in ARTIFACT_DOWNLOAD_ACTIONS:
+        return bool(_OUTSIDE_WORKSPACE_RE.match(str(step.with_.get("path", ""))))
+    if step.run:
+        m = re.search(r"\bgh\s+run\s+download\b[^\n]*?(?:-D|--dir)[\s=]+[\"']?(\S+)", step.run)
+        return bool(m and _OUTSIDE_WORKSPACE_RE.match(m.group(1)))
+    return False
 
 
 def is_artifact_upload(step: Step) -> bool:

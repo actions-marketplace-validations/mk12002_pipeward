@@ -321,3 +321,17 @@ def test_markdown_and_html_render_baseline(tmp_path):
 
 def test_fixture_dir_exists():
     assert (FIXTURES / "chain").is_dir()
+
+
+def test_every_check_has_a_fix_line():
+    from pipeward.rules.catalog import CHECKS, FIXES
+
+    assert set(FIXES) == {c.kind for c in CHECKS}
+    assert all(len(v) > 20 for v in FIXES.values())
+
+
+def test_explain_prints_how_to_fix(capsys):
+    from pipeward.cli import main
+
+    assert main(["explain", "pwn-request"]) == 0
+    assert "How to fix: Build and test PR code" in capsys.readouterr().out

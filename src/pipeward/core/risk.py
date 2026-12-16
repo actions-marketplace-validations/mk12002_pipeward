@@ -30,6 +30,26 @@ HYGIENE_KINDS = {
     "parse-error",
 }
 
+# Findings that describe what an attacker would *gain* in a job (secrets, OIDC,
+# a write token, a self-hosted runner), not a way *in*. Two of them together are
+# still no exploit, so they cannot corroborate each other into P0: at least one
+# foothold (injection, pwn-request, unpinned code, curl|sh…) must take part.
+# Footholds and gains are linked explicitly by attack paths.
+EXPOSURE_KINDS = {
+    "secret-untrusted-context",
+    "oidc-untrusted",
+    "secrets-inherit",
+    "broad-write",
+    "write-all",
+    "missing-permissions",
+    "overprovisioned-secrets",
+    "self-hosted-pr",
+    "dangerous-trigger",
+    "credential-persistence",
+    "pr-context-credentials",
+    "secret-cli-arg",
+}
+
 SCORE_WEIGHTS: dict[Priority, int] = {
     Priority.P0: 50,
     Priority.P1: 20,
@@ -60,7 +80,8 @@ def assess(findings: list[Finding]) -> list[Finding]:
       3. Severity → priority (CRITICAL=P0, HIGH=P1, MEDIUM=P2, LOW/INFO=P3).
       4. LOW confidence caps priority at P3: surface, don't block.
       5. Corroboration: >=2 distinct rules at MEDIUM+/MEDIUM+ on one job bump
-         each participating finding one priority level.
+         each participating finding one priority level, if at least one of
+         them is a foothold (not only exposures such as secrets or OIDC).
     """
     for f in findings:
         if f.untrusted_reachable and f.escalatable and f.base_severity > Severity.INFO:
@@ -84,7 +105,8 @@ def assess(findings: list[Finding]) -> list[Finding]:
                     f.escalated = True
 
     for f in findings:
-        assert f.severity is not None
+        if f.severity is None:  # set for every finding above; explicit, not assert
+            raise RuntimeError(f"unassessed finding: {f.kind}")
         if f.confidence == Confidence.LOW:
             f.priority = Priority.P3
         else:
@@ -99,9 +121,11 @@ def assess(findings: list[Finding]) -> list[Finding]:
             and f.confidence >= Confidence.MEDIUM
             and f.kind not in HYGIENE_KINDS
         ]
-        if len({f.rule_id for f in participants}) >= 2:
+        has_foothold = any(f.kind not in EXPOSURE_KINDS for f in participants)
+        if has_foothold and len({f.rule_id for f in participants}) >= 2:
             for f in participants:
-                assert f.priority is not None
+                if f.priority is None:
+                    raise RuntimeError(f"unprioritized finding: {f.kind}")
                 # Corroboration bumps one level, but P0 is reserved for
                 # attacker-reachable criticals: on a trusted-trigger job it
                 # floors at P1, so a pile of pinning + permission hygiene on a

@@ -10,6 +10,8 @@ core.risk when R2/R5 corroborate on the same job.
 
 from __future__ import annotations
 
+import re
+
 from pipeward.core.models import (
     Confidence,
     Finding,
@@ -23,6 +25,7 @@ from pipeward.core.models import (
 from pipeward.platforms.azure_pipelines import is_self_hosted_pool
 from pipeward.platforms.github_actions import (
     allows_unsafe_checkout,
+    artifact_outside_workspace,
     checkout_protection,
     checkout_ref_from_step_output,
     is_artifact_download,
@@ -118,7 +121,11 @@ def _check_github(pipeline: Pipeline) -> list[Finding]:
             "the guard cannot be bypassed (and that the checked-out SHA cannot change "
             "after approval)."
             if job.guard
-            else ""
+            else (
+                f" The job sits behind a {job.approval_gate}; confidence is reduced."
+                if job.approval_gate
+                else ""
+            )
         )
         for step in job.steps:
             if allows_unsafe_checkout(step):
@@ -149,12 +156,16 @@ def _check_github(pipeline: Pipeline) -> list[Finding]:
                         escalatable=False,
                     )
                 )
-            head_checkout = is_pr_head_checkout(step)
+            head_checkout = is_pr_head_checkout(step, set(events), job)
             derived = not head_checkout and checkout_ref_from_step_output(step)
             if not (head_checkout or derived):
                 continue
             pwn_found = True
-            confidence = Confidence.MEDIUM if (job.guard or derived) else Confidence.HIGH
+            confidence = (
+                Confidence.MEDIUM
+                if (job.guard or job.approval_gate or derived)
+                else Confidence.HIGH
+            )
             note = guard_note
             if derived:
                 note += (
@@ -185,6 +196,16 @@ def _check_github(pipeline: Pipeline) -> list[Finding]:
                 note += (
                     " The checkout is done manually (git/gh), which bypasses "
                     "actions/checkout's platform protections entirely."
+                )
+            sub = _isolated_checkout_dir(job, step)
+            if sub:
+                confidence = min(confidence, Confidence.MEDIUM)
+                note += (
+                    f" PR code is checked out into the subdirectory '{sub}' and no later "
+                    "step runs from it or calls a script inside it; if trusted tooling "
+                    "only reads it as data this is not code execution, but verify that "
+                    "nothing (build files, hooks, configs that run commands) executes "
+                    "from it."
                 )
             findings.append(_pwn_finding(pipeline, job, step, events, confidence, note))
 
@@ -235,6 +256,7 @@ def _check_github(pipeline: Pipeline) -> list[Finding]:
             continue
         for step in job.steps:
             if is_artifact_download(step):
+                outside = artifact_outside_workspace(step)
                 findings.append(
                     Finding(
                         rule_id="R1",
@@ -246,6 +268,13 @@ def _check_github(pipeline: Pipeline) -> list[Finding]:
                             "attacker-controlled input; extracting or executing "
                             "them in this privileged context is the artifact-"
                             "poisoning pattern."
+                            + (
+                                " They are extracted outside the workspace, so they "
+                                "cannot replace scripts the job runs; treat their "
+                                "contents as untrusted data."
+                                if outside
+                                else ""
+                            )
                         ),
                         remediation=(
                             "Treat downloaded artifacts as untrusted data: never "
@@ -259,7 +288,7 @@ def _check_github(pipeline: Pipeline) -> list[Finding]:
                         job_name=job.name,
                         step_name=step.name,
                         base_severity=Severity.MEDIUM,
-                        confidence=Confidence.MEDIUM,
+                        confidence=Confidence.LOW if outside else Confidence.MEDIUM,
                         evidence=f"workflow_run trigger + artifact download at step '{step.name}'",
                         untrusted_reachable=not job.guard,
                         escalatable=False,
@@ -413,3 +442,25 @@ def _check_jenkins(pipeline: Pipeline) -> list[Finding]:
             )
         )
     return findings
+
+
+def _isolated_checkout_dir(job: Job, step: Step) -> str:
+    """The subdirectory an actions/checkout puts PR code in, when no later step
+    in the job runs from it or references it ('' otherwise)."""
+    if not is_checkout(step):
+        return ""
+    sub = str(step.with_.get("path", "") or "").strip().strip("/")
+    if not sub or sub in (".", "./") or "${{" in sub:
+        return ""
+    mention = re.compile(rf"(?<![\w.-]){re.escape(sub)}(?![\w.-])")
+    later = job.steps[job.steps.index(step) + 1 :] if step in job.steps else []
+    for other in later:
+        texts = [
+            other.run or "",
+            other.working_directory,
+            other.uses.raw if other.uses else "",
+            " ".join(str(v) for v in other.with_.values()),
+        ]
+        if any(mention.search(t) for t in texts):
+            return ""
+    return sub

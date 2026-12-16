@@ -1,7 +1,7 @@
 # Detection Rules
 
 Pipeward ships seven rule families (R1–R7) plus a synthetic R0 for
-unparseable files, 44 checks in total. Every rule is written once against the
+unparseable files, 45 checks in total. Every rule is written once against the
 normalized pipeline model, so it applies to every platform that can express
 the construct.
 
@@ -78,6 +78,7 @@ The fix is to route the value through `env:` and quote it;
 
 | kind | platforms | detects |
 |---|---|---|
+| `known-vulnerable-action` | GH | A `uses:` action whose pinned version matches a published GitHub security advisory or a known supply-chain compromise in the offline snapshot (CRITICAL/HIGH by advisory severity). The one data-driven check: refresh it with `pipeward update`. |
 | `unpinned-third-party` | GH | A third-party action on a mutable tag or branch (HIGH). |
 | `unpinned-first-party` | GH | A first-party action (`actions/*`, `github/*`, or `--trusted-actions`) on a mutable ref (MEDIUM, hygiene). |
 | `image-mutable-latest` | all | A container image that is untagged or `:latest` (MEDIUM, hygiene). |
@@ -90,6 +91,14 @@ The fix is to route the value through `env:` and quote it;
 *FP note:* SHA pinning has an update-burden tradeoff, so pair it with a
 dependency bot. `--trusted-actions PREFIX` reclassifies your organization's
 actions as first-party.
+
+`known-vulnerable-action` is the only check whose verdict changes over time
+rather than with the code: it reads a snapshot of the [GitHub Advisory
+Database](https://github.com/advisories?query=type%3Areviewed+ecosystem%3Aactions)
+that ships with each release and is refreshed on demand with `pipeward update`.
+A scan never goes online; only `update` does. A moving tag (e.g. `@v1`) on an
+action whose tags were re-pointed during an incident is flagged because it may
+resolve to the malicious commit — pinning a known-good commit SHA clears it.
 
 ## R4 — Token permissions
 
@@ -149,7 +158,10 @@ Rules are independent detectors. The **risk model** reads their co-occurrence:
   (the exfiltration kill chain).
 - Two distinct substantive findings on one job corroborate each other up one
   priority level. They reach the merge-blocking `P0` only when the job is
-  attacker-reachable.
+  attacker-reachable, and only when at least one of them is a **foothold**.
+  Exposure findings (`secret-untrusted-context`, `oidc-untrusted`,
+  `broad-write`, `secret-cli-arg` and similar) describe what an attacker would
+  gain, so two of them together stay at P1: there is still no way in.
 - The **attack-path builder** links a foothold (`pwn-request` or any R2 kind)
   to what the job can reach: secrets, a write token, OIDC, a self-hosted
   runner, the cache, or a publish step. It follows these links across files

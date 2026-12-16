@@ -121,6 +121,7 @@ class Step:
     env: dict[str, Any] = field(default_factory=dict)
     with_: dict[str, Any] = field(default_factory=dict)
     shell: str | None = None  # e.g. "bash", "groovy-double", "groovy-single"
+    working_directory: str = ""  # GitHub `working-directory:` of a run step
     # For reusable-workflow call pseudo-steps: the job-level `secrets:` value
     # ("inherit", a mapping, or None).
     secrets: Any = None
@@ -179,6 +180,12 @@ class Job:
     events: frozenset[str] | None = None
     # A recognized mitigating guard in the job's `if:` (fork check, actor gate).
     guard: str = ""
+    # GitHub `environment:` name (protected environments can require approval).
+    environment: str = ""
+    # A human-approval gate that does not by itself keep outsiders out (a
+    # maintainer-applied label, a deployment environment): lowers confidence
+    # but the route stays reachable.
+    approval_gate: str = ""
 
 
 @dataclass
@@ -212,6 +219,9 @@ class Pipeline:
     tainted_inputs: dict[str, str] = field(default_factory=dict)
     # Free-form link notes from the cross-file pass ("called from …").
     linked_from: list[str] = field(default_factory=list)
+    # Platform-specific facts other files inherit (e.g. GitLab `workflow:` rules
+    # that also govern jobs in locally included files).
+    meta: dict[str, Any] = field(default_factory=dict)
 
     def untrusted_privileged_triggers(self) -> list[Trigger]:
         return [t for t in self.triggers if t.untrusted_privileged]
@@ -257,6 +267,9 @@ class ScanConfig:
     disabled: frozenset[str] = frozenset()
     # Fingerprints accepted by a baseline file: reported, not scored or gated.
     baseline: frozenset[str] = frozenset()
+    # Override the packaged known-vulnerable-action snapshot (e.g. a copy
+    # refreshed by `pipeward update`). None uses the bundled snapshot.
+    advisory_db_path: str | None = None
 
 
 @dataclass
@@ -278,6 +291,11 @@ class Finding:
     untrusted_reachable: bool = False
     # R1 findings are exempt: their base severity already encodes trigger context.
     escalatable: bool = True
+    # False when an injection source is syntactically untrusted but not actually
+    # controllable by an outside attacker (payload the event does not carry, a
+    # workflow_run branch pinned by an exact filter, fork-empty pull_requests):
+    # such a finding must not seed an attack path. Default True.
+    source_controllable: bool = True
     # Filled in by core.risk.assess():
     severity: Severity | None = None
     escalated: bool = False
@@ -323,6 +341,7 @@ class Finding:
         d["priority"] = self.priority.name if self.priority is not None else None
         d["fingerprint"] = self.fingerprint
         d.pop("escalatable", None)
+        d.pop("source_controllable", None)
         return d
 
 

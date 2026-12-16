@@ -51,10 +51,12 @@ class GitLabCIPlatform(Platform):
     def matches(self, rel_path: str) -> bool:
         return posixpath.basename(rel_path) in (".gitlab-ci.yml", ".gitlab-ci.yaml")
 
-    def parse(self, text: str, rel_path: str) -> Pipeline:
+    def parse(self, text: str, rel_path: str, inherited_workflow_mr: bool = False) -> Pipeline:
+        """Parse a .gitlab-ci.yml, or a file it includes locally. An included
+        file inherits the root's `workflow:` rules (``inherited_workflow_mr``)."""
         data = load_yaml(text, rel_path)
         if not isinstance(data, dict):
-            raise ParseError(f"{rel_path}: .gitlab-ci.yml root is not a mapping")
+            raise ParseError(f"{rel_path}: GitLab CI file root is not a mapping")
 
         pipeline = Pipeline(
             platform=self.name,
@@ -67,11 +69,12 @@ class GitLabCIPlatform(Platform):
         if "include" in data:
             pipeline.includes = _parse_includes(data["include"], key_line(data, "include"))
 
-        workflow_mr = _rules_mention_mr(
+        workflow_mr = inherited_workflow_mr or _rules_mention_mr(
             data.get("workflow", {}).get("rules")
             if isinstance(data.get("workflow"), dict)
             else None
         )
+        pipeline.meta["workflow_mr"] = workflow_mr
         pipeline.triggers.append(Trigger(event="push", line=1))
         if workflow_mr or any(
             _job_is_mr_triggered(v, workflow_mr) for v in data.values() if isinstance(v, dict)
@@ -101,7 +104,7 @@ class GitLabCIPlatform(Platform):
             pipeline.jobs.append(job)
 
         if not pipeline.jobs:
-            pipeline.warnings.append("no jobs found in .gitlab-ci.yml")
+            pipeline.warnings.append(f"no jobs found in {posixpath.basename(rel_path)}")
         return pipeline
 
     def _parse_job(

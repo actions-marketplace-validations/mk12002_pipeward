@@ -29,7 +29,7 @@ from pipeward.emitters import ALL_FORMATS, EMITTERS, FILENAMES
 from pipeward.logging_config import configure_logging, get_logger
 from pipeward.platforms import ALL_PLATFORMS
 from pipeward.rules import all_rule_metas
-from pipeward.rules.catalog import BY_KIND, checks_for
+from pipeward.rules.catalog import BY_KIND, FIXES, checks_for, references
 
 logger = get_logger(__name__)
 
@@ -107,6 +107,12 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="FILE",
         help="write every current finding to FILE as an accepted baseline",
     )
+    p_scan.add_argument(
+        "--advisory-db",
+        default=None,
+        metavar="FILE",
+        help="use this known-vulnerable-action snapshot instead of the packaged one (see `pipeward update`)",
+    )
     p_scan.add_argument("--quiet", action="store_true", help="suppress the console summary")
     p_scan.add_argument(
         "-v",
@@ -137,10 +143,47 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_explain = sub.add_parser("explain", help="explain a check (e.g. pwn-request) or rule (R1)")
     p_explain.add_argument("name", help="check kind or rule id")
+    p_explain.add_argument(
+        "--ai",
+        action="store_true",
+        help=(
+            "add an AI note from your own provider key: Anthropic, OpenAI, Gemini, "
+            "OpenRouter, Azure OpenAI or any OpenAI-compatible endpoint, detected "
+            "from the usual env var (opt-in, online; never affects detection, "
+            "scores or gating; no repository content is sent)"
+        ),
+    )
+    p_explain.add_argument(
+        "--ai-provider",
+        metavar="NAME",
+        help="anthropic | openai | gemini | openrouter | azure | openai-compatible "
+        "(default: PIPEWARD_AI_PROVIDER, else auto-detect from API keys)",
+    )
+    p_explain.add_argument(
+        "--ai-model",
+        metavar="MODEL",
+        help="model id (Azure: deployment name); default: PIPEWARD_AI_MODEL or a "
+        "per-provider default",
+    )
 
     p_rules = sub.add_parser("rules", help="rule catalog")
     p_rules.add_argument("action", choices=["list"], help="list all rules")
     p_rules.add_argument("--checks", action="store_true", help="list every individual check")
+
+    p_update = sub.add_parser(
+        "update", help="refresh the known-vulnerable-action advisory snapshot (online)"
+    )
+    p_update.add_argument(
+        "--out",
+        default=None,
+        metavar="FILE",
+        help="write the refreshed snapshot here (default: the user data dir)",
+    )
+    p_update.add_argument(
+        "--check",
+        action="store_true",
+        help="only report how many advisories the current snapshot holds; fetch nothing",
+    )
 
     sub.add_parser("version", help="print version")
     return parser
@@ -234,6 +277,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
         exclude=tuple(file_cfg.exclude + _split(args.exclude)),
         disabled=frozenset(file_cfg.disable + _split(args.disable)),
         baseline=baseline,
+        advisory_db_path=args.advisory_db,
     )
     report = scan(root, config)
 
@@ -350,7 +394,43 @@ def cmd_fix(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_explain(name: str) -> int:
+def _user_data_dir() -> Path:
+    import os
+
+    if sys.platform == "win32":
+        base = os.environ.get("APPDATA") or str(Path.home() / "AppData" / "Roaming")
+    else:
+        base = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
+    return Path(base) / "pipeward"
+
+
+def cmd_update(out: str | None, check_only: bool) -> int:
+    """Refresh the known-vulnerable-action advisory snapshot from the GitHub
+    Advisory Database. The scan itself stays offline; only this command fetches."""
+    from pipeward.core.advisories import load_advisories
+    from pipeward.update import DEFAULT_SNAPSHOT_NAME, fetch_action_advisories
+
+    if check_only:
+        current = load_advisories()
+        _say(f"current snapshot: {len(current)} advisories (packaged + any user refresh)")
+        return 0
+    target = Path(out) if out else _user_data_dir() / DEFAULT_SNAPSHOT_NAME
+    try:
+        count = fetch_action_advisories(target)
+    except Exception as exc:  # noqa: BLE001 - surface any network/parse failure as exit 2
+        print(f"error: could not refresh advisories: {exc}", file=sys.stderr)
+        return 2
+    _say(f"wrote {count} advisories to {target}")
+    _say(f'use it with: {TOOL_NAME} scan . --advisory-db "{target}"')
+    return 0
+
+
+def cmd_explain(
+    name: str,
+    ai: bool = False,
+    ai_provider: str | None = None,
+    ai_model: str | None = None,
+) -> int:
     check = BY_KIND.get(name.lower())
     metas = {m.rule_id: m for m in all_rule_metas()}
     if check is not None:
@@ -364,8 +444,27 @@ def cmd_explain(name: str) -> int:
         print()
         _say(f"  {check.explanation}")
         print()
+        _say(f"  How to fix: {FIXES[check.kind]}")
         _say(f"  False-positive note ({check.rule_id}): {meta.fp_note}")
         _say(f"  Suppress inline: # pipeward: ignore[{check.kind}]")
+        refs = references(check)
+        if refs:
+            _say("  References:")
+            for url in refs:
+                _say(f"    - {url}")
+        if ai:
+            print()
+            from pipeward import ai as ai_notes
+
+            _say(
+                ai_notes.explain(
+                    check.kind,
+                    check.title,
+                    check.explanation,
+                    provider=ai_provider,
+                    model=ai_model,
+                )
+            )
         return 0
     rule_meta = metas.get(name.upper())
     if rule_meta is not None:
@@ -403,9 +502,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "fix":
         return cmd_fix(args)
     if args.command == "explain":
-        return cmd_explain(args.name)
+        return cmd_explain(
+            args.name, ai=args.ai, ai_provider=args.ai_provider, ai_model=args.ai_model
+        )
     if args.command == "rules":
         return cmd_rules_list(args.checks)
+    if args.command == "update":
+        return cmd_update(args.out, args.check)
     if args.command == "version":
         print(f"{TOOL_NAME} {__version__}")
         return 0

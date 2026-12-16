@@ -40,7 +40,7 @@ pip install -e ".[docs]"   # adds mkdocs + mkdocs-material for the docs site
 Run the checks:
 
 ```bash
-pytest --cov=pipeward    # 382 tests, coverage gate 90% in CI
+pytest --cov=pipeward    # 555 tests, coverage gate 90% in CI
 ruff check . && ruff format --check .
 mypy src/pipeward
 pipeward scan .          # dogfood: the repository must scan 100/100

@@ -2,6 +2,7 @@
 
 from pipeward.core.models import RuleMeta
 from pipeward.rules import (
+    advisories,
     conditions,
     injection,
     integrity,
@@ -11,7 +12,16 @@ from pipeward.rules import (
     triggers,
 )
 
-ALL_RULE_MODULES = [triggers, injection, pinning, permissions, secrets, integrity, conditions]
+ALL_RULE_MODULES = [
+    triggers,
+    injection,
+    pinning,
+    advisories,
+    permissions,
+    secrets,
+    integrity,
+    conditions,
+]
 
 # R0 is emitted by the engine itself for unparseable pipeline files.
 PARSE_RULE = RuleMeta(

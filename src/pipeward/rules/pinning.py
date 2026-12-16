@@ -15,6 +15,7 @@ from pipeward.core.models import (
     SHA40_RE,
     Confidence,
     Finding,
+    ImageRef,
     IncludeRef,
     Pipeline,
     RuleMeta,
@@ -100,8 +101,9 @@ def check(pipeline: Pipeline, config: ScanConfig) -> list[Finding]:
                     untrusted_reachable=job.reachable_from_untrusted,
                 )
             )
-        for image in job.images:
-            if image.is_digest_pinned:
+        for declared in job.images:
+            image = _resolve_image_vars(declared, job.env, pipeline.env)
+            if image is None or image.is_digest_pinned:
                 continue
             if image.is_mutable_latest:
                 findings.append(
@@ -131,6 +133,37 @@ def check(pipeline: Pipeline, config: ScanConfig) -> list[Finding]:
                     )
                 )
     return findings
+
+
+_VAR_RE = re.compile(r"\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?")
+
+
+def _resolve_image_vars(image: ImageRef, *scopes: dict) -> ImageRef | None:
+    """Substitute CI variables defined in the file into an image reference.
+
+    `image: $LINT_IMAGE` with `variables: {LINT_IMAGE: alpine:3.20}` is judged
+    as `alpine:3.20`. A variable defined elsewhere (project settings, an
+    unresolved include) cannot be judged statically: no finding.
+    """
+    if "$" not in image.image:
+        return image
+    unresolved = False
+
+    def sub(m: re.Match[str]) -> str:
+        nonlocal unresolved
+        for scope in scopes:
+            value = scope.get(m.group(1))
+            if isinstance(value, dict):  # GitLab `variables: {X: {value: …}}`
+                value = value.get("value")
+            if value is not None and "$" not in str(value):
+                return str(value)
+        unresolved = True
+        return m.group(0)
+
+    resolved = _VAR_RE.sub(sub, image.image)
+    if unresolved:
+        return None
+    return ImageRef(resolved, image.line, image.context)
 
 
 def _image_finding(

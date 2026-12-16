@@ -32,6 +32,21 @@ from pipeward.platforms.base import (
 )
 
 AZURE_FILE_RE = re.compile(r"^azure-pipelines[\w.-]*\.ya?ml$", re.IGNORECASE)
+# Azure DevOps lets a pipeline live under any name. YAML files in directories
+# named like these are candidates, scanned only when their content carries
+# Azure-specific syntax (so Concourse, Ansible or plain config files are not).
+AZURE_DIR_HINTS = frozenset(
+    {"azure-pipelines", ".azuredevops", "azuredevops", ".pipelines", "pipelines", "azure", "ado"}
+)
+AZURE_MARKERS = [
+    re.compile(r"^\s*-?\s*task:\s*[\w.-]+@\d+", re.M),  # - task: PublishBuildArtifacts@1
+    re.compile(r"^\s*vmImage:\s*\S", re.M),
+    re.compile(r"^\s*-\s*(stage|job|deployment):\s*\S", re.M),
+    re.compile(r"\$\((Build|System|Agent|Pipeline|Release)\.\w+", re.M),
+    re.compile(r"\$\{\{\s*parameters\.", re.M),
+    re.compile(r"^\s*-\s*template:\s*\S+\.ya?ml", re.M),
+    re.compile(r"^extends:\s*\n\s+template:", re.M),
+]
 SCRIPT_KEYS = ("script", "bash", "pwsh", "powershell")
 TASK_INLINE_INPUTS = ("script", "inlineScript", "Script")
 
@@ -44,6 +59,15 @@ class AzurePipelinesPlatform(Platform):
         if AZURE_FILE_RE.match(base):
             return True
         return bool(re.search(r"(^|/)\.azure-pipelines/[^/]+\.ya?ml$", rel_path))
+
+    def candidate(self, rel_path: str) -> bool:
+        if not rel_path.lower().endswith((".yml", ".yaml")):
+            return False
+        dirs = {d.lower() for d in rel_path.split("/")[:-1]}
+        return bool(dirs & AZURE_DIR_HINTS)
+
+    def sniff(self, text: str) -> bool:
+        return any(marker.search(text) for marker in AZURE_MARKERS)
 
     def parse(self, text: str, rel_path: str) -> Pipeline:
         data = load_yaml(text, rel_path)
@@ -257,7 +281,14 @@ def _pool_labels(pool: Any) -> list[str]:
 
 
 def is_self_hosted_pool(job: Job) -> bool:
-    """A named agent pool (not a Microsoft-hosted vmImage) is self-hosted."""
+    """A named agent pool (not a Microsoft-hosted vmImage) is self-hosted.
+
+    `pool: server` is the agentless pool (no machine runs the job), and the
+    hosted pool is named "Azure Pipelines": neither is a self-hosted agent.
+    """
     return any(
-        label.startswith("pool:") and "Azure Pipelines" not in label for label in job.runs_on
+        label.startswith("pool:")
+        and "azure pipelines" not in label.lower()
+        and label[len("pool:") :].strip().lower() != "server"
+        for label in job.runs_on
     )

@@ -177,8 +177,12 @@ RUNNER_FILE_SINK_RE = re.compile(r"GITHUB_(ENV|OUTPUT|PATH)")
 
 def _github_step(pipeline: Pipeline, job_name: str, step: Step, job) -> list[Finding]:
     findings = []
+    sink_cache: dict[str, re.Match[str] | None] = {}  # one search per distinct line
     for hit in taint.github_run_sinks(step):
-        env_sink = RUNNER_FILE_SINK_RE.search(hit.snippet)
+        if hit.snippet not in sink_cache:
+            sink_cache[hit.snippet] = RUNNER_FILE_SINK_RE.search(hit.snippet)
+        env_sink = sink_cache[hit.snippet]
+        ctrl = taint.source_outsider_reachable(pipeline, job, hit.source)
         findings.append(
             Finding(
                 rule_id="R2",
@@ -208,13 +212,17 @@ def _github_step(pipeline: Pipeline, job_name: str, step: Step, job) -> list[Fin
                 base_severity=Severity.HIGH,
                 confidence=capped_confidence(pipeline, Confidence.HIGH),
                 evidence=hit.snippet,
-                untrusted_reachable=job.reachable_from_untrusted,
+                untrusted_reachable=job.reachable_from_untrusted and ctrl,
+                source_controllable=ctrl,
             )
         )
     if step.uses and step.uses.name == "actions/github-script":
         script = str(step.with_.get("script", ""))
         for m in taint.GITHUB_EXPR_RE.finditer(script):
+            if _is_bare_tojson(script, m):
+                continue
             for source in taint.github_untrusted_sources(m.group(1)):
+                ctrl = taint.source_outsider_reachable(pipeline, job, source)
                 findings.append(
                     Finding(
                         rule_id="R2",
@@ -237,7 +245,8 @@ def _github_step(pipeline: Pipeline, job_name: str, step: Step, job) -> list[Fin
                         base_severity=Severity.HIGH,
                         confidence=capped_confidence(pipeline, Confidence.HIGH),
                         evidence=m.group(0)[:120],
-                        untrusted_reachable=job.reachable_from_untrusted,
+                        untrusted_reachable=job.reachable_from_untrusted and ctrl,
+                        source_controllable=ctrl,
                     )
                 )
     return findings
@@ -307,3 +316,24 @@ def _jenkins_step(pipeline: Pipeline, job_name: str, step: Step, job) -> list[Fi
             )
         )
     return findings
+
+
+_TOJSON_RE = re.compile(r"\s*tojson\s*\(.*\)\s*", re.IGNORECASE | re.DOTALL)
+
+
+def _is_bare_tojson(script: str, m: re.Match[str]) -> bool:
+    """`${{ toJSON(x) }}` used as a bare JavaScript value (`const a = ${{ toJSON(x) }};`).
+
+    toJSON emits a JSON literal, which is valid, inert JavaScript, so the value
+    cannot break out. Inside quotes or a template literal it is not safe
+    (`"${{ toJSON(x) }}"`, or `${...}` evaluated in a backtick string).
+    """
+    if not _TOJSON_RE.fullmatch(m.group(1)):
+        return False
+    before = script[: m.start()].rstrip()
+    after = script[m.end() :].lstrip()
+    if before.count("`") % 2:  # inside a template literal
+        return False
+    ok_before = not before or before[-1] in "=(,:[!?&|+"
+    ok_after = not after or after[0] in ";,)]}\n"
+    return ok_before and ok_after

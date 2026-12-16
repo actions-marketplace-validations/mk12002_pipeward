@@ -66,7 +66,29 @@ Rename these in existing configuration when upgrading.
   manual `gh`/`git` checkouts are still ranked fully; the December 2026
   `pull_request_target` event policy is referenced.
 
-### New checks (17; 44 in total)
+### Dynamic advisory data
+- **`known-vulnerable-action` (R3):** flags a `uses:` action pinned to a
+  version with a published GitHub security advisory or a known supply-chain
+  compromise. This is the one data-driven check — its verdict tracks the threat
+  landscape rather than the code.
+- **`pipeward update`:** refreshes the advisory snapshot from the GitHub
+  Advisory Database (ecosystem `actions`). The snapshot ships with each release,
+  so scans stay fully offline; only `update` goes online. Curated incident
+  entries (the tj-actions and reviewdog tag-repointing compromises of March
+  2025) are preserved across refreshes.
+- **`scan --advisory-db FILE`** points a scan at a refreshed snapshot.
+- **`pipeward explain`** now prints authoritative OWASP CI/CD and CWE reference
+  links (derived from each check's ids, so they stay current), and an optional
+  **`--ai`** note from the AI provider of your choice — Anthropic, OpenAI,
+  Google Gemini, OpenRouter, Azure OpenAI, or any OpenAI-compatible endpoint
+  (Ollama, LM Studio, vLLM, Groq, Mistral…) — picked with `--ai-provider` /
+  `--ai-model` or auto-detected from the usual API-key variable. Opt-in, online,
+  clearly labelled, standard library only, HTTPS-only (plain HTTP only to
+  localhost), model output sanitized, no repository content sent, and entirely
+  separate from detection, scoring and gating.
+
+### New checks (18; 45 in total)
+- R3 `known-vulnerable-action` (see above).
 - R1 `unsafe-checkout-opt-in`; `pwn-request` now also catches
   `gh pr checkout`, `refs/pull/*` fetches, head-repository checkouts and
   step-output refs.
@@ -110,6 +132,39 @@ Rename these in existing configuration when upgrading.
 - **pre-commit hook**, **Dockerfile**, **GitLab CI template**.
 
 ### Fixes
+- **Precision from a 9,162-repository hunt.** Hand-reviewing the
+  highest-ranked results across 9,162 popular repositories (67,258
+  workflow files) hardened precision into nineteen false-positive classes, all
+  fixed with regression tests (`tests/test_hunt_regressions.py`): typed context
+  fields (`head.repo.fork`, `head.sha`, ids, numbers, account and repository
+  names) are no longer injection sources; URL fields (`clone_url`, `html_url`,
+  `git_url`, `ssh_url`, `svn_url`) are not sources; a bare `toJSON()` value in
+  `github-script` is inert; a checkout `ref:` that reads a payload the
+  triggering event does not carry (e.g. `pull_request.*` under `issue_comment`)
+  is not a PR-head checkout; `git fetch` of PR refs with no working-tree command
+  in the job is not a checkout; guards inside `||` are judged per branch against
+  the real triggers; `workflow_run.event == 'push'` is a guard; guarded jobs
+  yield LOW-confidence, insider-only attack paths; label and `environment:`
+  approval gates (also through `needs:`) lower confidence to MEDIUM; PR code
+  checked out into a subdirectory that no later step uses is MEDIUM; a
+  `if: false`/`${{ false }}` job is unreachable; interpolations inside a quoted
+  heredoc body are inert; an expression whose whole value is a comparison,
+  boolean or literal-only ternary is not a source; a `workflow_run` trigger
+  whose named upstream workflows are all in-repo and untrusted-trigger-free is
+  demoted to trusted; `github.event.head_commit.*`/`commits` (a `push`-only
+  payload) is not reachable through a job's other untrusted triggers;
+  `github.event.workflow_run.pull_requests` is empty for fork PRs, so it is not
+  outsider-controllable; `workflow_run.head_branch` is pinned (not
+  injectable) when the `workflow_run` has an exact `branches:` filter; and
+  `pull_request_review` / `pull_request_review_comment` are no longer treated as
+  privileged, because GitHub gives fork PRs a read-only token and no secrets on
+  them. On the
+  30-project corpus this moved P0 from 70 to 67.
+- **Genuine findings under private disclosure.** The same wider hunt surfaced a
+  small number of genuine, outsider-exploitable expression-injection findings in
+  third-party projects. Following responsible disclosure, they go
+  privately to the affected maintainers first and are not named in this
+  project's docs until fixed or 90 days pass.
 - The release workflow never published: its `if: env.PYPI_API_TOKEN` read
   a variable that was only defined on the step. Publishing now uses PyPI
   Trusted Publishing (OIDC) in a dedicated `pypi` environment.
@@ -132,12 +187,69 @@ Rename these in existing configuration when upgrading.
 - A config-file `out:` was resolved against the working directory; it is now
   relative to the config file, like `baseline:`.
 
+Found by running Pipeward on 1,041 real pipeline files (each has a regression
+test in `tests/test_realworld_regressions.py`):
+
+- **Discovery.** `.gitignore` negation (`!pattern`), last-match-wins and
+  "no re-inclusion under an excluded directory" are now honoured; canonical
+  CI locations (`.github/workflows`, `.gitlab-ci.yml`, `Jenkinsfile`,
+  `azure-pipelines*.yml`, …) are never hidden by `.gitignore`.
+- **GitLab `include: local:`** files are now scanned, including globs and
+  nested includes, and inherit the including file's merge-request workflow
+  rules. Paths with `..` or variables are skipped; at most 150 are followed.
+- **Azure Pipelines** files outside the default names (e.g. `.pipelines/`,
+  `.azuredevops/`, `eng/pipelines/`) are found by a content check;
+  `pool: server` and Microsoft-hosted pools are not "self-hosted".
+- **Duplicate YAML keys** no longer abort the parse: the last value wins, as
+  on GitHub, with a note in the report. Multiple `<<:` merge keys are folded.
+- `pwn-request`: a PR ref mentioned in a `run:` script only counts when the
+  same command fetches or checks out code.
+- `artifact-poisoning`: downloads to `runner.temp` or `/tmp` are LOW
+  confidence, and artifact attack paths need an attacker-controlled upstream
+  (`pull_request`, or `pull_request_target` with a PR-head checkout before
+  the upload).
+- `secret-echoed`: `echo` piped or redirected into a file or command (not the
+  log) is no longer flagged; `>> /dev/stdout` and `| tee` still are.
+- `plaintext-secret`: PEM private keys are always flagged; identifier-like
+  keys (`*_ID`, `*_NAME`, `GODEBUG`, …) and multi-line values are not.
+- Container images written with `$VAR` are resolved from the file's own
+  variables before pinning checks; unresolved images are not flagged.
+- Taint: `dorny/paths-filter` `*_files` outputs are tainted; shell values
+  inside `[[ ]]` are not treated as command injection.
+- Corroboration (two rules on one job bumping each other) now needs at least
+  one code-execution foothold, so exposure-only findings cannot reach P0
+  together.
+- `pipeward explain` now prints how to fix each check.
+
+### Security hardening
+Pipeward scans pull requests, so the input is attacker-controlled:
+
+- **Output injection.** Every string from a scanned file is sanitized:
+  C0/C1 control characters, ANSI escapes, zero-width and bidi-override
+  characters are escaped in all formats and on the console. Markdown output
+  escapes HTML, links, images and table syntax; GitHub annotations cannot
+  smuggle workflow commands.
+- **Denial of service.** Evidence is capped at 300 characters and exact
+  duplicate findings are merged, which removed a quadratic slowdown on very
+  long lines (a 20,000-expression line now scans in linear time).
+- **File system.** Symlinked config files are refused, and config `out:` /
+  `baseline:` paths must stay inside the config file's directory.
+- **GitHub Action.** New `config` input; `config: none` ignores any
+  `.pipeward.yml` a pull request could add or change.
+- **Supply chain.** The Docker base image is pinned by digest and updated by
+  Dependabot; CI runs bandit and pip-audit on every commit.
+- A test proves a scan never spawns a process or opens a socket.
+
 ### Quality
-- 382 tests (unit, plus end-to-end tests that drive the CLI, the Action
-  script, the pre-commit hook and the GitLab template), 98% coverage. CI enforces a 90% coverage floor, tests on
+- 559 tests (unit, plus end-to-end tests that drive the CLI, the Action
+  script, the pre-commit hook and the GitLab template), 97% coverage. CI enforces a 90% coverage floor, tests on
   Windows, smoke-tests the Action, and requires a 100/100 self-scan.
-- Validated on 163 real pipeline files from 11 projects (see
-  `docs/benchmarks/evaluation.md`).
+- Validated on 1,041 real pipeline files from 30 projects across all six CI
+  systems, pinned to exact commits and reproducible with
+  `scripts/realworld_eval.py` (see `docs/benchmarks/evaluation.md`).
+- Real screenshots of every output, regenerated by
+  `scripts/make_screenshots.py`, and a proof page (`docs/proof.md`) mapping
+  each claim to its test.
 
 ### Packaging and product hardening (since 0.1.0)
 

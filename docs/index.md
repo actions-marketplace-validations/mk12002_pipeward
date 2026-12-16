@@ -4,6 +4,11 @@
 
 CI/CD pipelines hold repository secrets, carry write-capable tokens, and routinely run code from untrusted pull requests. One misconfiguration turns that combination into a full repository compromise. Pipeward finds those misconfigurations statically. Unlike a linter, it ranks each finding by whether an attacker can actually reach the job, and it shows the **attack path** from the outsider's action to the secrets, tokens or runners they would get.
 
+![Pipeward HTML report: grade, priorities and attack-path chains](images/screenshots/report-overview.png)
+
+*Real output for a demo repository with pipelines on four CI systems. Every
+claim on this site maps to a test or a screenshot on the [proof page](proof.md).*
+
 ![Architecture](images/architecture.svg)
 
 ## Why Pipeward
@@ -37,8 +42,8 @@ See [Installation](installation.md), [Integrations](integrations.md), the [CLI R
 | R6 | Step integrity: `curl \| bash`, unverified downloads, cache poisoning of release jobs, insecure commands |
 | R7 | Unsound conditions: always-true `if:`, spoofable bot checks, substring `contains()` |
 
-44 checks in total. See [Detection Rules](architecture/detection-rules.md) and [Attack paths](architecture/attack-paths.md).
+45 checks in total. See [Detection Rules](architecture/detection-rules.md) and [Attack paths](architecture/attack-paths.md).
 
 ## Proven on real pipelines
 
-Version 0.2.0 was run against **163 pipeline files from 11 well-known projects**, including home-assistant, node, cpython and fastapi. It finished in 1.9 s with zero crashes and found 5 attack paths that hold up on manual review. See [Real-world Evaluation](benchmarks/evaluation.md) and [Comparison](benchmarks/comparison.md).
+Version 0.2.0 was run against **1,041 pipeline files from 30 well-known projects on all six CI systems**, pinned to exact commits: pytorch, react, next.js, grafana, node, vscode, dotnet/runtime, gitlab-runner, GNOME, mesa, Forgejo and more. It took 12 s in total with zero crashes, and every attack path it reported was reviewed by hand. The run found 15 problems in Pipeward itself (coverage gaps and false positives), all fixed with regression tests. See [Real-world Evaluation](benchmarks/evaluation.md), [Comparison](benchmarks/comparison.md) and the [proof page](proof.md).

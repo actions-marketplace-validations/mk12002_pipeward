@@ -36,9 +36,11 @@ from pipeward.core.models import (
 )
 from pipeward.platforms.azure_pipelines import is_self_hosted_pool
 from pipeward.platforms.github_actions import (
+    artifact_outside_workspace,
     effective_permissions,
     is_artifact_download,
     is_artifact_upload,
+    is_pr_head_checkout,
     is_self_hosted,
     job_events,
     publishes,
@@ -73,7 +75,15 @@ def build(pipelines: list[Pipeline], findings: list[Finding]) -> list[AttackPath
 
     grouped: dict[tuple[str, str], list[Finding]] = {}
     for f in findings:
-        if f.kind in FOOTHOLD_KINDS and f.job_name and f.confidence >= Confidence.MEDIUM:
+        if (
+            f.kind in FOOTHOLD_KINDS
+            and f.job_name
+            and f.confidence >= Confidence.MEDIUM
+            # An injection whose source is not actually attacker-controllable
+            # (payload the event does not carry, a pinned workflow_run branch,
+            # fork-empty pull_requests) must not seed a path, even LOW.
+            and f.source_controllable
+        ):
             grouped.setdefault((f.file_path, f.job_name), []).append(f)
 
     for (file_path, job_name), footholds in sorted(grouped.items()):
@@ -305,6 +315,26 @@ def _job_path(
         if strong and (job.reachable_from_untrusted or "secrets" in cap_kinds)
         else Severity.HIGH
     )
+    if job.approval_gate and not job.guard:
+        confidence = min(confidence, Confidence.MEDIUM)
+        entry = PathHop(
+            entry.label,
+            f"{entry.description} (behind a {job.approval_gate})",
+            entry.file_path,
+            entry.line,
+        )
+    if job.guard:
+        # A recognized guard (fork check, maintainer or actor gate) keeps
+        # outsiders out: the route needs a trusted user or a guard bypass.
+        confidence = Confidence.LOW
+        severity = Severity.HIGH if strong else Severity.MEDIUM
+        entry = PathHop(
+            entry.label,
+            f"{entry.description}, but the job is guarded by a {job.guard} "
+            "(trusted users only unless the guard can be bypassed)",
+            entry.file_path,
+            entry.line,
+        )
     hops = [entry]
     for f in footholds[:3]:
         hops.append(
@@ -356,14 +386,35 @@ def _artifact_chains(pipelines: list[Pipeline]) -> list[AttackPath]:
             )
             if pr is None:
                 continue
-            upload = next(((j, s) for j in up.jobs for s in j.steps if is_artifact_upload(s)), None)
+            # Under pull_request the fork's own workflow code builds the
+            # artifact. Under pull_request_target the base branch's code does,
+            # so the artifact is attacker-built only if that job first checks
+            # out PR code.
+            upload = next(
+                (
+                    (j, s)
+                    for j in up.jobs
+                    for i, s in enumerate(j.steps)
+                    if is_artifact_upload(s)
+                    and (
+                        pr.event == "pull_request"
+                        or any(is_pr_head_checkout(prev) for prev in j.steps[:i])
+                    )
+                ),
+                None,
+            )
             if upload is None:
                 continue
             for job in down.jobs:
                 if job.guard or "workflow_run" not in job_events(down, job):
                     continue
                 dl_index = next(
-                    (i for i, s in enumerate(job.steps) if is_artifact_download(s)), None
+                    (
+                        i
+                        for i, s in enumerate(job.steps)
+                        if is_artifact_download(s) and not artifact_outside_workspace(s)
+                    ),
+                    None,
                 )
                 if dl_index is None:
                     continue

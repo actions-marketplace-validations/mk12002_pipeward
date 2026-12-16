@@ -202,6 +202,18 @@ CHECKS: tuple[CheckInfo, ...] = (
     ),
     # R3
     _C(
+        "known-vulnerable-action",
+        "R3",
+        "Action version with a published advisory or known compromise",
+        "GitHub, Forgejo, Gitea",
+        "CICD-SEC-3",
+        "CWE-1104",
+        "The pinned version of this action matches a GitHub security advisory or "
+        "a known supply-chain compromise in Pipeward's offline snapshot. Unlike "
+        "every other check, this one depends on data that is refreshed with "
+        "`pipeward update`, so it tracks the threat landscape over time.",
+    ),
+    _C(
         "unpinned-third-party",
         "R3",
         "Third-party action on a mutable ref",
@@ -456,3 +468,86 @@ BY_KIND: dict[str, CheckInfo] = {c.kind: c for c in CHECKS}
 
 def checks_for(rule_id: str) -> list[CheckInfo]:
     return [c for c in CHECKS if c.rule_id == rule_id]
+
+
+def references(check: CheckInfo) -> list[str]:
+    """Authoritative source URLs for a check: the OWASP CI/CD Top 10 project
+    (home, which lists every risk) and the CWE definition for the check's CWE
+    id. Both are maintained by OWASP and MITRE, so they stay current without
+    per-check upkeep."""
+    urls: list[str] = []
+    owasp = check.owasp.strip()
+    if owasp.upper().startswith("CICD-SEC-"):
+        # The project home lists all ten risks; per-risk pages use title slugs
+        # that are not derivable from the id, so linking the home avoids dead
+        # links. The exact risk id is shown on the `standards:` line.
+        urls.append("https://owasp.org/www-project-top-10-ci-cd-security-risks/")
+    cwe = check.cwe.strip()
+    if cwe.upper().startswith("CWE-"):
+        num = cwe.split("-", 1)[1]
+        if num.isdigit():
+            urls.append(f"https://cwe.mitre.org/data/definitions/{num}.html")
+    return urls
+
+
+# How to fix each check, in one line. Printed by ``pipeward explain``; the
+# finding itself carries a remediation tailored to the exact location.
+FIXES: dict[str, str] = {
+    "parse-error": "Fix the syntax error so the file parses (run it through the platform's own linter).",
+    "pwn-request": (
+        "Build and test PR code under the unprivileged pull_request event and pass results as "
+        "data; never check out or run PR-head code in a job that has secrets or a write token."
+    ),
+    "unsafe-checkout-opt-in": "Remove allow-unsafe-pr-checkout: true and split the workflow instead.",
+    "dangerous-trigger": (
+        "Prefer pull_request; if a privileged trigger is required, never touch PR code, set "
+        "minimal permissions and configure the repository's pull_request_target event policy."
+    ),
+    "artifact-poisoning": (
+        "Treat downloaded artifacts as untrusted data: extract them outside the workspace "
+        "(runner.temp), validate them, and never execute or source their contents."
+    ),
+    "credential-persistence": "Set persist-credentials: false on actions/checkout (pipeward fix does this).",
+    "self-hosted-pr": "Run untrusted change requests on ephemeral hosted runners/agents, never on persistent self-hosted ones.",
+    "mr-untrusted-context": "Mark credential variables as protected so merge-request pipelines from forks never receive them.",
+    "pr-context-credentials": "Bind credentials only in builds of trusted branches, not in change-request builds.",
+    "expression-injection": (
+        'Pass the value through env: and use it as a quoted shell variable ("$TITLE"); '
+        "pipeward fix does this."
+    ),
+    "indirect-injection": "Pass the intermediate value through env: and quote it; never interpolate it into script text.",
+    "input-injection": "Read the input through env: as a quoted shell variable instead of ${{ inputs.* }} in run:.",
+    "env-injection": "Validate or strip newlines from untrusted values before writing them to $GITHUB_ENV, $GITHUB_OUTPUT or $GITHUB_PATH.",
+    "script-injection": "Read untrusted values via process.env or context objects inside github-script, not ${{ }} in the script body.",
+    "variable-injection": 'Quote MR-author variables ("$CI_MERGE_REQUEST_TITLE") and never eval them.',
+    "groovy-interpolation": "Use single-quoted sh strings and let the shell expand the variable (sh 'echo \"$CHANGE_TITLE\"').",
+    "macro-injection": "Map the variable into env: and reference it as a quoted shell variable instead of $(Build.*) macro syntax.",
+    "known-vulnerable-action": "Upgrade to the fixed version from the advisory and pin it to a known-good commit SHA; run `pipeward update` to refresh the advisory data.",
+    "unpinned-third-party": "Pin the action to a full 40-character commit SHA with a version comment.",
+    "unpinned-first-party": "Pin the action to a full commit SHA (Dependabot or Renovate keeps SHA pins current).",
+    "image-mutable-latest": "Pin the image by digest (image@sha256:...), or at least to an explicit version tag.",
+    "image-pinned-tag": "Pin the image by digest (image@sha256:...) so the tag cannot be moved under you.",
+    "include-remote": "Vendor the remote config into the repository or include it from a project pinned to a commit.",
+    "include-unpinned": "Pin the project include or CI component to a commit SHA or immutable tag.",
+    "unpinned-library": "Load the shared library at a fixed version: @Library('lib@<commit-or-tag>').",
+    "unpinned-repository-resource": "Pin the repository resource with ref: refs/tags/<tag> or a commit.",
+    "missing-permissions": "Add a top-level permissions: block, e.g. contents: read, and grant more per job (pipeward fix --unsafe).",
+    "write-all": "Replace write-all with only the scopes the job needs.",
+    "broad-write": "Grant write scopes per job, only where needed, instead of workflow-wide.",
+    "oidc-untrusted": "Grant id-token: write only in jobs that untrusted events cannot reach, and restrict the cloud trust policy to trusted refs.",
+    "secrets-inherit": "Pass only the secrets the called workflow needs, by name, instead of secrets: inherit.",
+    "secret-echoed": "Don't print secrets; pass them through env: to the command that needs them.",
+    "secret-cli-arg": "Pass the secret through an environment variable or stdin (--password-stdin), not a command-line argument.",
+    "secret-untrusted-context": "Move secret-using steps to a workflow that untrusted events cannot trigger, or gate them behind a protected environment.",
+    "overprovisioned-secrets": "Reference individual secrets by name instead of toJSON(secrets) or the whole secrets context.",
+    "unredacted-secrets": "Store each value as its own secret; a field extracted from a JSON secret is not masked in logs.",
+    "debug-logging": "Remove CI_DEBUG_TRACE, ACTIONS_STEP_DEBUG, ACTIONS_RUNNER_DEBUG or system.debug from the committed pipeline; enable debug per run instead.",
+    "plaintext-secret": "Remove the value from the file, rotate it, and load it from the CI system's secret store.",
+    "curl-pipe-shell": "Download to a file, verify its checksum or signature, then run it.",
+    "unverified-download": "Verify the download's checksum or signature before using it.",
+    "cache-poisoning": "Don't restore caches in release or publish jobs; build them from a clean state.",
+    "unsecure-commands": "Remove ACTIONS_ALLOW_UNSECURE_COMMANDS and use $GITHUB_ENV / $GITHUB_PATH files.",
+    "unsound-condition": "Wrap the whole condition in a single ${{ }} (or none) on one line, without a block scalar.",
+    "spoofable-bot-check": "Check github.event.pull_request.user.login (the author), not github.actor.",
+    "unsound-contains": 'Compare with == or use contains() on an array: contains(fromJSON(\'["a","b"]\'), x).',
+}

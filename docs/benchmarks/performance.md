@@ -12,13 +12,13 @@ propagation and attack-path construction to every scan.
 |---|---|---|---|---|
 | Bundled GitHub fixtures | 2 | 13 | **~6 ms** | — |
 | Cross-file `chain` fixture (linking + attack paths) | 5 | 7 | **~17 ms** | — |
-| Real-world set (11 OSS repos, 0.2.0) | 163 | ~670 | **~1.9 s** | ~85 files/s* |
+| Real-world corpus (30 projects, 6 CI systems, 0.2.0) | 1,041 | 2,666 | **~12.4 s** | ~85 files/s* |
 | Synthetic vulnerable workflows | 500 | 1,500 | **~1.1 s** | **~450 files/s** |
 | Synthetic vulnerable workflows | 2,000 | 6,000 | **~4.5 s** | **~440 files/s** |
 
 \* Real workflows are far larger than the synthetic ones. home-assistant's
-generated agentic workflows run to 2,000+ lines each, and the largest
-repository takes under 0.9 s. Throughput stays linear in the number of files
+generated agentic workflows run to 2,000+ lines each, and dotnet/runtime's 211
+Azure templates take 2.8 s, the slowest project in the corpus. Throughput stays linear in the number of files
 (the 500- and 2,000-file runs match), so linking does not add superlinear
 cost.
 
@@ -46,14 +46,19 @@ with tempfile.TemporaryDirectory() as d:
 
 ## Robustness
 
-Across both real-world sets (66 files from 10 projects for 0.1.0, and 163
-files from 11 projects for 0.2.0):
+Across the real-world sets (66 files from 10 projects for 0.1.0, and 1,041
+files from 30 projects on six CI systems for 0.2.0, see
+[Real-world evaluation](evaluation.md)):
 
 - **Zero crashes.** Matrix jobs, reusable workflows, composite actions, YAML
   anchors, multi-document YAML, 2,000-line generated workflows, Azure
   templates and Jenkins global libraries were all handled.
 - **Malformed or non-pipeline files** became LOW `parse-error` findings
-  (warn and continue).
+  (warn and continue): 2 of 1,041 in the 0.2.0 corpus.
+- **Hostile input stays linear.** One 800 KB line repeating an expression
+  20,000 times scans in about 4 s (it was quadratic, minutes, before 0.2.0).
+  Evidence is capped at 300 characters and identical findings collapse
+  (`tests/test_security_hardening.py`).
 - **Zero secret-value leaks** across every output format.
 
 ## Memory & footprint

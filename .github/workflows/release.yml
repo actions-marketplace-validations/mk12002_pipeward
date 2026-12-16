@@ -1,5 +1,6 @@
 # Release — build once, publish to PyPI with Trusted Publishing (OIDC, no
-# long-lived token), then create the GitHub release.
+# long-lived token), publish the Docker image to GHCR, then create the GitHub
+# release.
 #
 # One-time setup: on pypi.org add a trusted publisher for this repository,
 # workflow "release.yml", environment "pypi"; create the "pypi" environment in
@@ -50,6 +51,33 @@ jobs:
           name: dist
           path: dist/
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  publish-docker:
+    # Publishes ghcr.io/<owner>/pipeward:<version> and :latest. Independent of
+    # PyPI; runs straight off the trusted tag build.
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # push to GitHub Container Registry
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: build and push image
+        env:
+          REGISTRY: ghcr.io
+          IMAGE: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          VERSION="${TAG#v}"
+          IMAGE_LC="$(echo "$REGISTRY/$IMAGE" | tr '[:upper:]' '[:lower:]')"
+          echo "$GH_TOKEN" | docker login "$REGISTRY" -u "$ACTOR" --password-stdin
+          docker build -t "$IMAGE_LC:$VERSION" -t "$IMAGE_LC:latest" .
+          docker push "$IMAGE_LC:$VERSION"
+          docker push "$IMAGE_LC:latest"
 
   github-release:
     needs: publish-pypi

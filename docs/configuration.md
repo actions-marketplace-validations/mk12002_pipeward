@@ -39,8 +39,12 @@ Rules:
   stops the scan with exit code 2. A typo must never silently turn a policy
   off.
 - **Paths in the file** (`baseline`, `out`) are relative to the config file,
-  so a scan behaves the same from any working directory. On the command line
-  they are relative to the working directory.
+  so a scan behaves the same from any working directory. They must stay inside
+  the config file's directory: an absolute path or a `..` escape is a
+  configuration error (exit 2), so a scanned repository cannot make Pipeward
+  read or write elsewhere on your machine. On the command line, paths are
+  relative to the working directory and may point anywhere.
+- A **symlinked** `.pipeward.yml` is refused; pass `--config FILE` to use one.
 - **Excluded files are not read at all.** Disabled checks are not run.
 
 Pipeward's own [`.pipeward.yml`](https://github.com/mk12002/pipeward/blob/main/.pipeward.yml)
@@ -51,7 +55,8 @@ repository at `P3`, the strictest level.
     When Pipeward gates a pull request from the PR's own checkout, the PR
     author can edit `.pipeward.yml` and the baseline. Review changes to them
     like code (for example with `CODEOWNERS`). For a gate that PR content
-    cannot weaken, run with `--no-config` and pass options on the command line.
+    cannot weaken, run with `--no-config` and pass options on the command line
+    (the GitHub Action's `config: none`).
     See the [threat model](threat-model/overview.md#configuration-is-attacker-editable).
 
 ## Baselines

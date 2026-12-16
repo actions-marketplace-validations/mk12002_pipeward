@@ -12,8 +12,24 @@ from pipeward.core.models import Report
 _MAX_TABLE_ROWS = 30
 
 
+# Report text comes from scanned files (job names, step names, evidence), which
+# an attacker controls in a pull request, and Markdown reports are rendered as
+# HTML in PR comments and job summaries. Escape HTML and neutralize Markdown
+# syntax so scanned content can never inject markup, links or images.
+_MD_SPECIAL = "\\`*_[]!|~#"
+
+
 def _cell(value: object) -> str:
-    return str(value).replace("|", "\\|").replace("\n", " ")
+    """Untrusted text for Markdown prose or a table cell."""
+    text = " ".join(str(value).split())
+    text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return "".join("\\" + ch if ch in _MD_SPECIAL else ch for ch in text)
+
+
+def _code(value: object) -> str:
+    """Untrusted text inside an inline code span (no backticks to break out)."""
+    text = " ".join(str(value).split()).replace("`", "'")
+    return text.replace("|", "\\|")
 
 
 def emit_markdown(report: Report) -> str:
@@ -29,7 +45,7 @@ def emit_markdown(report: Report) -> str:
     )
     lines.append("")
     lines.append(
-        f"<sub>target `{_cell(report.target)}` · generated {report.generated_at} · "
+        f"<sub>target `{_code(report.target)}` · generated {report.generated_at} · "
         f"pipeward v{report.version} · {report.score_formula}</sub>"
     )
     lines.append("")
@@ -39,13 +55,13 @@ def emit_markdown(report: Report) -> str:
         lines.append("")
         for path in report.attack_paths[:10]:
             lines.append(
-                f"- **{path.severity.name}** · `{path.id}` · {_cell(path.title)} "
+                f"- **{path.severity.name}** · `{_code(path.id)}` · {_cell(path.title)} "
                 f"({path.confidence.name} confidence)"
             )
             for hop in path.hops:
                 lines.append(
                     f"  - *{hop.label}* — {_cell(hop.description)} "
-                    f"(`{_cell(hop.file_path)}:{hop.line}`)"
+                    f"(`{_code(hop.file_path)}:{hop.line}`)"
                 )
             lines.append(f"  - **impact:** {_cell('; '.join(path.impact))}")
         if len(report.attack_paths) > 10:
@@ -66,8 +82,8 @@ def emit_markdown(report: Report) -> str:
             sev = f.severity or f.base_severity
             pr = f.priority.name if f.priority is not None else "—"
             lines.append(
-                f"| **{pr}** | {f.rule_id} `{_cell(f.kind)}` "
-                f"| `{_cell(f.file_path)}:{f.line}` | {_cell(f.job_name or '—')} "
+                f"| **{pr}** | {f.rule_id} `{_code(f.kind)}` "
+                f"| `{_code(f.file_path)}:{f.line}` | {_cell(f.job_name or '—')} "
                 f"| {sev.name}{' ↑' if f.escalated else ''} | {f.confidence.name} "
                 f"| {'⚠️ yes' if f.untrusted_reachable else 'no'} | {_cell(f.message)} |"
             )
@@ -82,7 +98,7 @@ def emit_markdown(report: Report) -> str:
         lines.append("")
         for f in report.findings:
             lines.append(
-                f"- **{f.rule_id} `{_cell(f.kind)}`** at `{_cell(f.file_path)}:{f.line}` — "
+                f"- **{f.rule_id} `{_code(f.kind)}`** at `{_code(f.file_path)}:{f.line}` — "
                 f"{_cell(f.remediation)}"
             )
         lines.append("")
@@ -105,7 +121,7 @@ def emit_markdown(report: Report) -> str:
         lines.append("<details><summary>Warnings & notes</summary>")
         lines.append("")
         for entry in report.skipped:
-            lines.append(f"- `{_cell(entry['file'])}` — {_cell(entry['reason'])}")
+            lines.append(f"- `{_code(entry['file'])}` — {_cell(entry['reason'])}")
         lines.append("")
         lines.append("</details>")
 

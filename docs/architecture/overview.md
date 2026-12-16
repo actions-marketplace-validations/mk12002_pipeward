@@ -35,9 +35,9 @@ platform. That makes the cost O(rules + platforms).
 |---|---|---|
 | GitHub Actions | `github_actions.py` | `.github/workflows/*.y*ml`, `action.y*ml` anywhere |
 | Forgejo / Gitea Actions | `github_actions.py` (same dialect) | `.forgejo/workflows/`, `.gitea/workflows/` |
-| GitLab CI | `gitlab_ci.py` | `.gitlab-ci.yml` |
+| GitLab CI | `gitlab_ci.py` | `.gitlab-ci.yml`, plus every file it pulls in with `include: local:` (globs and nested includes) |
 | Jenkins | `jenkins.py` (structural, never evaluated) | `Jenkinsfile*` |
-| Azure Pipelines | `azure_pipelines.py` | `azure-pipelines*.yml`, `.azure-pipelines/*.yml` |
+| Azure Pipelines | `azure_pipelines.py` | `azure-pipelines*.yml`, `.azure-pipelines/*.yml`, and YAML in pipeline directories (`pipelines/`, `azure-pipelines/`, `.azuredevops/`, `.pipelines/`…) whose content is Azure syntax (`- task: X@1`, `vmImage:`, `- job:`, `$(Build.…)`…) |
 
 ## Module layout (src layout)
 
@@ -59,12 +59,19 @@ them.
 
 ## The stages
 
-1. **Discover.** Walk the tree, skipping `.git`, `.gitignore` matches (a
-   pragmatic subset: no negation) and `exclude:` globs. Symlinked files are
-   not read, and symlinked directories are not entered.
-2. **Parse.** Each file goes to the first platform that claims it. Size,
-   decoding, alias-bomb and nesting guards turn hostile input into a LOW
-   `parse-error`, never a crash.
+1. **Discover.** Walk the tree, skipping `.git`, `.gitignore` matches (git
+   semantics: `!` negation, last match wins, no re-inclusion under an excluded
+   directory) and `exclude:` globs. Pipeline files in their canonical
+   locations are always scanned, because CI runs a committed file even when
+   `.gitignore` lists it. Symlinked files are not read, and symlinked
+   directories are not entered.
+2. **Parse.** Each file goes to the first platform that claims it by path, or
+   whose content check accepts it (Azure's free-form file names). GitLab
+   `include: local:` files are then parsed with the including file's
+   `workflow:` rules. Duplicate keys keep the last value, as GitLab and Azure
+   do, and are reported. Size, decoding, alias-bomb and nesting guards turn
+   hostile input into a LOW `parse-error`, never a crash. Control characters
+   in everything a report will show are neutralized before any output.
 3. **Link.** Local reusable workflows and composite actions get the
    untrusted triggers of their callers (inherited; privileged only if the
    calling job is unguarded) and **tainted inputs** where a caller passes

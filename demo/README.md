@@ -7,12 +7,13 @@ sdk: gradio
 app_file: app.py
 pinned: false
 license: apache-2.0
-short_description: Static security scanner for CI/CD pipelines (GitHub/GitLab/Jenkins)
+short_description: Security scanner for CI/CD pipelines (GitHub/GitLab/Jenkins/Azure)
 ---
 
 # 🛡️ Pipeward — CI/CD pipeline security scanner (web demo)
 
-Paste a CI/CD pipeline definition (GitHub Actions, GitLab CI, or Jenkins) and
+Paste a CI/CD pipeline definition (GitHub Actions, GitLab CI, Jenkins or Azure
+Pipelines; Forgejo/Gitea workflows use the GitHub syntax) and
 get Pipeward's prioritized security findings, score, and full HTML report.
 Runs the same engine as the CLI — **statically and offline**; it never executes
 your pipeline.

@@ -22,7 +22,14 @@ CI/CD pipelines hold **repository secrets**, carry **write-capable tokens**, and
 
 Pipeward finds those misconfigurations statically and ranks them by **context**: whether an attacker can actually reach the job, and what they get there. Where a foothold links to secrets, a write token, OIDC, a self-hosted runner or a release, it reports an **attack path**. Paths are followed across reusable workflows, composite actions and `workflow_run` artifact chains.
 
-![Pipeward architecture](docs/images/architecture.svg)
+<p align="center">
+  <img src="docs/images/screenshots/report-overview.png" alt="Pipeward HTML report: grade, priorities and attack-path chains across GitHub Actions, GitLab CI, Jenkins and Azure Pipelines" width="900">
+  <br><sub>Real output: the HTML report for a demo repository with pipelines on four CI systems. Every screenshot in this README is generated from the real CLI by <a href="scripts/make_screenshots.py">scripts/make_screenshots.py</a>.</sub>
+</p>
+
+**Who it is for:** maintainers of open-source projects that accept outside pull requests, platform and DevSecOps teams that own many pipelines across GitHub, GitLab, Jenkins and Azure DevOps, and security reviewers and auditors who need a ranked, evidence-backed answer to "can a stranger get our secrets through CI?".
+
+**Proven, not promised:** run on **1,041 real pipeline files from 30 well-known projects** (pytorch, next.js, react, grafana, vscode, dotnet/runtime, kafka, gitlab-runner, mesa, forgejo…) on all six supported CI systems, in **12.4 s**, with **zero crashes**. Every claim maps to a test or a screenshot on the [proof page](docs/proof.md).
 
 ## Why Pipeward
 
@@ -36,6 +43,10 @@ Good tools exist: [zizmor](https://docs.zizmor.sh/), [poutine](https://github.co
 | **Result** | a flat list of findings | **Attack paths**: entry → foothold → capability, including cross-workflow artifact poisoning, rendered in HTML and as SARIF `codeFlows`. |
 | **Adoption** | all or nothing | Config file, per-check disable, inline suppressions, **baselines** for brownfield repos, **verified autofix**, per-file scores and an A–F grade. |
 
+**How it works:** each CI system's files are parsed into one normalized model. Rules, taint and the risk model run once over that model, and attack paths are built from the result:
+
+![Pipeward architecture](docs/images/architecture.svg)
+
 ## Quickstart
 
 ```bash
@@ -48,6 +59,8 @@ pipeward fix .                                    # preview verified autofixes a
 pipeward explain pwn-request                      # what a check means and how to fix it
 ```
 
+No install needed to try it: `pipx run pipeward scan .` or `uvx pipeward scan .`.
+
 Try it on the bundled, inert vulnerable fixtures:
 
 ```bash
@@ -56,7 +69,11 @@ pipeward scan tests/fixtures/chain --no-config --format all --out ./demo-report
 # and a pull_request -> workflow_run artifact-poisoning chain
 ```
 
-![Terminal output](docs/images/terminal.svg)
+![Terminal: pipeward scan and a CI gate with workflow annotations](docs/images/screenshots/terminal-scan.png)
+
+`pipeward fix` rewrites what it can fix safely, then re-scans to prove each fix:
+
+![Terminal: pipeward fix shows a verified diff](docs/images/screenshots/terminal-fix.png)
 
 ## Use it in CI
 
@@ -74,9 +91,10 @@ steps:
     with:
       fail-on: P0
       fail-on-attack-path: "true"
+      config: none   # on pull_request_target / fork PRs: ignore a .pipeward.yml the PR could change
 ```
 
-Outputs: `score`, `grade`, `findings`, `attack-paths`, `sarif`. A full workflow is in [examples/pipeward-gate.yml](examples/pipeward-gate.yml).
+Outputs: `score`, `grade`, `findings`, `attack-paths`, `sarif`. Inputs: `path`, `fail-on`, `fail-on-attack-path`, `format`, `out`, `upload-sarif`, `config` and `version` (see [docs/integrations.md](docs/integrations.md)). A full workflow is in [examples/pipeward-gate.yml](examples/pipeward-gate.yml).
 
 **GitLab CI.** Findings appear in the merge-request Code Quality widget on every tier. See [templates/gitlab/pipeward.gitlab-ci.yml](templates/gitlab/pipeward.gitlab-ci.yml).
 
@@ -103,13 +121,13 @@ Exit codes: `0` clean or below the threshold · `1` gate tripped · `2` usage or
 
 ## Detection rules
 
-44 checks in seven families. `pipeward rules list --checks` prints the live catalog, and [docs/architecture/detection-rules.md](docs/architecture/detection-rules.md) has the full reference.
+45 checks in seven families. `pipeward rules list --checks` prints the live catalog, and [docs/architecture/detection-rules.md](docs/architecture/detection-rules.md) has the full reference.
 
 | Rule | Detects |
 |---|---|
 | **R1** Dangerous triggers | `pwn-request` (PR-head checkout under `pull_request_target` / `workflow_run` / `issue_comment`, including `gh pr checkout`, `refs/pull/*` fetches and step-output refs), `unsafe-checkout-opt-in`, `dangerous-trigger`, `artifact-poisoning` (cross-run downloads), `credential-persistence`, `self-hosted-pr`, `mr-untrusted-context`, `pr-context-credentials` |
 | **R2** Injection | `expression-injection`, **`indirect-injection`** (taint through env, outputs and files), `input-injection`, `env-injection`, `script-injection`, `variable-injection` (GitLab), `groovy-interpolation` (Jenkins), `macro-injection` (Azure) |
-| **R3** Supply chain | `unpinned-third-party` / `unpinned-first-party`, `image-mutable-latest` / `image-pinned-tag`, `include-remote` / `include-unpinned` (GitLab), `unpinned-library` (Jenkins), `unpinned-repository-resource` (Azure) |
+| **R3** Supply chain | **`known-vulnerable-action`** (pinned to a version with a published advisory or known compromise; refreshed by `pipeward update`), `unpinned-third-party` / `unpinned-first-party`, `image-mutable-latest` / `image-pinned-tag`, `include-remote` / `include-unpinned` (GitLab), `unpinned-library` (Jenkins), `unpinned-repository-resource` (Azure) |
 | **R4** Token permissions | `missing-permissions`, `write-all`, `broad-write`, `oidc-untrusted`, `secrets-inherit` |
 | **R5** Secret exposure | `secret-echoed`, `secret-cli-arg`, `secret-untrusted-context`, `overprovisioned-secrets`, `unredacted-secrets`, `debug-logging`, `plaintext-secret` (always redacted in output) |
 | **R6** Step integrity | `curl-pipe-shell`, `unverified-download`, `cache-poisoning`, `unsecure-commands` |
@@ -152,7 +170,7 @@ They follow inherited triggers into reusable workflows and composite actions, an
 1. **Reachability.** The job's events come from triggers minus `if:` event filters. A recognized guard (fork check, `author_association` gate, non-bot actor gate) lowers confidence. Both propagate through `needs:`.
 2. **Escalation.** A finding in an attacker-reachable job gets +1 severity. R1 is exempt because its severity already encodes the trigger.
 3. **Severity → priority.** CRITICAL→P0, HIGH→P1, MEDIUM→P2, LOW→P3. **LOW confidence caps at P3**: it is surfaced but never blocks.
-4. **Corroboration.** Two distinct rules at MEDIUM+ on one job bump each other one level. Hygiene findings are excluded.
+4. **Corroboration.** Two distinct rules at MEDIUM+ on one job bump each other one level, but only when at least one of them is a code-execution foothold (an injection or a pwn-request). Exposure findings alone (secrets in reach, broad permissions, OIDC) never corroborate each other, and hygiene findings are excluded.
 5. **Score.** Each file starts at 100 and loses `w × min(2, 1 + (n−1)/4)` per (check, priority) group, with w = 50/20/5/1 for P0/P1/P2/P3. Repeats of one check count at a quarter weight, at most double. The **repository score is the weakest file's score**, because one exploitable workflow is enough. Grades: A ≥ 90, B ≥ 75, C ≥ 60, D ≥ 40, F below. A single P0 lands at D.
 
 The full truth table is executable: [tests/test_risk.py](tests/test_risk.py).
@@ -195,9 +213,31 @@ See [docs/configuration.md](docs/configuration.md).
 
 ## Proven on real pipelines
 
-Version 0.2.0 was run against **163 pipeline files from 11 well-known projects**: home-assistant, node, cpython, fastapi, ultralytics, actions/runner, rust, TanStack Query, flask, jenkinsci/pipeline-examples and microsoft/azure-pipelines-yaml. It finished in **1.9 s** with **zero crashes**. It surfaced 5 attack paths, all patterns that hold up on manual review. Two found false-positive classes were fixed before release: same-run artifact downloads, and fork-PR capabilities. Details are in [docs/benchmarks/evaluation.md](docs/benchmarks/evaluation.md).
+Version 0.2.0 was run against **1,041 pipeline files from 30 well-known projects** on **all six supported CI systems**. Each project was pinned to an exact commit. The scan took **12.4 s** in total and nothing crashed.
 
-**Quality bar:** 382 tests (unit and end-to-end: the CLI, the GitHub Action script, the pre-commit hook and the GitLab template are all run in CI), 98% coverage, ruff and mypy clean, and every check kind tested and documented (enforced by a test). SARIF output is validated against the official 2.1.0 schema. **Pipeward scans itself at 100/100 (grade A)** in CI, including its own GitHub Action.
+| CI system | Projects (examples) | Files |
+|---|---|--:|
+| GitHub Actions | pytorch, next.js, react, grafana, terraform, node, cpython, home-assistant, fastapi | 662 |
+| Azure Pipelines | vscode, dotnet/runtime, terminal, azure-pipelines-yaml | 318 |
+| Forgejo / Gitea | forgejo, forgejo runner, gitea act_runner | 34 |
+| GitLab CI | gitlab-runner, inkscape, fdroidserver, GNOME gtk, mesa | 21 |
+| Jenkins | jenkins, kafka, maven, pipeline-examples | 6 |
+
+The run found 15 parser and precision problems in Pipeward itself. All 15 were fixed before release, each with a regression test. Among them were gitignore negation, GitLab `include: local:`, Azure files with non-default names, duplicate YAML keys, and `echo` lines that never reach the log.
+
+All 8 attack paths it reported were reviewed by hand. Every one is raised at **MEDIUM confidence or below** — "a risky pattern, verify this," not "a proven hole" — and on review none was confirmed exploitable: each artifact chain consumes the attacker's data as validated input or runs only trusted-branch code. That is the intended behaviour of a context-ranked scanner.
+
+A wider hunt over **9,162 popular repositories** (67,258 workflow files) followed: the highest-ranked results were reviewed by hand against the workflow source. The review hardened precision — nineteen false-positive classes (approval gates, fetch-only PR screening, typed context fields, quoted heredocs, inert comparisons, `workflow_run` upstream trust and branch filters, push-only payloads, fork limits on review events and more), all fixed with regression tests — and it also surfaced a small number of **genuine, outsider-exploitable injection findings** in third-party projects. Following responsible disclosure, those go privately to the affected maintainers first and are not named here until fixed. Per-project tables, the full review and the one-command reproduction are in [docs/benchmarks/evaluation.md](docs/benchmarks/evaluation.md).
+
+**Quality bar:**
+
+- **Tests:** 559 tests, 97% coverage, ruff and mypy clean. The tests are unit tests plus end-to-end runs of the real CLI, the GitHub Action script, the pre-commit hook and the GitLab template.
+- **Security in CI:** bandit and pip-audit run on every commit.
+- **Formats:** SARIF output is validated against the official 2.1.0 schema.
+- **Catalog:** every check is tested and documented, and a test enforces it.
+- **Self-scan:** Pipeward scans itself at **100/100 (grade A)** in CI, including its own GitHub Action.
+
+Every claim in this README is mapped to its test or screenshot on the **[proof page](docs/proof.md)**.
 
 ## CLI reference
 
@@ -206,14 +246,17 @@ pipeward scan [path]   --format LIST  --out DIR  --fail-on P0..P3  --fail-on-att
                          --platforms github,gitlab,jenkins,azure,forgejo,gitea
                          --exclude GLOB  --disable RULE_OR_CHECK  --trusted-actions PREFIX
                          --config FILE | --no-config  --baseline FILE  --write-baseline FILE
-                         --quiet  -v/-vv
+                         --advisory-db FILE  --quiet  -v/-vv
 pipeward fix [path]    [--write | --check]  [--unsafe]  [--exclude GLOB]
-pipeward explain NAME  # a check kind (pwn-request) or a rule (R1)
+pipeward explain NAME  [--ai [--ai-provider P] [--ai-model M]]   # a check kind (pwn-request) or a rule (R1)
 pipeward rules list [--checks]
+pipeward update        [--out FILE] [--check]   # refresh the advisory data (online)
 pipeward version | --version
 ```
 
 Full reference: [docs/cli.md](docs/cli.md).
+
+**Offline by default, current when you want it.** A scan never touches the network. The one data-driven check, `known-vulnerable-action`, reads an advisory snapshot that ships with each release; `pipeward update` refreshes it from the GitHub Advisory Database. `pipeward explain NAME` prints a fixed, reviewed explanation plus authoritative OWASP and CWE links; add `--ai` for an optional, clearly-labelled AI note from **the provider you choose** (Anthropic, OpenAI, Gemini, OpenRouter, Azure OpenAI, or any OpenAI-compatible endpoint such as Ollama), using your own key. It never affects detection, scores or gating, and sends no repository content ([details](docs/cli.md#--ai-an-optional-note-from-the-ai-provider-you-choose)).
 
 ## Project layout
 
@@ -223,11 +266,11 @@ src/pipeward/
                attack_paths · config · baseline
   platforms/   github_actions (also Forgejo/Gitea, composite actions) · gitlab_ci
                jenkins · azure_pipelines
-  rules/       R1–R7 written once against the model · catalog (44 checks)
+  rules/       R1–R7 written once against the model · catalog (45 checks)
   emitters/    json · html · sarif · md · github annotations · gitlab code quality
   fix.py  cli.py
 action.yml  .pre-commit-hooks.yaml  Dockerfile  templates/gitlab/
-tests/       382 tests: truth table, determinism, inertness, SARIF schema, end-to-end
+tests/       559 tests: truth table, determinism, inertness, SARIF schema, hostile input, end-to-end
 docs/        MkDocs site: architecture, threat model, benchmarks, methodology
 ```
 
@@ -240,7 +283,8 @@ docs/        MkDocs site: architecture, threat model, benchmarks, methodology
 - Malformed input becomes a LOW finding, never a crash.
 - Detected secrets are redacted in every format.
 - Output is byte-deterministic.
-- Autofixes are verified by a re-scan.
+- Autofixes are verified by a re-scan; a fix that adds any finding is rolled back.
+- Safe on hostile input. A pull request cannot inject terminal escapes, HTML, Markdown links or workflow commands into the output. YAML bombs, deep nesting, binary files and pathological lines are refused or handled in linear time. Symlinks and config paths that point outside the repository are refused.
 
 **Limitations.** Read these before trusting a clean scan:
 
@@ -278,3 +322,13 @@ pipeline definitions. https://github.com/mk12002/pipeward
 ## License
 
 Apache-2.0.
+
+---
+
+<div align="center">
+
+**If Pipeward found something in your pipelines, or saved you an audit, please [star the repository](https://github.com/mk12002/pipeward). It helps other maintainers find it.**
+
+Found a false positive or a missed pattern? [Open an issue](https://github.com/mk12002/pipeward/issues). Every report becomes a regression test.
+
+</div>

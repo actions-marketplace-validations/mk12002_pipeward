@@ -179,8 +179,7 @@ def _bash() -> str | None:
     return found
 
 
-@pytest.mark.skipif(_bash() is None, reason="bash not available")
-def test_github_action_scan_script(tmp_path):
+def _run_action_scan_step(tmp_path: Path, **env_overrides: str):
     """Run the action's `scan` step script with the env the runner would give it."""
     action = load_yaml((ROOT / "action.yml").read_text(encoding="utf-8"), "action.yml")
     steps = action["runs"]["steps"]
@@ -197,7 +196,9 @@ def test_github_action_scan_script(tmp_path):
         "PC_FAIL_ON_PATH": "true",
         "PC_FORMAT": "html",
         "PC_OUT": "report",
+        "PC_CONFIG": "",
         "PYTHONIOENCODING": "utf-8",
+        **env_overrides,
     }
     r = subprocess.run(
         [_bash(), "scan.sh"],
@@ -210,6 +211,12 @@ def test_github_action_scan_script(tmp_path):
     )
     assert r.returncode == 0, r.stderr  # the script records the code; a later step gates
     outputs = dict(line.split("=", 1) for line in (tmp_path / "out.txt").read_text().splitlines())
+    return action, outputs
+
+
+@pytest.mark.skipif(_bash() is None, reason="bash not available")
+def test_github_action_scan_script(tmp_path):
+    action, outputs = _run_action_scan_step(tmp_path)
     assert outputs["grade"] == "F" and outputs["exit-code"] == "1"
     assert int(outputs["attack-paths"]) >= 1 and outputs["sarif"] == "report/report.sarif"
     assert "pipeline security report" in (tmp_path / "summary.md").read_text(encoding="utf-8")
@@ -217,6 +224,24 @@ def test_github_action_scan_script(tmp_path):
     # the declared outputs are exactly the ones the script writes
     for name in action["outputs"]:
         assert name in outputs
+
+
+@pytest.mark.skipif(_bash() is None, reason="bash not available")
+def test_github_action_config_none_ignores_a_pr_controlled_config(tmp_path):
+    """A PR can add a .pipeward.yml that silences everything; `config: none` restores the gate."""
+    repo = tmp_path / "pr-repo"
+    shutil.copytree(VULN_REPO, repo)
+    (repo / ".pipeward.yml").write_text(
+        "disable: [R0, R1, R2, R3, R4, R5, R6, R7]\n", encoding="utf-8"
+    )
+    (tmp_path / "a").mkdir()
+    _, silenced = _run_action_scan_step(
+        tmp_path / "a", PC_PATH=repo.as_posix(), PC_FAIL_ON_PATH="false"
+    )
+    assert silenced["exit-code"] == "0" and silenced["findings"] == "0"
+    (tmp_path / "b").mkdir()
+    _, gated = _run_action_scan_step(tmp_path / "b", PC_PATH=repo.as_posix(), PC_CONFIG="none")
+    assert gated["exit-code"] == "1" and gated["grade"] == "F"
 
 
 def test_github_action_is_secure_and_consistent():
@@ -275,6 +300,9 @@ def test_dockerfile_matches_package():
     text = (ROOT / "Dockerfile").read_text(encoding="utf-8")
     assert 'ENTRYPOINT ["pipeward"]' in text
     assert "USER scanner" in text
+    assert re.search(r"^FROM \S+@sha256:[0-9a-f]{64}$", text, re.M), (
+        "base image must be digest-pinned"
+    )
     for src in re.findall(r"^COPY (.+) \./?\S*$", text, re.M):
         for part in src.split():
             assert (ROOT / part).exists(), part
@@ -330,3 +358,16 @@ def _no_repo_writes():
 def test_write_tree_helper_is_isolated(tmp_path):
     write_tree(tmp_path, {"a/b.yml": "x: 1\n"})
     assert (tmp_path / "a" / "b.yml").read_text(encoding="utf-8") == "x: 1\n"
+
+
+def test_project_urls_point_at_files_that_exist():
+    """PyPI shows these links; a blob/tree URL must name a real repository path."""
+    import tomllib
+
+    urls = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["urls"]
+    prefix = "https://github.com/mk12002/pipeward/"
+    for url in urls.values():
+        assert url.startswith((prefix.rstrip("/"), "https://mk12002.github.io/pipeward/")), url
+        for kind in ("blob/main/", "tree/main/"):
+            if url.startswith(prefix + kind):
+                assert (ROOT / url[len(prefix + kind) :]).exists(), url

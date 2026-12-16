@@ -4,15 +4,20 @@ Pipeward is a defensive security tool that parses untrusted pipeline files. We
 take the security of the tool itself seriously — see [`docs/threat-model/overview.md`](docs/threat-model/overview.md)
 for the tool's own threat model (it never executes pipeline content, performs no
 network access at scan time, redacts detected secrets, and is hardened against
-YAML alias bombs, oversized files, symlink traversal, and report XSS).
+YAML alias bombs, oversized files, quadratic-time inputs, symlink traversal,
+config paths that leave the repository, terminal-escape and Markdown/HTML
+injection into reports, and `.gitignore` or duplicate-key evasion). Every one of
+these has a regression test in `tests/test_security.py` or
+`tests/test_security_hardening.py`.
 
 ## Supported versions
 
 | Version | Supported |
 |---|---|
-| 0.1.x | ✅ |
+| 0.2.x | ✅ |
+| < 0.2 | ❌ |
 
-Pipeward is pre-1.0; the latest released `0.1.x` is supported.
+Pipeward is pre-1.0; the latest released `0.2.x` is supported.
 
 ## Reporting a vulnerability
 
@@ -38,10 +43,12 @@ In scope — vulnerabilities in Pipeward itself, for example:
 
 - a crafted pipeline file that causes a crash, hang, or resource exhaustion
   (denial of service) despite the parser hardening;
-- a way to make the scanner read files outside the scan root, or perform network
-  access at scan time;
-- injection into a generated report (HTML/SARIF/Markdown) that executes when
-  viewed;
+- a way to make the scanner read or write files outside the scan root, run a
+  process, or perform network access at scan time;
+- a way for a scanned repository to hide a pipeline file, or part of one, from
+  the scan (evasion);
+- injection into a generated report (HTML/SARIF/Markdown/annotations) or the
+  console that executes, renders or spoofs when viewed;
 - a detected secret leaking un-redacted into any output format.
 
 Out of scope — findings *about scanned pipelines* (that's the product working),

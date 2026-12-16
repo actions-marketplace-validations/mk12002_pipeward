@@ -41,6 +41,13 @@ inputs:
   upload-sarif:
     description: Upload the SARIF report to GitHub code scanning (needs security-events write).
     default: "true"
+  config:
+    description: >-
+      Config file to use instead of the scanned repository's .pipeward.yml, or "none"
+      to ignore it. On pull requests the PR author controls .pipeward.yml, so a strict
+      gate on untrusted PRs should set this (e.g. "none", or a file checked out from
+      the base branch).
+    default: ""
   version:
     description: Install this pipeward version from PyPI instead of the action's own source.
     default: ""
@@ -90,8 +97,11 @@ runs:
         PC_FAIL_ON_PATH: ${{ inputs.fail-on-attack-path }}
         PC_FORMAT: ${{ inputs.format }}
         PC_OUT: ${{ inputs.out }}
+        PC_CONFIG: ${{ inputs.config }}
       run: |
         args=(scan "$PC_PATH" --format "json,sarif,md,github,$PC_FORMAT" --out "$PC_OUT")
+        if [ "$PC_CONFIG" = "none" ]; then args+=(--no-config)
+        elif [ -n "$PC_CONFIG" ]; then args+=(--config "$PC_CONFIG"); fi
         if [ -n "$PC_FAIL_ON" ]; then args+=(--fail-on "$PC_FAIL_ON"); fi
         if [ "$PC_FAIL_ON_PATH" = "true" ]; then args+=(--fail-on-attack-path); fi
         set +e
