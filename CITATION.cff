@@ -3,7 +3,10 @@ title: "Pipeward: a static security analyzer for CI/CD pipeline definitions"
 message: "If you use Pipeward in your research or tooling, please cite it."
 type: software
 authors:
-  - name: "Pipeward contributors"
+  - family-names: Kumar
+    given-names: Mohit
+    alias: mk12002
+    email: "101984997+mk12002@users.noreply.github.com"
 repository-code: "https://github.com/mk12002/pipeward"
 url: "https://github.com/mk12002/pipeward"
 abstract: >-

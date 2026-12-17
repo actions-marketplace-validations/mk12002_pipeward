@@ -10,6 +10,7 @@
 [![license](https://img.shields.io/badge/license-Apache--2.0-green)](LICENSE)
 [![sarif](https://img.shields.io/badge/output-SARIF%20·%20JSON%20·%20HTML%20·%20MD%20·%20annotations%20·%20Code%20Quality-4f8cc9)](#outputs-and-integrations)
 [![offline](https://img.shields.io/badge/scan-100%25%20offline-46a758)](docs/threat-model/overview.md)
+[![author](https://img.shields.io/badge/author-Mohit%20Kumar-blue)](https://github.com/mk12002)
 <!-- DOI badge: replace after your first Zenodo-archived release — see RELEASING.md
 [![DOI](https://zenodo.org/badge/DOICODE.svg)](https://doi.org/10.5281/zenodo.XXXXXXX) -->
 [![OWASP CI/CD](https://img.shields.io/badge/OWASP-CI%2FCD%20Top%2010%20mapped-000?logo=owasp)](docs/methodology/owasp-mapping.md)
@@ -315,13 +316,14 @@ Every check maps to the [OWASP Top 10 CI/CD Security Risks](docs/methodology/owa
 This project ships a [`CITATION.cff`](CITATION.cff). Once a release is archived on Zenodo (see [RELEASING.md](RELEASING.md)) it will have a DOI. Until then, cite the repository:
 
 ```
-Pipeward contributors. Pipeward: a static security analyzer for CI/CD
-pipeline definitions. https://github.com/mk12002/pipeward
+Kumar, Mohit. Pipeward: a static security analyzer for CI/CD
+pipeline definitions. 2026. https://github.com/mk12002/pipeward
 ```
 
-## License
+## Author and license
 
-Apache-2.0.
+Created and maintained by **Mohit Kumar** ([@mk12002](https://github.com/mk12002)).
+Licensed under Apache-2.0 — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 ---
 

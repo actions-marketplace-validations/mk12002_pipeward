@@ -3,7 +3,8 @@ site_description: Static security analyzer for CI/CD pipelines (GitHub Actions, 
 site_url: https://mk12002.github.io/pipeward/
 repo_url: https://github.com/mk12002/pipeward
 repo_name: mk12002/pipeward
-copyright: Apache-2.0
+site_author: Mohit Kumar
+copyright: Copyright &copy; 2026 Mohit Kumar — Apache-2.0
 
 theme:
   name: material

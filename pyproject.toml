@@ -9,7 +9,11 @@ description = "Static security analyzer for CI/CD pipelines (GitHub Actions, Git
 readme = "README.md"
 requires-python = ">=3.11"
 license = { text = "Apache-2.0" }
-authors = [{ name = "Pipeward contributors" }]
+authors = [
+    { name = "Mohit Kumar", email = "101984997+mk12002@users.noreply.github.com" },
+    { name = "Pipeward contributors" },
+]
+maintainers = [{ name = "Mohit Kumar", email = "101984997+mk12002@users.noreply.github.com" }]
 keywords = ["security", "ci", "cd", "pipeline", "github-actions", "gitlab-ci", "jenkins", "azure-pipelines", "forgejo", "sarif", "supply-chain", "static-analysis"]
 classifiers = [
     "Development Status :: 4 - Beta",
