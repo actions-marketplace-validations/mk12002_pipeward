@@ -3,12 +3,13 @@ title: "Pipeward: a static security analyzer for CI/CD pipeline definitions"
 message: "If you use Pipeward in your research or tooling, please cite it."
 type: software
 authors:
-  - family-names: Kumar
-    given-names: Mohit
-    alias: mk12002
+  - family-names: "Kumar"
+    given-names: "Mohit"
+    alias: "mk12002"
     email: "101984997+mk12002@users.noreply.github.com"
+    # orcid: "https://orcid.org/0000-0000-0000-0000"   # add your free ORCID iD from https://orcid.org
 repository-code: "https://github.com/mk12002/pipeward"
-url: "https://github.com/mk12002/pipeward"
+url: "https://mk12002.github.io/pipeward/"
 abstract: >-
   Pipeward is a static, offline security analyzer for CI/CD pipeline
   definitions across GitHub Actions, GitLab CI, Jenkins, Azure Pipelines and
