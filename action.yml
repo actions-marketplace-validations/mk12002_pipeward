@@ -14,9 +14,7 @@
 # Every input reaches the scripts through env: and quoted shell variables, and
 # every action is SHA-pinned, so this action passes Pipeward's own scan.
 name: Pipeward CI/CD pipeline security scan
-description: >-
-  Static security analysis for GitHub Actions, GitLab CI, Jenkins, Azure Pipelines
-  and Forgejo/Gitea workflows, with attack-path analysis and SARIF upload.
+description: Find attack paths in GitHub Actions, GitLab CI, Jenkins, Azure and Forgejo pipelines, with SARIF upload.
 author: Pipeward contributors
 branding:
   icon: shield

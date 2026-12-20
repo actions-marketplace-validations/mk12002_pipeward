@@ -9,7 +9,7 @@ LABEL org.opencontainers.image.title="pipeward" \
       org.opencontainers.image.licenses="Apache-2.0"
 
 WORKDIR /build
-COPY pyproject.toml README.md LICENSE ./
+COPY pyproject.toml README.md LICENSE NOTICE ./
 COPY src ./src
 RUN python -m pip install --no-cache-dir --disable-pip-version-check . \
     && useradd --create-home --uid 10001 scanner \

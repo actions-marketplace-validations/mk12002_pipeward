@@ -34,13 +34,17 @@ from pathlib import Path
 from pipeward.core.engine import scan
 from pipeward.core.models import ScanConfig
 
-wf = ("on: pull_request_target\npermissions: write-all\njobs:\n  j:\n"
-      "    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n")
+wf = (
+    "on: pull_request_target\npermissions: write-all\njobs:\n  j:\n"
+    "    runs-on: ubuntu-latest\n    steps:\n      - run: echo hi\n"
+)
 with tempfile.TemporaryDirectory() as d:
-    wd = Path(d) / ".github" / "workflows"; wd.mkdir(parents=True)
+    wd = Path(d) / ".github" / "workflows"
+    wd.mkdir(parents=True)
     for i in range(500):
         (wd / f"wf{i}.yml").write_text(wf)
-    t = time.time(); r = scan(Path(d), ScanConfig())
+    t = time.time()
+    r = scan(Path(d), ScanConfig())
     print(len(r.files_scanned), "files in", round(time.time() - t, 2), "s")
 ```
 

@@ -39,7 +39,7 @@ dependencies = ["ruamel.yaml>=0.18,<0.19"]
 # jsonschema is dev-only: it validates the SARIF output against the official
 # SARIF 2.1.0 schema in the test suite. It is never imported by the tool itself
 # (the offline, stdlib-first runtime keeps its single dependency, ruamel.yaml).
-dev = ["pytest>=8.0", "pytest-cov>=5.0", "ruff>=0.4", "mypy>=1.10", "jsonschema>=4.0"]
+dev = ["pytest>=8.0", "pytest-cov>=5.0", "ruff>=0.17.8", "mypy>=1.10", "jsonschema>=4.0"]
 # Documentation site (MkDocs Material). Installed only when building the docs.
 docs = ["mkdocs>=1.6", "mkdocs-material>=9.5"]
 # For the screenshot and social-card scripts only (needs a headless Chrome too,

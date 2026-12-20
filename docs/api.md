@@ -10,10 +10,10 @@ from pathlib import Path
 from pipeward.core.engine import scan
 from pipeward.core.models import ScanConfig
 
-config = ScanConfig(                        # every field is optional
+config = ScanConfig(  # every field is optional
     trusted_action_prefixes=("myorg/",),
     exclude=("tests/fixtures/**",),
-    disabled=frozenset({"r6", "image-pinned-tag"}),   # lowercase rule ids or kinds
+    disabled=frozenset({"r6", "image-pinned-tag"}),  # lowercase rule ids or kinds
 )
 report = scan(Path("."), config)
 
@@ -40,15 +40,20 @@ Every emitter is a pure function of the `Report`:
 
 ```python
 from pipeward.emitters import (
-    emit_json, emit_html, emit_sarif, emit_markdown, emit_github, emit_codequality,
+    emit_json,
+    emit_html,
+    emit_sarif,
+    emit_markdown,
+    emit_github,
+    emit_codequality,
 )
 
-json_text  = emit_json(report)          # canonical, deterministic
-html_text  = emit_html(report)          # self-contained, CSP-hardened
-sarif_text = emit_sarif(report)         # SARIF 2.1.0 (schema-validated)
-md_text    = emit_markdown(report)      # PR-comment sized
-gh_text    = emit_github(report)        # ::error workflow annotations
-cq_text    = emit_codequality(report)   # GitLab Code Quality JSON
+json_text = emit_json(report)  # canonical, deterministic
+html_text = emit_html(report)  # self-contained, CSP-hardened
+sarif_text = emit_sarif(report)  # SARIF 2.1.0 (schema-validated)
+md_text = emit_markdown(report)  # PR-comment sized
+gh_text = emit_github(report)  # ::error workflow annotations
+cq_text = emit_codequality(report)  # GitLab Code Quality JSON
 ```
 
 ## Baselines and autofix
@@ -59,9 +64,9 @@ from pipeward.fix import fix_text, fix_tree
 
 Path(".pipeward-baseline.json").write_text(render_baseline(report), encoding="utf-8")
 accepted = load_baseline(Path(".pipeward-baseline.json"))
-report = scan(Path("."), ScanConfig(baseline=accepted))   # accepted -> report.baselined
+report = scan(Path("."), ScanConfig(baseline=accepted))  # accepted -> report.baselined
 
-result = fix_text(workflow_text, ".github/workflows/ci.yml")   # verified fixes
+result = fix_text(workflow_text, ".github/workflows/ci.yml")  # verified fixes
 print(result.applied, result.skipped)
 print(result.diff())
 ```

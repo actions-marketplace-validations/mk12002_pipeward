@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 — unreleased
+## 0.2.0 — 2026-12-20
 
 The release that turns Pipeward from a ranked scanner into a full
 pipeline-security platform: five CI systems, cross-file taint, attack paths,

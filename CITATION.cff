@@ -7,7 +7,7 @@ authors:
     given-names: "Mohit"
     alias: "mk12002"
     email: "101984997+mk12002@users.noreply.github.com"
-    # orcid: "https://orcid.org/0000-0000-0000-0000"   # add your free ORCID iD from https://orcid.org
+    orcid: "https://orcid.org/0009-0001-6632-4193"
 repository-code: "https://github.com/mk12002/pipeward"
 url: "https://mk12002.github.io/pipeward/"
 abstract: >-
@@ -33,4 +33,4 @@ keywords:
   - sarif
 license: Apache-2.0
 version: 0.2.0
-date-released: "2026-07-19"
+date-released: "2026-12-20"

@@ -34,10 +34,15 @@ Keep them identical. (Pre-1.0 is correct for a first release — don't jump to
 
 ## 2. Tag and push **[you]**
 
+**First release: finish the one-time setup in steps 3 and 4 before tagging.**
+The workflow publishes the GitHub Release itself, and Zenodo only archives
+releases published after its toggle is switched on.
+
 ```bash
 git commit -am "release: v0.2.0"
 git tag -a v0.2.0 -m "Pipeward v0.2.0"
-git push origin main --tags
+git push origin main            # wait for CI to go green
+git push origin v0.2.0
 ```
 
 Pushing the tag triggers `.github/workflows/release.yml`. It runs four jobs,
