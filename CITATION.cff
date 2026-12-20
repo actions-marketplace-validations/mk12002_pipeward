@@ -8,6 +8,10 @@ authors:
     alias: "mk12002"
     email: "101984997+mk12002@users.noreply.github.com"
     orcid: "https://orcid.org/0009-0001-6632-4193"
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25455464
+    description: "All versions (always resolves to the newest release)"
 repository-code: "https://github.com/mk12002/pipeward"
 url: "https://mk12002.github.io/pipeward/"
 abstract: >-

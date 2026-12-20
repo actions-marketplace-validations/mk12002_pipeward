@@ -11,8 +11,7 @@
 [![sarif](https://img.shields.io/badge/output-SARIF%20·%20JSON%20·%20HTML%20·%20MD%20·%20annotations%20·%20Code%20Quality-4f8cc9)](#outputs-and-integrations)
 [![offline](https://img.shields.io/badge/scan-100%25%20offline-46a758)](https://github.com/mk12002/pipeward/blob/main/docs/threat-model/overview.md)
 [![author](https://img.shields.io/badge/author-Mohit%20Kumar-blue)](https://github.com/mk12002)
-<!-- DOI badge: replace after your first Zenodo-archived release — see RELEASING.md
-[![DOI](https://zenodo.org/badge/DOICODE.svg)](https://doi.org/10.5281/zenodo.XXXXXXX) -->
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25455464.svg)](https://doi.org/10.5281/zenodo.25455464)
 [![OWASP CI/CD](https://img.shields.io/badge/OWASP-CI%2FCD%20Top%2010%20mapped-000?logo=owasp)](https://github.com/mk12002/pipeward/blob/main/docs/methodology/owasp-mapping.md)
 
 </div>
@@ -312,11 +311,11 @@ Every check maps to the [OWASP Top 10 CI/CD Security Risks](https://github.com/m
 
 ## Citing Pipeward
 
-This project ships a [`CITATION.cff`](https://github.com/mk12002/pipeward/blob/main/CITATION.cff). Once a release is archived on Zenodo (see [RELEASING.md](https://github.com/mk12002/pipeward/blob/main/RELEASING.md)) it will have a DOI. Until then, cite the repository:
+This project ships a [`CITATION.cff`](https://github.com/mk12002/pipeward/blob/main/CITATION.cff). Releases are archived on Zenodo. This DOI always points to the newest version: [10.5281/zenodo.25455464](https://doi.org/10.5281/zenodo.25455464).
 
 ```
 Kumar, Mohit. Pipeward: a static security analyzer for CI/CD
-pipeline definitions. 2026. https://github.com/mk12002/pipeward
+pipeline definitions. 2026. https://doi.org/10.5281/zenodo.25455464
 ```
 
 <!-- toolbox:start -->
