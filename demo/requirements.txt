@@ -1,4 +1,4 @@
 # Hugging Face Space runtime deps for the Pipeward demo.
 # Pipeward itself brings only ruamel.yaml; gradio powers the web UI.
 pipeward>=0.1.0
-gradio>=4.0
+gradio>=6.34.0
