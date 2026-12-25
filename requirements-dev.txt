@@ -3,7 +3,7 @@
 # This file mirrors the [project.optional-dependencies] dev + docs groups.
 -r requirements.txt
 
-pytest>=8.0
+pytest>=9.2
 pytest-cov>=5.0
 ruff>=0.17.8
 mypy>=1.10
@@ -11,4 +11,4 @@ jsonschema>=4.0        # dev-only: validates SARIF output against the 2.1.0 sche
 build>=1.0             # python -m build
 twine>=5.0             # package metadata check / publish
 mkdocs>=1.6            # docs site
-mkdocs-material>=9.5
+mkdocs-material>=9.8.3

@@ -47,3 +47,5 @@ See [Installation](installation.md), [Integrations](integrations.md), the [CLI R
 ## Proven on real pipelines
 
 Version 0.2.0 was run against **1,041 pipeline files from 30 well-known projects on all six CI systems**, pinned to exact commits: pytorch, react, next.js, grafana, node, vscode, dotnet/runtime, gitlab-runner, GNOME, mesa, Forgejo and more. It took 12 s in total with zero crashes, and every attack path it reported was reviewed by hand. The run found 15 problems in Pipeward itself (coverage gaps and false positives), all fixed with regression tests. See [Real-world Evaluation](benchmarks/evaluation.md), [Comparison](benchmarks/comparison.md) and the [proof page](proof.md).
+
+Created and maintained by [Mohit Kumar](https://github.com/mk12002) (ORCID [0009-0001-6632-4193](https://orcid.org/0009-0001-6632-4193)).

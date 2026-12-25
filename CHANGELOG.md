@@ -1,6 +1,66 @@
 # Changelog
 
-## 0.2.0 — 2026-12-20
+All notable changes to Pipeward are documented here. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [0.3.0] — 2026-12-26
+
+### Read first if you upgrade
+
+- **A scan that checked nothing no longer passes.** With no pipeline file, or none that could be read, the
+  result is "not analyzed" instead of 100/100. In JSON, `score` is `null` and `grade` is empty.
+- **A file that cannot be read removes the grade**, and the score is at most 99. The file is named.
+- Exit codes are unchanged. Add `--require-complete` (or `require-complete: true` in `.pipeward.yml`) to
+  fail the build in both cases.
+
+### Added
+
+- **GitHub's lockfile.** Actions pinned by `.github/workflows/actions.lock` are no longer reported as
+  unpinned. Reusable workflow calls and container images still are, because the lockfile does not cover them.
+- **`uses: $/...`**, GitHub's syntax for an action in the same repository, is followed like `./...`.
+- `--require-complete`, and `require-complete` and `coverage` in the GitHub Action.
+- **A full advisory list.** The packaged snapshot grew from 2 incidents to 74 records covering every published
+  GitHub advisory for actions, including the March 2026 `trivy-action` compromise. The release build fails if the
+  list is small or more than 45 days old.
+- `known-vulnerable-action` also checks actions pinned to a commit, using the version in the trailing comment.
+- `cache-mode: none` and `write-only` are understood: such a job restores no cache, so `cache-poisoning` is silent.
+- JSON has `coverage` and `files_unread`; SARIF has the same as run properties.
+- A mistyped command gets a suggestion: `sacn` prints "did you mean 'scan'?".
+- A browser demo (`space/`) that runs the released package on the visitor's own machine. Nothing is uploaded.
+- Releases carry signed build provenance as a file.
+
+### Changed
+
+- The HTML report follows the system's light or dark setting, meets the WCAG AA contrast ratio, fits a phone,
+  works with a keyboard and prints cleanly.
+- An unreadable file is mentioned once on the console, not twice.
+
+### Fixed
+
+- `uses: $/...` was reported as an unpinned third-party action.
+- **Missed injection:** `${{ condition && github.head_ref }}` was treated as a yes/no value. GitHub returns the
+  last operand, so the attacker's text reaches the shell. A field that is only read by the condition is no longer
+  reported.
+- **Missed injection:** the bracket form `github.event.issue['title']`, and a whole object written out with
+  `toJSON(github.event.issue)` or `toJSON(github.event)`.
+- **Missed pwn request:** a checkout of `github.event.pull_request.merge_commit_sha`.
+- **Missed pwn request:** fork code downloaded as an archive with `curl`, `wget` or `gh api` and unpacked, and a
+  `git checkout` whose commit comes from an `env:` variable.
+- **Missed GitLab variable:** an unquoted `$CI_COMMIT_TITLE`. Quotes no longer count as protection in a line that
+  is parsed twice, such as `eval "..."` or `sh -c "..."`.
+- A short tag such as `v4` counts as vulnerable only when every release of that line is.
+- `pipeward update` ignored the first affected version, and overwrote the notes on hijacked tags.
+- The advisory link for `reviewdog/action-setup` pointed to the wrong record.
+- Texts on caches and on where `actions/checkout` stores its token match GitHub's behaviour since June 2026.
+
+### Security
+
+- The docs workflow gives write access only to the job that needs it.
+
+## [0.2.0] — 2026-12-20
 
 The release that turns Pipeward from a ranked scanner into a full
 pipeline-security platform: five CI systems, cross-file taint, attack paths,
@@ -280,7 +340,7 @@ Pipeward scans pull requests, so the input is attacker-controlled:
 - `docs/BENCHMARKS` — measured throughput (~360 files/s synthetic; 66 real files
   in ~1.4 s, zero crashes).
 
-## 0.1.0 — 2026-07-19
+## [0.1.0] — 2026-07-19
 
 Initial release.
 

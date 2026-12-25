@@ -38,7 +38,7 @@ def emit_markdown(report: Report) -> str:
     lines.append("## 🛡️ Pipeward — pipeline security report")
     lines.append("")
     lines.append(
-        f"**Score: {report.score}/100 (grade {report.grade or '—'})** · "
+        f"**Score: {report.verdict}** · "
         f"P0: **{counts['P0']}** · P1: **{counts['P1']}** · "
         f"P2: {counts['P2']} · P3: {counts['P3']} · "
         f"files scanned: {len(report.files_scanned)}"
@@ -49,6 +49,10 @@ def emit_markdown(report: Report) -> str:
         f"pipeward v{report.version} · {report.score_formula}</sub>"
     )
     lines.append("")
+
+    if report.coverage_note:
+        lines.append(f"> **Incomplete scan.** {_cell(report.coverage_note)}")
+        lines.append("")
 
     if report.attack_paths:
         lines.append(f"### ⛓️ Attack paths ({len(report.attack_paths)})")
@@ -68,7 +72,9 @@ def emit_markdown(report: Report) -> str:
             lines.append(f"- *…and {len(report.attack_paths) - 10} more in the JSON/HTML report.*")
         lines.append("")
 
-    if not report.findings:
+    if not report.findings and report.coverage == "none":
+        lines.append("Nothing was analyzed, so there is no result.")
+    elif not report.findings:
         lines.append(
             "✅ **No findings.** All discovered pipeline files parse cleanly "
             "and match no detection rule."

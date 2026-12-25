@@ -157,7 +157,7 @@ def test_weakest_link_score_does_not_saturate_on_many_files(tmp_path):
 
 def test_grades():
     assert [risk.grade(v) for v in (100, 90, 89, 75, 60, 40, 39, 0)] == list("AABBCDFF")
-    assert risk.repo_score({}) == 100
+    assert risk.repo_score({}) is None
 
 
 # -- attack paths ------------------------------------------------------------------------

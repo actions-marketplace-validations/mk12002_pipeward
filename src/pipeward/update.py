@@ -10,6 +10,7 @@ scanner matches against (see ``core.advisories``).
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 DEFAULT_SNAPSHOT_NAME = "action_advisories.json"
@@ -29,6 +30,29 @@ def _first_fixed(vuln: dict) -> str:
     return str(fixed or "")
 
 
+_BOUND_RE = re.compile(r"(>=|<=|>|<|=)\s*([0-9A-Za-z.+-]+)")
+
+
+def _bounds(vuln: dict) -> tuple[str, str, str]:
+    """(introduced, fixed, last affected) from a GitHub advisory's range text,
+    e.g. ``>= 4.0.0, < 4.1.3``, ``<= 5`` or ``= 1.2.0``."""
+    introduced, fixed, last = "0", _first_fixed(vuln), ""
+    for op, version in _BOUND_RE.findall(str(vuln.get("vulnerable_version_range") or "")):
+        if op in (">=", ">"):
+            introduced = version
+        elif op == "<":
+            fixed = fixed or version
+        elif op == "<=":
+            last = version
+        else:
+            introduced = last = version
+    return introduced, fixed, "" if fixed else last
+
+
+def _action_name(name: str) -> str:
+    return name.strip().removeprefix("https://github.com/")
+
+
 def _distil(advisory: dict) -> list[dict]:
     """One GitHub advisory can cover several actions; emit one record each."""
     out: list[dict] = []
@@ -39,17 +63,19 @@ def _distil(advisory: dict) -> list[dict]:
     url = str(advisory.get("html_url") or f"https://github.com/advisories/{ghsa}")
     for vuln in advisory.get("vulnerabilities") or []:
         pkg = vuln.get("package") or {}
-        name = str(pkg.get("name", "")).strip()
+        name = _action_name(str(pkg.get("name", "")))
         if not name or (pkg.get("ecosystem") or "").lower() != "actions":
             continue
+        introduced, fixed, last = _bounds(vuln)
         out.append(
             {
                 "action": name,
                 "id": ghsa,
                 "cve": cve,
                 "severity": severity,
-                "introduced": "0",
-                "fixed": _first_fixed(vuln),
+                "introduced": introduced,
+                "fixed": fixed,
+                "last_affected": last,
                 # The REST feed does not say whether tags were re-pointed; be
                 # conservative and treat only version ranges as authoritative.
                 "tags_poisoned": False,
@@ -83,21 +109,25 @@ def _fetch_page(url: str) -> tuple[list[dict], str | None]:
 def fetch_action_advisories(out_path: Path, *, max_pages: int = 20) -> int:
     """Fetch, distil and write the snapshot. Returns the advisory count.
 
-    Keeps the records that ship in the packaged snapshot (they carry
-    ``tags_poisoned`` incident detail the REST feed lacks) and merges the fetched
-    ones on top, de-duplicating by (action, id)."""
+    Starts from the packaged snapshot and merges the fetched records on top, one
+    per (action, id, first affected version). A packaged record that carries
+    ``tags_poisoned`` is kept as it is, because the feed lacks that detail."""
     from pipeward.core.advisories import load_advisories
 
-    records: dict[tuple[str, str], dict] = {}
+    records: dict[tuple[str, str, str], dict] = {}
+    curated: set[tuple[str, str]] = set()
     # Seed with the packaged snapshot so curated incident entries survive.
     for adv in load_advisories():
-        records[(adv.action, adv.id)] = {
+        if adv.tags_poisoned:
+            curated.add((adv.action, adv.id))
+        records[(adv.action, adv.id, adv.introduced)] = {
             "action": adv.action,
             "id": adv.id,
             "cve": adv.cve,
             "severity": adv.severity,
             "introduced": adv.introduced,
             "fixed": adv.fixed,
+            "last_affected": adv.last_affected,
             "tags_poisoned": adv.tags_poisoned,
             "summary": adv.summary,
             "url": adv.url,
@@ -108,10 +138,14 @@ def fetch_action_advisories(out_path: Path, *, max_pages: int = 20) -> int:
         page, url = _fetch_page(url)
         for advisory in page:
             for rec in _distil(advisory):
-                records[(rec["action"].lower(), rec["id"])] = rec
+                name = rec["action"].lower()
+                if (name, rec["id"]) not in curated:
+                    records[(name, rec["id"], rec["introduced"])] = rec
         pages += 1
 
-    advisories = sorted(records.values(), key=lambda r: (r["action"], r["id"]))
+    advisories = sorted(
+        records.values(), key=lambda r: (r["action"].lower(), r["id"], r["introduced"])
+    )
     import datetime
 
     snapshot = {

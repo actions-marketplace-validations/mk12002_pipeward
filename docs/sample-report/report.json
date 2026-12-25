@@ -403,7 +403,7 @@
       "line": 29,
       "message": "Third-party action 'example-org/super-linter' is pinned to a mutable reference (@v3). A compromised or retagged release changes what this pipeline executes.",
       "priority": "P0",
-      "remediation": "Pin to a full commit SHA (uses: owner/action@<40-hex-sha> with a version comment) and update via a dependency bot; tags and branches are mutable.",
+      "remediation": "Pin to a full commit SHA (uses: owner/action@<40-hex-sha> with a version comment) and update via a dependency bot; tags and branches are mutable. On GitHub, a lockfile made by `gh actions-lock` pins actions as well.",
       "rule_id": "R3",
       "severity": "CRITICAL",
       "step_name": "lint helper (third-party, tag-pinned)",
@@ -783,7 +783,7 @@
       "line": 39,
       "message": "First-party action 'actions/setup-python' is pinned to a mutable reference (@v5). A compromised or retagged release changes what this pipeline executes.",
       "priority": "P1",
-      "remediation": "Pin to a full commit SHA (uses: owner/action@<40-hex-sha> with a version comment) and update via a dependency bot; tags and branches are mutable.",
+      "remediation": "Pin to a full commit SHA (uses: owner/action@<40-hex-sha> with a version comment) and update via a dependency bot; tags and branches are mutable. On GitHub, a lockfile made by `gh actions-lock` pins actions as well.",
       "rule_id": "R3",
       "severity": "HIGH",
       "step_name": "actions/setup-python@v5",
@@ -821,7 +821,7 @@
       "line": 21,
       "message": "First-party action 'actions/checkout' is pinned to a mutable reference (@v4). A compromised or retagged release changes what this pipeline executes.",
       "priority": "P1",
-      "remediation": "Pin to a full commit SHA (uses: owner/action@<40-hex-sha> with a version comment) and update via a dependency bot; tags and branches are mutable.",
+      "remediation": "Pin to a full commit SHA (uses: owner/action@<40-hex-sha> with a version comment) and update via a dependency bot; tags and branches are mutable. On GitHub, a lockfile made by `gh actions-lock` pins actions as well.",
       "rule_id": "R3",
       "severity": "HIGH",
       "step_name": "actions/checkout@v4",
@@ -990,7 +990,7 @@
       "key_path": "jobs.triage.steps[0]",
       "kind": "credential-persistence",
       "line": 21,
-      "message": "actions/checkout in job 'triage' persists the repository token into .git config (the default) in a workflow reachable from PR-driven events — later steps and checked-out tooling can read it from disk.",
+      "message": "actions/checkout in job 'triage' persists the repository token on disk (the default: .git/config, or a separate file under $RUNNER_TEMP since checkout v6) in a workflow reachable from PR-driven events — later steps and checked-out tooling can read it from disk.",
       "priority": "P3",
       "remediation": "Add 'persist-credentials: false' to the checkout step unless a later step genuinely needs the persisted token.",
       "rule_id": "R1",
@@ -1046,7 +1046,9 @@
   "summary": {
     "attack_paths_total": 6,
     "baselined_total": 0,
+    "coverage": "complete",
     "files_total": 13,
+    "files_unread": [],
     "findings_total": 39,
     "grade": "F",
     "priority_counts": {
@@ -1056,13 +1058,13 @@
       "P3": 2
     },
     "score": 0,
-    "score_formula": "file score = max(0, 100 - sum over each (check, priority) group of w * min(2, 1 + (n - 1)/4)) per pipeline file, w = 50/20/5/1 for P0/P1/P2/P3 and n = findings in the group (repeats count at quarter weight, at most double); repository score = the weakest file's score (an attacker needs one way in); INFO and baselined findings excluded",
+    "score_formula": "file score = max(0, 100 - sum over each (check, priority) group of w * min(2, 1 + (n - 1)/4)) per pipeline file, w = 50/20/5/1 for P0/P1/P2/P3 and n = findings in the group (repeats count at quarter weight, at most double); repository score = the weakest file's score (an attacker needs one way in); INFO and baselined findings excluded; if a file could not be read, the score is at most 99 and there is no grade",
     "suppressed_total": 0
   },
   "suppressed": [],
   "target": "tests/fixtures",
   "tool": {
     "name": "pipeward",
-    "version": "0.2.0"
+    "version": "0.3.0"
   }
 }

@@ -63,7 +63,8 @@ SCORE_FORMULA = (
     "and n = findings in the group (repeats count at quarter weight, at most "
     "double); "
     "repository score = the weakest file's score (an attacker needs one way in); "
-    "INFO and baselined findings excluded"
+    "INFO and baselined findings excluded; if a file could not be read, the score is at "
+    "most 99 and there is no grade"
 )
 
 GRADES = ((90, "A"), (75, "B"), (60, "C"), (40, "D"), (0, "F"))
@@ -164,14 +165,14 @@ def file_scores(findings: list[Finding], files: list[str]) -> dict[str, int]:
     return {path: score(by_file.get(path, [])) for path in sorted(set(files))}
 
 
-def repo_score(scores: dict[str, int]) -> int:
-    """Weakest-link aggregate: the lowest file score (100 for an empty scan).
+def repo_score(scores: dict[str, int]) -> int | None:
+    """Weakest-link aggregate: the lowest file score (None when nothing was scored).
 
     A single exploitable workflow compromises the repository no matter how
     clean the others are, and — unlike a repository-wide penalty budget — the
     result does not saturate at 0 just because a monorepo has many files.
     """
-    return min(scores.values()) if scores else 100
+    return min(scores.values()) if scores else None
 
 
 def grade(value: int) -> str:

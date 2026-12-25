@@ -9,7 +9,7 @@ the repo; steps marked **[repo]** are already wired up here.
 
 ```bash
 pip install -e ".[dev]"
-pytest --cov=pipeward      # 559 tests, coverage >= 90%
+pytest --cov=pipeward      # 674 tests, coverage >= 90%
 ruff check . && ruff format --check .
 mypy src/pipeward
 pipeward scan .                       # dogfood: 100/100
@@ -22,11 +22,12 @@ All must pass. The CI workflow enforces the same on every push.
 
 Update the version in **one** place and let it flow:
 
-- `pyproject.toml` → `version = "0.2.0"`
-- `src/pipeward/__init__.py` → `__version__ = "0.2.0"`
+- `pyproject.toml` → `version = "0.3.0"`
+- `src/pipeward/__init__.py` → `__version__ = "0.3.0"`
 - `CITATION.cff` → `version:` and `date-released:`
+- `space/worker.js` → `PIPEWARD`
 - Date the section in `CHANGELOG.md`.
-- The example pin comments (`# v0.2.0`) in `README.md`, `docs/integrations.md`
+- The example pin comments (`# v0.3.0`) in `README.md`, `docs/integrations.md`
   and `examples/pipeward-gate.yml`.
 
 Keep them identical. (Pre-1.0 is correct for a first release — don't jump to
@@ -39,10 +40,10 @@ The workflow publishes the GitHub Release itself, and Zenodo only archives
 releases published after its toggle is switched on.
 
 ```bash
-git commit -am "release: v0.2.0"
-git tag -a v0.2.0 -m "Pipeward v0.2.0"
+git commit -am "release: v0.3.0"
+git tag -a v0.3.0 -m "Pipeward v0.3.0"
 git push origin main            # wait for CI to go green
-git push origin v0.2.0
+git push origin v0.3.0
 ```
 
 Pushing the tag triggers `.github/workflows/release.yml`. It runs four jobs,
@@ -115,6 +116,15 @@ points to the latest — cite the concept DOI in papers.
 enable Pages once: repo **Settings → Pages → Build and deployment → Source:
 Deploy from a branch → `gh-pages` / `(root)`**. Then the site is live at
 `https://mk12002.github.io/pipeward/`.
+
+## 6. Browser demo **[you, every release]**
+
+Once the new version is on PyPI, upload the `space/` folder. The page installs that exact version, so
+uploading earlier breaks the demo. `PIPEWARD` in `space/worker.js` holds the version, and a test checks it.
+
+```bash
+hf upload mk12002/pipeward space . --repo-type space
+```
 
 ## Release checklist
 

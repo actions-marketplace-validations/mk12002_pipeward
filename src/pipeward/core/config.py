@@ -11,6 +11,7 @@ Every key is optional; command-line flags override file values::
     baseline: .pipeward-baseline.json
     format: [sarif, md]
     out: ./pipeward-report
+    require-complete: true
 
 Unknown keys are an error (a typo must never silently disable a policy).
 """
@@ -33,6 +34,7 @@ KNOWN_KEYS = {
     "baseline",
     "format",
     "out",
+    "require-complete",
 }
 PRIORITIES = {"P0", "P1", "P2", "P3"}
 
@@ -52,6 +54,7 @@ class FileConfig:
     baseline: str | None = None
     formats: list[str] | None = None
     out: str | None = None
+    require_complete: bool = False
 
 
 def find_config(root: Path) -> Path | None:
@@ -125,4 +128,8 @@ def load_config(path: Path) -> FileConfig:
         cfg.formats = _str_list(data["format"], "format")
     if data.get("out") is not None:
         cfg.out = _contained_path(path, "out", data["out"])
+    if data.get("require-complete") is not None:
+        if not isinstance(data["require-complete"], bool):
+            raise ConfigError(f"{path}: require-complete must be true or false")
+        cfg.require_complete = data["require-complete"]
     return cfg

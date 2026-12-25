@@ -65,6 +65,8 @@ GITHUB_HOSTED_RUNNER_RE = re.compile(r"^(ubuntu|windows|macos)-", re.IGNORECASE)
 # `with: ref:` values / run text that select attacker-controlled PR code.
 PR_HEAD_REF_RE = re.compile(
     r"github\.event\.pull_request\.head\.(sha|ref)|github\.head_ref"
+    # the test merge of the proposed change into the base branch
+    r"|github\.event\.pull_request\.merge_commit_sha"
     r"|github\.event\.workflow_run\.head_(branch|sha)"
     r"|refs/pull/"
     r"|github\.event\.issue\.number"
@@ -164,7 +166,9 @@ class GitHubActionsPlatform(Platform):
                 if not isinstance(job_node, dict):
                     pipeline.warnings.append(f"job '{job_key}' is not a mapping; skipped")
                     continue
-                pipeline.jobs.append(self._parse_job(str(job_key), job_node, jobs_node, lines))
+                job = self._parse_job(str(job_key), job_node, jobs_node, lines)
+                job.cache_mode = job.cache_mode or str(data.get("cache-mode") or "").strip().lower()
+                pipeline.jobs.append(job)
         resolve_reachability(pipeline)
         return pipeline
 
@@ -225,6 +229,7 @@ class GitHubActionsPlatform(Platform):
             matrix=isinstance(node.get("strategy"), dict) and "matrix" in node["strategy"],
             needs=[needs] if isinstance(needs, str) else [str(n) for n in needs or [] if n],
             outputs=as_str_dict(node.get("outputs")),
+            cache_mode=str(node.get("cache-mode") or "").strip().lower(),
         )
         env_node = node.get("environment")
         if isinstance(env_node, dict):
@@ -733,7 +738,7 @@ def _parse_uses(raw: str, line: int, lines: list[str] | None = None) -> UsesRef:
             raw=raw, name=f"docker://{name}", version=version or None, line=line, comment=comment
         )
     name, _, version = raw.partition("@")
-    if not name.startswith((".", "/")):
+    if not name.startswith((".", "/", "$/")):
         # owner/repo references are case-insensitive on GitHub; normalize so
         # `Actions/Checkout` is recognized like `actions/checkout`.
         name = name.lower()
@@ -797,11 +802,13 @@ def is_pr_head_checkout(step: Step, events: set[str] | None = None, job: Job | N
         # tree only if the script also checks them out (or merges, resets...).
         scripts = [s.run for s in (job.steps if job else [step]) if s.run]
         fetch_only = not any(_WORKTREE_RE.search(text) for text in scripts)
-        for command in _COMMAND_SPLIT_RE.split(step.run):
+        for command in _COMMAND_SPLIT_RE.split(_expand_env(step, job)):
             if PR_HEAD_REF_RE.search(command) and _CODE_FETCH_RE.search(command):
                 if fetch_only and _GIT_FETCH_RE.search(command):
                     continue
                 return True
+        if is_fork_archive_download(step, job):
+            return True
         m = MANUAL_PR_CHECKOUT_RE.search(step.run)
         if m and not (fetch_only and _GIT_FETCH_RE.search(m.group(0))):
             return True
@@ -814,6 +821,38 @@ _WORKTREE_RE = re.compile(
     r"cherry-pick|restore|am|apply|worktree\s+add|read-tree|stash\s+apply)(?![\w-])"
     r"|\bgh\s+(pr|repo)\s+(checkout|clone)\b"
 )
+
+
+# Fork code also arrives as an archive or a raw file, without any git command.
+_DOWNLOAD_RE = re.compile(r"\b(?:curl|wget)\b|\bgh\s+api\b")
+_ARCHIVE_URL_RE = re.compile(
+    r"/(?:archive|tarball|zipball|raw)/|\bcodeload\.github\.com/|\braw\.githubusercontent\.com/"
+)
+_UNPACK_RE = re.compile(r"\b(?:tar|bsdtar|unzip|7z|sh|bash|python3?|node)\b", re.IGNORECASE)
+_SHELL_VAR_RE = re.compile(r"\$(?:\{([A-Za-z_]\w*)\}|([A-Za-z_]\w*))")
+
+
+def _expand_env(step: Step, job: Job | None) -> str:
+    """The script with each ``$NAME`` that ``env:`` sets replaced by its value."""
+    env = {**(job.env if job else {}), **step.env}
+    text = (step.run or "").replace("\\\n", " ")
+    return _SHELL_VAR_RE.sub(lambda m: str(env.get(m.group(1) or m.group(2), m.group(0))), text)
+
+
+def is_fork_archive_download(step: Step, job: Job | None = None) -> bool:
+    """Does the script download PR-head code with curl, wget or ``gh api``, in a
+    job that unpacks or runs what it downloaded?"""
+    if not step.run:
+        return False
+    scripts = [s.run for s in (job.steps if job else [step]) if s.run]
+    if not any(_UNPACK_RE.search(text) for text in scripts):
+        return False
+    return any(
+        _DOWNLOAD_RE.search(command)
+        and _ARCHIVE_URL_RE.search(command)
+        and (PR_HEAD_REF_RE.search(command) or PR_HEAD_REPO_RE.search(command))
+        for command in _COMMAND_SPLIT_RE.split(_expand_env(step, job))
+    )
 
 
 _COMMAND_SPLIT_RE = re.compile(r"\n|&&|\|\||;")
@@ -834,7 +873,9 @@ def checkout_ref_from_step_output(step: Step) -> bool:
 
 
 def is_manual_checkout(step: Step) -> bool:
-    return bool(step.run and MANUAL_PR_CHECKOUT_RE.search(step.run))
+    return bool(step.run and MANUAL_PR_CHECKOUT_RE.search(step.run)) or is_fork_archive_download(
+        step
+    )
 
 
 def allows_unsafe_checkout(step: Step) -> bool:

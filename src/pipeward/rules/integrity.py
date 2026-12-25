@@ -175,6 +175,8 @@ def _cache_poisoning(pipeline: Pipeline) -> list[Finding]:
     for job in pipeline.jobs:
         if not publishes(job):
             continue
+        if job.cache_mode in ("none", "write-only"):
+            continue  # GitHub skips every cache restore in this job
         for step in job.steps:
             if not uses_cache(step):
                 continue
@@ -188,12 +190,15 @@ def _cache_poisoning(pipeline: Pipeline) -> list[Finding]:
                         "workflows on the same branch scope: any earlier code execution "
                         "that can write that cache (an injection in an issue/comment "
                         "workflow, a compromised build tool) poisons what gets shipped "
-                        "— the Ultralytics and TanStack compromises both pivoted this way."
+                        "— the Ultralytics and TanStack compromises both pivoted this way. "
+                        "Since June 2026 GitHub gives runs from low-trust events a read-only "
+                        "cache, unless the workflow sets cache-mode: write."
                     ),
                     remediation=(
                         "Do not restore caches in release/publish jobs: build release "
-                        "artifacts from a clean environment (disable setup-* cache "
-                        "inputs, drop actions/cache) and verify lockfile integrity."
+                        "artifacts from a clean environment (set cache-mode: none on the "
+                        "job, or disable setup-* cache inputs and drop actions/cache) and "
+                        "verify lockfile integrity."
                     ),
                     file_path=pipeline.file_path,
                     line=step.line,

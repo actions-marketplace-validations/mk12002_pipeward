@@ -7,6 +7,7 @@ import json
 import pytest
 from conftest import FIXTURES, write_tree
 
+from pipeward import __version__
 from pipeward.cli import main
 from pipeward.fix import fix_text
 
@@ -148,7 +149,7 @@ def test_rules_list_checks(capsys):
 def test_version_flag(capsys):
     with pytest.raises(SystemExit):
         main(["--version"])
-    assert "pipeward 0.2.0" in capsys.readouterr().out
+    assert f"pipeward {__version__}" in capsys.readouterr().out
 
 
 # -- fix -----------------------------------------------------------------------------------

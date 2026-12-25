@@ -105,7 +105,7 @@ OWASP CI/CD and CWE mapping, how to fix it, and authoritative reference links.
 Every check emitted is in the catalog, and every check is documented in the
 rules reference. Both are enforced by tests (`tests/test_engine_v2.py`).
 
-Add `--ai` for an optional, clearly-labelled note from the AI provider of
+Add `--ai` for an optional, clearly-labeled note from the AI provider of
 your choice: Anthropic, OpenAI, Gemini, OpenRouter, Azure OpenAI, or any
 OpenAI-compatible endpoint, including a local model. It never touches
 detection, scoring or gating, and the scan itself never calls a model. Tests
@@ -124,6 +124,7 @@ update` refreshes it from the GitHub Advisory Database.
 | Evidence | Where |
 |---|---|
 | A known-vulnerable pin is flagged; a fixed version is not | `tests/test_advisories.py` |
+| The packaged list is complete, and `v4` is not flagged when a later 4.x is fixed | `tests/test_advisories.py::test_packaged_snapshot_verdicts` |
 | A user-supplied `--advisory-db` overrides the packaged snapshot | `tests/test_advisories.py::test_custom_advisory_db_path_overrides_packaged` |
 | `update` distils and writes a snapshot that loads (offline, mocked fetch) | `tests/test_advisories.py::test_update_writes_a_snapshot_that_loads` |
 
@@ -216,6 +217,6 @@ Pipeward's own supply chain:
 pip install -e ".[screenshots]"             # Pillow + markdown for the capture scripts
 python scripts/make_screenshots.py          # needs Chrome; rebuilds every screenshot
 python scripts/make_social_card.py          # the GitHub social-preview card
-python -m pytest                            # the full test suite (559 tests)
+python -m pytest                            # the full test suite (674 tests)
 python scripts/realworld_eval.py --workdir /tmp/corpus   # the real-world corpus
 ```

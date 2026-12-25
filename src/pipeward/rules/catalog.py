@@ -85,8 +85,9 @@ CHECKS: tuple[CheckInfo, ...] = (
         "GitHub",
         "CICD-SEC-6",
         "CWE-522",
-        "actions/checkout writes the token into .git/config unless persist-credentials: false; "
-        "later steps and checked-out tooling can read it.",
+        "actions/checkout leaves the token on disk unless persist-credentials: false: in "
+        ".git/config, or in a separate file under $RUNNER_TEMP since version 6. Later steps and "
+        "checked-out tooling can read it.",
         "safe",
     ),
     _C(
@@ -545,7 +546,7 @@ FIXES: dict[str, str] = {
     "plaintext-secret": "Remove the value from the file, rotate it, and load it from the CI system's secret store.",
     "curl-pipe-shell": "Download to a file, verify its checksum or signature, then run it.",
     "unverified-download": "Verify the download's checksum or signature before using it.",
-    "cache-poisoning": "Don't restore caches in release or publish jobs; build them from a clean state.",
+    "cache-poisoning": "Don't restore caches in release or publish jobs (cache-mode: none switches them off); build from a clean state.",
     "unsecure-commands": "Remove ACTIONS_ALLOW_UNSECURE_COMMANDS and use $GITHUB_ENV / $GITHUB_PATH files.",
     "unsound-condition": "Wrap the whole condition in a single ${{ }} (or none) on one line, without a block scalar.",
     "spoofable-bot-check": "Check github.event.pull_request.user.login (the author), not github.actor.",

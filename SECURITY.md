@@ -14,10 +14,10 @@ these has a regression test in `tests/test_security.py` or
 
 | Version | Supported |
 |---|---|
-| 0.2.x | ✅ |
-| < 0.2 | ❌ |
+| 0.3.x | ✅ |
+| < 0.3 | ❌ |
 
-Pipeward is pre-1.0; the latest released `0.2.x` is supported.
+Pipeward is pre-1.0; the latest released `0.3.x` is supported.
 
 ## Reporting a vulnerability
 

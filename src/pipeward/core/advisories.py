@@ -33,12 +33,14 @@ class Advisory:
     tags_poisoned: bool
     summary: str
     url: str
+    last_affected: str = ""  # inclusive upper bound when no fixed version exists
 
 
 @dataclass(frozen=True)
 class AdvisoryHit:
     advisory: Advisory
-    reason: str  # "version-in-range" | "moving-tag-poisoned"
+    # "version-in-range" | "moving-tag-poisoned" | "commit-comment-in-range"
+    reason: str
 
 
 def _parse_version(text: str) -> tuple[int, ...] | None:
@@ -58,24 +60,36 @@ def _pad(a: tuple[int, ...], b: tuple[int, ...]) -> tuple[tuple[int, ...], tuple
     return a + (0,) * (n - len(a)), b + (0,) * (n - len(b))
 
 
-def _in_range(version: str, introduced: str, fixed: str) -> bool:
-    """[introduced, fixed): introduced default 0 means 'from the beginning'."""
+def _in_range(version: str, introduced: str, fixed: str, last_affected: str = "") -> bool:
+    """Is every release this tag can mean inside ``[introduced, fixed)``?
+
+    A full version (``v4.1.2``) is one release. A shorter tag (``v4``, ``v4.1``)
+    is usually moved to the newest release of that line, so it counts as affected
+    only when the whole line is: ``v5`` with a fix in ``6``, but not ``v4`` with
+    a fix in ``4.1.3``. Without a fix, ``last_affected`` is the inclusive end.
+    """
     v = _parse_version(version)
     if v is None:
         return False
     if introduced and introduced != "0":
         lo = _parse_version(introduced)
         if lo is not None:
-            vv, ll = _pad(v, lo)
+            # A line that starts before the affected range moved into it later.
+            vv, ll = _pad(v, lo[: len(v)] if len(v) < 3 else lo)
             if vv < ll:
                 return False
-    if fixed:
-        hi = _parse_version(fixed)
-        if hi is not None:
-            vv, hh = _pad(v, hi)
-            if vv >= hh:
-                return False
-    return True
+    hi = _parse_version(fixed) if fixed else None
+    if hi is not None:
+        if len(v) < 3 and len(v) < len(hi):
+            end, hh = _pad((*v[:-1], v[-1] + 1), hi)
+            return end <= hh
+        vv, hh = _pad(v, hi)
+        return vv < hh
+    last = _parse_version(last_affected) if last_affected else None
+    if last is not None:
+        vv, ll = _pad(v, last)
+        return vv <= ll
+    return not fixed and not last_affected
 
 
 def _advisories_from(data: dict) -> tuple[Advisory, ...]:
@@ -93,6 +107,7 @@ def _advisories_from(data: dict) -> tuple[Advisory, ...]:
                     tags_poisoned=bool(a.get("tags_poisoned", False)),
                     summary=str(a.get("summary", "")),
                     url=str(a.get("url", "")),
+                    last_affected=str(a.get("last_affected", "")),
                 )
             )
         except (KeyError, TypeError):
@@ -118,19 +133,51 @@ def load_advisories(path: str | None = None) -> tuple[Advisory, ...]:
         return ()
 
 
-def match(name: str, version: str | None, advisories: tuple[Advisory, ...]) -> AdvisoryHit | None:
-    """Is this ``owner/action`` at this pinned ``version`` (tag text after ``@``,
-    which may be a SHA, a semver tag or a moving tag) known vulnerable?"""
+_RANK = {"critical": 0, "high": 1, "moderate": 2, "medium": 2, "low": 3}
+_SHA_RE = re.compile(r"^[0-9a-f]{40}$", re.IGNORECASE)
+_COMMENT_VERSION_RE = re.compile(r"(?<![\w.])v?\d+\.\d+\.\d+(?![\w.])")
+
+
+def match_all(
+    name: str, version: str | None, advisories: tuple[Advisory, ...], comment: str = ""
+) -> list[AdvisoryHit]:
+    """Every advisory that covers ``name`` at ``version``, most severe first.
+
+    ``version`` is the text after ``@``: a SHA, a version tag or a moving tag.
+    ``name`` may point inside the action's repository (``owner/repo/init``).
+    A commit SHA says nothing about its version, so for one the version in the
+    trailing ``comment`` is used, which is how Dependabot and Renovate write it.
+    """
+    if version is None:
+        return []
     key = name.lower()
+    ref = version.strip()
+    pinned = _COMMENT_VERSION_RE.search(comment) if _SHA_RE.match(ref) else None
+    hits: list[AdvisoryHit] = []
     for adv in advisories:
-        if adv.action != key:
+        if key != adv.action and not key.startswith(adv.action + "/"):
             continue
-        if version is None:
-            continue
-        if _in_range(version, adv.introduced, adv.fixed):
-            return AdvisoryHit(adv, "version-in-range")
-        # A SHA pin to a specific commit is trusted even for a poisoned action:
-        # the user picked that exact commit. A moving tag is not.
-        if adv.tags_poisoned and _MOVING_TAG_RE.match(version.strip()):
-            return AdvisoryHit(adv, "moving-tag-poisoned")
-    return None
+        bounds = (adv.introduced, adv.fixed, adv.last_affected)
+        if _in_range(ref, *bounds):
+            hits.append(AdvisoryHit(adv, "version-in-range"))
+        elif pinned and _in_range(pinned.group(0), *bounds):
+            hits.append(AdvisoryHit(adv, "commit-comment-in-range"))
+        # A commit the user chose is trusted even for a poisoned action.
+        # A moving tag is not.
+        elif adv.tags_poisoned and _MOVING_TAG_RE.match(ref):
+            hits.append(AdvisoryHit(adv, "moving-tag-poisoned"))
+    return sorted(hits, key=lambda h: _RANK.get(h.advisory.severity.lower(), 1))
+
+
+def match(name: str, version: str | None, advisories: tuple[Advisory, ...]) -> AdvisoryHit | None:
+    """The most severe advisory that covers this ``owner/action@version``, if any."""
+    hits = match_all(name, version, advisories)
+    return hits[0] if hits else None
+
+
+def newest_fix(hits: list[AdvisoryHit]) -> str:
+    """The lowest version that fixes every hit, or "" if one has no fix."""
+    fixes = [h.advisory.fixed for h in hits]
+    if not all(fixes):
+        return ""
+    return max(fixes, key=lambda f: _pad(_parse_version(f) or (0,), (0, 0, 0, 0))[0])

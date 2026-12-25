@@ -2,30 +2,46 @@ site_name: Pipeward
 site_description: Static security analyzer for CI/CD pipelines (GitHub Actions, GitLab CI, Jenkins, Azure Pipelines, Forgejo/Gitea) with attack-path analysis
 site_url: https://mk12002.github.io/pipeward/
 repo_url: https://github.com/mk12002/pipeward
+edit_uri: edit/main/docs/
 repo_name: mk12002/pipeward
 site_author: Mohit Kumar
-copyright: Copyright &copy; 2026 Mohit Kumar — Apache-2.0
+copyright: Copyright &copy; 2026 Mohit Kumar · Apache-2.0
 
 theme:
   name: material
+  icon:
+    logo: material/pipe
+    repo: fontawesome/brands/github
   palette:
+    - media: "(prefers-color-scheme)"
+      toggle:
+        icon: material/brightness-auto
+        name: Follow system
     - media: "(prefers-color-scheme: light)"
       scheme: default
       primary: indigo
+      accent: indigo
       toggle:
         icon: material/weather-night
         name: Switch to dark mode
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
       primary: indigo
+      accent: indigo
       toggle:
         icon: material/weather-sunny
         name: Switch to light mode
   features:
+    - navigation.instant
+    - navigation.tracking
     - navigation.sections
     - navigation.top
-    - content.code.copy
     - toc.follow
+    - content.code.copy
+    - content.code.annotate
+    - content.action.edit
+    - search.suggest
+    - search.highlight
 
 markdown_extensions:
   - admonition
