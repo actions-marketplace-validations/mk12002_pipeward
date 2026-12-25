@@ -62,6 +62,7 @@ GITLAB_UNTRUSTED_VARS: tuple[str, ...] = (
     "CI_MERGE_REQUEST_DESCRIPTION",
     "CI_MERGE_REQUEST_SOURCE_BRANCH_NAME",
     "CI_COMMIT_MESSAGE",
+    "CI_COMMIT_TITLE",
     "CI_COMMIT_DESCRIPTION",
     "CI_COMMIT_TAG_MESSAGE",
     "CI_COMMIT_REF_NAME",
@@ -110,11 +111,59 @@ _SAFE_LEAF_RE = re.compile(
 _CONTEXT_PATH_RE = re.compile(r"[a-z_][a-z0-9_-]*(?:\.[a-z0-9_*-]+|\[[^\]]*\])+")
 
 
-# Operators/functions that reduce their operands to a boolean or a number, so
-# the attacker text they read cannot survive into the interpolated value.
-_COMPARISON_RE = re.compile(r"[=!<>]=|&&|\|\||[<>]| and | or | not ")
-_BOOL_FUNC_RE = re.compile(r"\b(contains|startswith|endswith)\s*\(", re.IGNORECASE)
+# Functions whose result is a boolean or a hash: the text they read cannot
+# survive into the interpolated value.
+_INERT_FUNC_RE = re.compile(
+    r"^(?:contains|startswith|endswith|hashfiles|success|failure|always|cancelled)\s*\(",
+    re.IGNORECASE,
+)
+_CALL_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_-]*\s*\(")
 _LITERAL_RE = re.compile(r"^(?:'(?:[^']|'')*'|-?\d+(?:\.\d+)?|true|false|null)$", re.IGNORECASE)
+
+
+def expression_value_terms(expr: str) -> list[str]:
+    """The sub-expressions whose text can become the *value* of ``expr``.
+
+    GitHub's ``&&`` and ``||`` return one of their operands, not a boolean:
+    ``a && b`` is ``b`` when ``a`` is truthy, and ``a || b`` is whichever comes
+    first and is truthy. So in ``cond && github.head_ref`` the branch name is
+    the value, while the condition only decides whether it is used.
+    Comparisons, negations, boolean functions and literals carry no text.
+    """
+    e = expr.strip()
+    while e.startswith("(") and _top_level_call_is_whole(e):
+        e = e[1:-1].strip()
+    ors = split_top_level_expr(e, "||")
+    if len(ors) > 1:
+        return [term for part in ors for term in expression_value_terms(part)]
+    ands = split_top_level_expr(e, "&&")
+    if len(ands) > 1:
+        return expression_value_terms(ands[-1])
+    if not e or e.startswith("!") or _LITERAL_RE.match(e):
+        return []
+    if any(len(split_top_level_expr(e, op)) > 1 for op in ("==", "!=", "<", ">")):
+        return []
+    if _CALL_RE.match(e) and _top_level_call_is_whole(e):
+        if _INERT_FUNC_RE.match(e):
+            return []
+        args = split_top_level_expr(e[e.index("(") + 1 : -1], ",")
+        terms = [term for arg in args for term in expression_value_terms(arg)]
+        if e[: e.index("(")].strip().lower() == "tojson":
+            # Serializing an object writes out every field in it.
+            return [f"{t}.*" if _holds_untrusted(t) else t for t in terms]
+        return terms
+    return [e]
+
+
+def _path(term: str) -> str:
+    """``github.event['issue'] [ 'title' ]`` in the dotted spelling."""
+    return re.sub(r"\['([a-z0-9_-]+)'\]", r".\1", _normalize(term))
+
+
+def _holds_untrusted(term: str) -> bool:
+    """Is this an object with an untrusted field somewhere inside it?"""
+    prefix = _path(term) + "."
+    return any(s.startswith(prefix) and s != prefix for s in GITHUB_UNTRUSTED_SOURCES)
 
 
 def expression_result_is_inert(expr: str) -> bool:
@@ -122,21 +171,7 @@ def expression_result_is_inert(expr: str) -> bool:
     it references an untrusted field: a pure comparison/boolean (``x == 'a'``,
     ``contains(title, 'z')``) or a ternary whose value branches are all literals
     (``head_ref == 'main' && 'critical' || 'pr'``)."""
-    e = expr.strip()
-    # Ternary: `cond && A || B`  →  value is A or B.
-    ors = split_top_level_expr(e, "||")
-    if len(ors) >= 2:
-        branches: list[str] = []
-        for part in ors:
-            ands = split_top_level_expr(part, "&&")
-            branches.append(ands[-1].strip())  # value branch is the last &&-term
-        return all(_LITERAL_RE.match(b) or expression_result_is_inert(b) for b in branches)
-    # Pure comparison or boolean function over the whole expression.
-    if _COMPARISON_RE.search(e) and "+" not in e and not e.lower().startswith("format("):
-        return True
-    if _BOOL_FUNC_RE.match(e) and _top_level_call_is_whole(e):
-        return True
-    return False
+    return not expression_value_terms(expr)
 
 
 def split_top_level_expr(expr: str, op: str) -> list[str]:
@@ -148,9 +183,9 @@ def split_top_level_expr(expr: str, op: str) -> list[str]:
         if ch == "'":
             instr = not instr
         if not instr:
-            if ch == "(":
+            if ch in "([":
                 depth += 1
-            elif ch == ")":
+            elif ch in ")]":
                 depth -= 1
             elif depth == 0 and expr.startswith(op, i):
                 parts.append("".join(buf))
@@ -168,8 +203,12 @@ def _top_level_call_is_whole(e: str) -> bool:
     open_at = e.find("(")
     if open_at < 0 or not e.endswith(")"):
         return False
-    depth = 0
+    depth, instr = 0, False
     for i in range(open_at, len(e)):
+        if e[i] == "'":
+            instr = not instr
+        if instr:
+            continue
         depth += e[i] == "("
         depth -= e[i] == ")"
         if depth == 0 and i < len(e) - 1:
@@ -183,15 +222,19 @@ def github_untrusted_sources(expr: str) -> list[str]:
     Each context path in the expression is checked on its own, so wrapped
     forms such as ``format('{0}', github.event.issue.title)`` are caught,
     while typed leaves of an untrusted subtree (``...head.repo.fork``,
-    ``...head.sha``, ``pull_requests[0].number``) are not. An expression whose
-    value is inert (a comparison or a literal-only ternary) yields nothing.
+    ``...head.sha``, ``pull_requests[0].number``) are not. Only the parts that
+    can become the value count: a path read by a comparison or used as a
+    condition yields nothing. ``github.event.issue['title']`` is the same path
+    as the dotted form, and ``toJSON(github.event.issue)`` carries every field
+    of the object, so it is reported under the object's own name.
     """
-    if expression_result_is_inert(expr):
-        return []
-    norm = _normalize(expr)
+    norm = " ".join(_path(term) for term in expression_value_terms(expr))
     found: list[str] = []
     for m in _CONTEXT_PATH_RE.finditer(norm):
         path = re.sub(r"\[[^\]]*\]", "", m.group(0))
+        if path.endswith(".*") and _holds_untrusted(path[:-2]):
+            found.append(path[:-2])
+            continue
         for s in GITHUB_UNTRUSTED_SOURCES:
             if s in found:
                 continue
@@ -355,17 +398,23 @@ def _shell_var_occurrences(text: str, var: str) -> list[bool]:
     return out
 
 
+_REPARSE_RE = re.compile(r"(?:^|[\s;&|(])(?:eval|(?:ba|da|z)?sh\s+-[a-z]*c)\s")
+
+
 def gitlab_script_sinks(step: Step) -> list[TaintHit]:
     """MR-author-controlled variables expanded *unquoted* in a script line.
 
     Double-quoted expansion (``"$CI_MERGE_REQUEST_TITLE"``) is shell-safe and
     not reported; unquoted expansion allows word-splitting/option injection.
+    Quotes do not help where the line is parsed a second time, as in
+    ``eval "echo $CI_COMMIT_TITLE"`` or ``sh -c "..."``.
     """
     hits: list[TaintHit] = []
     for line_no, text in step.run_lines():
+        reparsed = bool(_REPARSE_RE.search(text))
         for var in GITLAB_UNTRUSTED_VARS:
             for quoted in _shell_var_occurrences(text, var):
-                if not quoted:
+                if reparsed or not quoted:
                     hits.append(TaintHit(f"${var}", var, line_no, text.strip()))
     return hits
 

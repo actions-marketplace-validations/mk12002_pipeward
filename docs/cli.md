@@ -18,6 +18,7 @@ pipeward version              (or: pipeward --version)
 | `--out DIR` | Output directory. Default `./pipeward-report`. |
 | `--fail-on P0..P3` | Exit 1 if any active finding is at or above this priority. |
 | `--fail-on-attack-path` | Exit 1 if any attack path is found. |
+| `--require-complete` | Exit 1 if no pipeline file was found, or one could not be read. |
 | `--platforms LIST` | Subset of `github,gitlab,jenkins,azure,forgejo,gitea`. Default: all. |
 | `--exclude GLOB` | Skip repo-relative paths matching GLOB (`**` supported). Repeatable; adds to the config file's list. |
 | `--disable RULE_OR_CHECK` | Turn off a rule (`R6`) or one check (`unverified-download`). Repeatable. |
@@ -41,6 +42,11 @@ score: 0/100 (grade F) | P0:4 P1:3 P2:0 P3:0 | attack paths: 2
 top finding: [P0/CRITICAL] R2 indirect-injection at .github/actions/notify/action.yml:9
 top attack path: [CRITICAL] artifact poisoning: 'build.yml' -> 'deploy.yml' -> secrets
 ```
+
+When no pipeline file was found, or none could be read, the score is
+`not analyzed`. When some could not be read, the score is at most 99, there is no
+grade, and the files are named. The exit code stays 0 unless you pass
+`--require-complete`.
 
 ## `pipeward fix`
 
@@ -139,7 +145,7 @@ instead of returning nothing.
 
 ```text
 $ pipeward update
-wrote 318 advisories to C:\Users\you\AppData\Roaming\pipeward\action_advisories.json
+wrote 74 advisories to C:\Users\you\AppData\Roaming\pipeward\action_advisories.json
 use it with: pipeward scan . --advisory-db "…\action_advisories.json"
 ```
 
@@ -148,7 +154,8 @@ Database](https://github.com/advisories?query=type%3Areviewed+ecosystem%3Aaction
 (ecosystem `actions`). This is the only subcommand that goes online; a scan
 never does. The curated incident entries that ship with Pipeward (e.g. the
 tj-actions and reviewdog tag-repointing compromises) are preserved and merged
-with the fetched advisories.
+with the fetched advisories. A scan uses the packaged list unless you pass
+`--advisory-db`, so the same version always gives the same result.
 
 | Option | Meaning |
 |---|---|
@@ -163,7 +170,7 @@ packaged snapshot in your own build.
 | Code | Meaning |
 |---|---|
 | `0` | Scan completed; nothing at or above the `--fail-on` threshold. For `fix --check`: nothing to fix. |
-| `1` | The gate tripped (`--fail-on`, `--fail-on-attack-path`), or `fix --check` found fixes. |
+| `1` | The gate tripped (`--fail-on`, `--fail-on-attack-path`, `--require-complete`), or `fix --check` found fixes. |
 | `2` | Usage or configuration error: bad path, unknown platform or format, invalid config or baseline file, unknown check for `explain`. |
 
 ## Examples

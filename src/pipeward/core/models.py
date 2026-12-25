@@ -67,6 +67,8 @@ class UsesRef:
     line: int
     # Trailing YAML comment on the uses: line (e.g. "v4.1.1" after a SHA pin).
     comment: str = ""
+    # The repository's actions.lock fixes the commit GitHub runs for this reference.
+    locked: bool = False
 
     @property
     def is_sha_pinned(self) -> bool:
@@ -74,7 +76,8 @@ class UsesRef:
 
     @property
     def is_local(self) -> bool:
-        return self.name.startswith("./") or self.name.startswith(".\\")
+        """An action or workflow in this repository (``$/`` is the self-repository syntax)."""
+        return self.name.startswith(("./", ".\\", "$/"))
 
     @property
     def owner(self) -> str:
@@ -186,6 +189,8 @@ class Job:
     # maintainer-applied label, a deployment environment): lowers confidence
     # but the route stays reachable.
     approval_gate: str = ""
+    # GitHub `cache-mode:` in effect (job over workflow); "" when not declared.
+    cache_mode: str = ""
 
 
 @dataclass
@@ -412,7 +417,7 @@ class Report:
     files_scanned: list[str]
     skipped: list[dict[str, str]]
     findings: list[Finding]
-    score: int
+    score: int | None  # None: nothing was analyzed
     score_formula: str
     priority_counts: dict[str, int]
     # Findings dropped by inline `# pipeward: ignore[...]` comments.
@@ -422,6 +427,32 @@ class Report:
     attack_paths: list[AttackPath] = field(default_factory=list)
     # Findings accepted by a baseline file: reported, never scored or gated.
     baselined: list[Finding] = field(default_factory=list)
+    # "complete", "partial" (some files could not be read) or "none" (nothing analyzed).
+    coverage: str = "complete"
+    unread: list[str] = field(default_factory=list)
+
+    @property
+    def verdict(self) -> str:
+        """The score in words. Never a pass for something that was not analyzed."""
+        if self.coverage == "none":
+            return "not analyzed"
+        if self.coverage == "partial":
+            return f"{self.score}/100 (partial: {len(self.unread)} file(s) could not be read)"
+        return f"{self.score}/100 (grade {self.grade or '-'})"
+
+    @property
+    def coverage_note(self) -> str:
+        """Why the result is not complete, or an empty string."""
+        if self.coverage == "none" and not self.files_scanned:
+            return (
+                "No pipeline file was found, so this result says nothing about the project. "
+                "Pipeward looks for .github/workflows/*.yml, action.yml, .gitlab-ci.yml, "
+                "Jenkinsfile, azure-pipelines.yml, .forgejo/workflows and .gitea/workflows."
+            )
+        if self.coverage != "complete":
+            shown = ", ".join(self.unread[:3]) + (" ..." if len(self.unread) > 3 else "")
+            return f"Could not be read, so not checked: {shown}"
+        return ""
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -434,6 +465,8 @@ class Report:
             "summary": {
                 "score": self.score,
                 "grade": self.grade,
+                "coverage": self.coverage,
+                "files_unread": self.unread,
                 "score_formula": self.score_formula,
                 "priority_counts": self.priority_counts,
                 "findings_total": len(self.findings),

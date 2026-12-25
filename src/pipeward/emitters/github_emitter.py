@@ -45,7 +45,8 @@ def emit_github(report: Report) -> str:
             f"{_escape_data(path.title + '. ' + route)}"
         )
     lines.append(
-        f"::notice title=Pipeward::score {report.score}/100 (grade {report.grade}) — "
+        f"::{'notice' if report.coverage == 'complete' else 'warning'} title=Pipeward::"
+        f"score {_escape_data(report.verdict)} — "
         f"{len(report.findings)} finding(s), {len(report.attack_paths)} attack path(s)"
     )
     return "\n".join(lines) + "\n"

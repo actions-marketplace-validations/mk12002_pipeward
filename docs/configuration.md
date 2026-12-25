@@ -27,6 +27,7 @@ fail-on: P1                      # gate threshold (CLI --fail-on overrides)
 baseline: .pipeward-baseline.json   # relative to this file
 format: [sarif, md]              # report formats (CLI --format overrides)
 out: ./pipeward-report          # relative to this file
+require-complete: true           # exit 1 if nothing was found or a file could not be read
 ```
 
 Rules:
@@ -93,7 +94,7 @@ The file is readable JSON, sorted for clean diffs:
      "kind": "unpinned-third-party", "rule_id": "R3"}
   ],
   "note": "Accepted findings: reported but not scored or gated. …",
-  "tool": "pipeward 0.2.0",
+  "tool": "pipeward 0.3.0",
   "version": 1
 }
 ```

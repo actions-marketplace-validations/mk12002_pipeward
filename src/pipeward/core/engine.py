@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from pipeward import TOOL_NAME, __version__
-from pipeward.core import attack_paths, risk, taint
+from pipeward.core import attack_paths, lockfile, risk, taint
 from pipeward.core.models import (
     Confidence,
     Finding,
@@ -41,6 +41,9 @@ logger = get_logger(__name__)
 # without affecting any legitimate input.
 MAX_FILE_BYTES = 2_000_000
 MAX_EVIDENCE = 300  # characters of evidence kept per finding
+
+# `skipped` also carries remarks about files that were analyzed.
+NOTE_PREFIXES = ("note:", "linked:")
 
 # Inline suppression: `# pipeward: ignore` (all rules),
 # `# pipeward: ignore[R2,R5]` (rule ids) or `# pipeward: ignore[pwn-request]`
@@ -271,6 +274,9 @@ def scan(root: Path, config: ScanConfig | None = None, now: str | None = None) -
                 findings.append(result[0])
                 skipped.append(result[1])
 
+    # Phase 1c — actions pinned by GitHub's lockfile are not mutable references.
+    skipped.extend(_apply_lockfiles(root, parsed))
+
     # Phase 2 — cross-file linking: local reusable workflows and composite
     # actions inherit their callers' untrusted triggers and tainted inputs.
     _link(parsed)
@@ -336,8 +342,12 @@ def scan(root: Path, config: ScanConfig | None = None, now: str | None = None) -
     for path in paths:
         clean_dataclass(path)
     files_scanned = [clean(f) for f in files_scanned]
-    file_scores = risk.file_scores(findings, files_scanned)
+    unread = sorted({s["file"] for s in skipped if not s["reason"].startswith(NOTE_PREFIXES)})
+    file_scores = risk.file_scores(findings, [f for f in files_scanned if f not in set(unread)])
     total = risk.repo_score(file_scores)
+    coverage = "none" if total is None else "partial" if unread else "complete"
+    if total is not None and unread:
+        total = min(total, 99)
     return Report(
         tool=TOOL_NAME,
         version=__version__,
@@ -353,11 +363,51 @@ def scan(root: Path, config: ScanConfig | None = None, now: str | None = None) -
         suppressed=sorted(
             suppressed, key=lambda s: (s["file"], s["line"], s["rule_id"], s["kind"])
         ),
-        grade=risk.grade(total),
+        grade=risk.grade(total) if total is not None and not unread else "",
         file_scores=file_scores,
         attack_paths=paths,
         baselined=baselined,
+        coverage=coverage,
+        unread=unread,
     )
+
+
+def _apply_lockfiles(root: Path, parsed: list[_Parsed]) -> list[dict[str, str]]:
+    """Mark actions that the repository's ``actions.lock`` pins to a commit."""
+    notes: list[dict[str, str]] = []
+    loaded: dict[str, dict[str, frozenset[str]]] = {}
+    for item in parsed:
+        at = item.rel_path.rfind(".github/workflows/")
+        if item.platform != "github" or at < 0:
+            continue
+        prefix, workflow = item.rel_path[:at], item.rel_path[at:]
+        if prefix not in loaded:
+            loaded[prefix] = {}
+            path = root / (prefix + lockfile.LOCKFILE)
+            try:
+                if path.is_symlink():
+                    raise lockfile.LockfileError("it is a symbolic link")
+                if path.is_file():
+                    if path.stat().st_size > MAX_FILE_BYTES:
+                        raise lockfile.LockfileError("it is too large")
+                    loaded[prefix] = lockfile.parse(path.read_bytes().decode("utf-8"))
+            except (OSError, UnicodeDecodeError, lockfile.LockfileError) as exc:
+                logger.warning("ignoring %s: %s", prefix + lockfile.LOCKFILE, exc)
+                notes.append(
+                    {
+                        "file": prefix + lockfile.LOCKFILE,
+                        "reason": f"note: lockfile not used, actions judged as unlocked: {exc}",
+                    }
+                )
+        count = lockfile.apply(item.pipeline, loaded[prefix].get(workflow, frozenset()))
+        if count:
+            notes.append(
+                {
+                    "file": item.rel_path,
+                    "reason": f"note: {count} action reference(s) pinned by actions.lock",
+                }
+            )
+    return notes
 
 
 MAX_GITLAB_INCLUDES = 150  # GitLab's own limit per pipeline
@@ -427,7 +477,7 @@ def _read_and_parse(
     # then be read and could surface in the report. Legitimate pipeline files
     # are never symlinks.
     if full.is_symlink():
-        logger.warning("skipping symlinked pipeline file: %s", rel_path)
+        logger.info("skipping symlinked pipeline file: %s", rel_path)
         return (
             _parse_finding(rel_path, "skipped: symlinked file not followed"),
             {"file": rel_path, "reason": "symlink not followed"},
@@ -460,8 +510,9 @@ def _read_and_parse(
             pipeline = platform.parse(text, rel_path)
         pipeline.warnings.extend(notes)
     except ParseError as exc:
-        logger.warning("parse error in %s: %s", rel_path, exc)
-        return _parse_finding(rel_path, str(exc)), {"file": rel_path, "reason": str(exc)}
+        reason = " ".join(str(exc).removeprefix(f"{rel_path}: ").split())
+        logger.info("parse error in %s: %s", rel_path, reason)
+        return _parse_finding(rel_path, reason), {"file": rel_path, "reason": reason}
     except Exception as exc:  # defensive: no single file crashes a scan
         logger.error("unexpected parse failure in %s: %s", rel_path, exc)
         return _parse_finding(rel_path, f"unexpected parse failure: {exc}"), {
@@ -478,7 +529,7 @@ def _resolve_local(target: str, caller: str, by_path: dict[str, Pipeline]) -> Pi
     scan root is above the repository (a monorepo or a directory of repos),
     the caller's repository root is the prefix before `.github/`.
     """
-    rel = target[2:] if target.startswith("./") else target
+    rel = target[2:] if target.startswith(("./", "$/")) else target
     rel = rel.rstrip("/")
     prefix = ""
     for marker in (".github/", ".forgejo/", ".gitea/"):

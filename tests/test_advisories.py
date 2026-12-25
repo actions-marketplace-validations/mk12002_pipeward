@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 
+import pytest
 from conftest import kinds, scan_tree
 
 from pipeward.core.advisories import (
@@ -93,6 +94,47 @@ def test_packaged_snapshot_loads_known_incidents():
     assert all(a.url.startswith("https://") for a in advs)
 
 
+def test_packaged_snapshot_is_a_full_list():
+    advs = load_advisories()
+    assert len(advs) >= 50
+    assert {"aquasecurity/trivy-action", "github/codeql-action"} <= {a.action for a in advs}
+
+
+@pytest.mark.parametrize(
+    ("uses", "flagged"),
+    [
+        ("aquasecurity/trivy-action@0.34.2", True),  # hijacked in March 2026
+        ("aquasecurity/trivy-action@0.35.0", False),
+        ("actions/download-artifact@v4.1.2", True),
+        ("actions/download-artifact@v4", False),  # v4 moved on to the fixed release
+        ("github/codeql-action/init@v2", True),  # every 2.x release is affected
+        ("github/codeql-action/init@v3", False),
+        ("dawidd6/action-download-artifact@v5", True),  # fixed in 6
+        ("dawidd6/action-download-artifact@v6", False),
+        ("step-security/harden-runner@" + "a" * 40 + " # v2.9.0", True),
+        ("step-security/harden-runner@" + "a" * 40 + " # v2.99.0", False),
+        ("step-security/harden-runner@" + "a" * 40, False),
+        ("reviewdog/action-setup@v1", True),
+    ],
+)
+def test_packaged_snapshot_verdicts(tmp_path, uses, flagged):
+    report = scan_tree(tmp_path, _wf(uses))
+    assert ("known-vulnerable-action" in kinds(report)) is flagged
+
+
+def test_last_affected_without_a_fix():
+    assert _in_range("3.0.0", "0", "", "3.0.0") is True
+    assert _in_range("3.0.1", "0", "", "3.0.0") is False
+
+
+def test_several_advisories_give_one_finding_with_the_newest_fix(tmp_path):
+    report = scan_tree(tmp_path, _wf("step-security/harden-runner@v2.9.0"))
+    hits = [f for f in report.findings if f.kind == "known-vulnerable-action"]
+    assert len(hits) == 1
+    assert "Also affected by" in hits[0].message
+    assert "@2.16.0 or later" in hits[0].remediation
+
+
 # -- the rule in a scan ----------------------------------------------------
 
 
@@ -168,6 +210,45 @@ def test_update_distils_a_github_advisory_record():
     records = _distil(advisory)
     assert len(records) == 1
     assert records[0]["action"] == "evil/action" and records[0]["fixed"] == "2.3.4"
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        (">= 4.0.0, < 4.1.3", ("4.0.0", "4.1.3", "")),
+        ("<= 5", ("0", "", "5")),
+        ("= 1.2.0", ("1.2.0", "", "1.2.0")),
+        ("", ("0", "", "")),
+    ],
+)
+def test_update_reads_the_affected_range(text, expected):
+    from pipeward.update import _bounds
+
+    assert _bounds({"vulnerable_version_range": text}) == expected
+
+
+def test_update_keeps_the_curated_incident_record(tmp_path, monkeypatch):
+    import pipeward.update as upd
+
+    page = [
+        {
+            "ghsa_id": "GHSA-mrrh-fwg8-r2c3",
+            "severity": "high",
+            "vulnerabilities": [
+                {
+                    "package": {"ecosystem": "actions", "name": "tj-actions/changed-files"},
+                    "vulnerable_version_range": "<= 45.0.7",
+                    "first_patched_version": "46.0.1",
+                }
+            ],
+        }
+    ]
+    monkeypatch.setattr(upd, "_fetch_page", lambda url: (page, None))
+    out = tmp_path / "snap.json"
+    upd.fetch_action_advisories(out)
+    loaded = load_advisories.__wrapped__(str(out))
+    records = [a for a in loaded if a.id == "GHSA-mrrh-fwg8-r2c3"]
+    assert len(records) == 1 and records[0].tags_poisoned
 
 
 def test_update_writes_a_snapshot_that_loads(tmp_path, monkeypatch):

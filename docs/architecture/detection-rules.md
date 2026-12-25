@@ -30,7 +30,7 @@ Privileged workflows that process attacker-controllable input.
 
 | kind | platforms | detects |
 |---|---|---|
-| `pwn-request` | GH | `pull_request_target` / `workflow_run` / `issue_comment` with a checkout of PR-head code: `actions/checkout` with a head ref or head repository, `gh pr checkout`, `git fetch …refs/pull/…`, or a ref taken from a step output. |
+| `pwn-request` | GH | `pull_request_target` / `workflow_run` / `issue_comment` with a checkout of PR-head code: `actions/checkout` with a head ref or head repository, `gh pr checkout`, `git fetch …refs/pull/…`, `merge_commit_sha`, a source archive fetched with `curl`, `wget` or `gh api`, or a ref taken from a step output. |
 | `unsafe-checkout-opt-in` | GH | `allow-unsafe-pr-checkout: true`, which turns off the fork-checkout protection that `actions/checkout` has had since v7.0.0 (backported to v6.1.0, v5.1.0, v4.4.0, v3.7.0, v2.8.0). |
 | `dangerous-trigger` | GH | A privileged untrusted trigger with no detected checkout. Since 2 Dec 2026 `pull_request_target` also needs an event policy in public repositories. |
 | `artifact-poisoning` | GH | Under `workflow_run`, artifacts downloaded **from another run**: `actions/download-artifact` with `run-id`, third-party downloaders, `gh run download`, github-script artifact APIs. Same-run downloads are not flagged. |
@@ -66,7 +66,7 @@ Attacker-controllable data reaching a shell or script interpreter.
 | `input-injection` | GH | A composite-action or reusable-workflow input interpolated into a shell when no caller in the repository confirms it is untrusted. LOW confidence, to surface for review. |
 | `env-injection` | GH | An untrusted value written to `$GITHUB_ENV`, `$GITHUB_OUTPUT` or `$GITHUB_PATH`. |
 | `script-injection` | GH | An untrusted context in an `actions/github-script` body. |
-| `variable-injection` | GL | An MR-author variable (`CI_MERGE_REQUEST_TITLE`, source branch, …) expanded unquoted in `script:`. |
+| `variable-injection` | GL | An MR-author variable (`CI_MERGE_REQUEST_TITLE`, source branch, `CI_COMMIT_TITLE`, …) expanded unquoted in `script:`, or in a line that is parsed twice (`eval`, `sh -c`), where quotes do not help. |
 | `groovy-interpolation` | JK | A double-quoted `sh` step interpolating `CHANGE_*` or `params.*`. |
 | `macro-injection` | AZ | An attacker-influenced predefined variable (`Build.SourceVersionMessage`, `System.PullRequest.SourceBranch`, …) macro-expanded as `$(X)` or `variables['X']` into a script. |
 
@@ -76,9 +76,15 @@ The fix is to route the value through `env:` and quote it;
 
 ## R3 — Supply-chain pinning
 
+An action counts as pinned when it names a full commit SHA, or when GitHub's
+lockfile `.github/workflows/actions.lock` (made by `gh actions-lock`) records a
+commit for it in that workflow. Reusable workflow calls and container images are
+not covered by the lockfile, so they are still reported. `uses: $/...` and
+`uses: ./...` point into the same repository and need no pin.
+
 | kind | platforms | detects |
 |---|---|---|
-| `known-vulnerable-action` | GH | A `uses:` action whose pinned version matches a published GitHub security advisory or a known supply-chain compromise in the offline snapshot (CRITICAL/HIGH by advisory severity). The one data-driven check: refresh it with `pipeward update`. |
+| `known-vulnerable-action` | GH | A `uses:` action whose pinned version matches a published GitHub security advisory or a known supply-chain compromise in the offline snapshot (severity follows the advisory). For an action pinned to a commit, the version in the trailing comment is checked. The one data-driven check: refresh it with `pipeward update`. |
 | `unpinned-third-party` | GH | A third-party action on a mutable tag or branch (HIGH). |
 | `unpinned-first-party` | GH | A first-party action (`actions/*`, `github/*`, or `--trusted-actions`) on a mutable ref (MEDIUM, hygiene). |
 | `image-mutable-latest` | all | A container image that is untagged or `:latest` (MEDIUM, hygiene). |
@@ -99,6 +105,8 @@ that ships with each release and is refreshed on demand with `pipeward update`.
 A scan never goes online; only `update` does. A moving tag (e.g. `@v1`) on an
 action whose tags were re-pointed during an incident is flagged because it may
 resolve to the malicious commit — pinning a known-good commit SHA clears it.
+A short tag such as `v4` normally moves to the newest 4.x release, so it is
+flagged only when no 4.x release has the fix.
 
 ## R4 — Token permissions
 
@@ -134,7 +142,7 @@ removes common false positives.
 |---|---|---|
 | `curl-pipe-shell` | all | `curl … \| bash` and similar. HIGH over plaintext HTTP. |
 | `unverified-download` | all | A download with no visible checksum verification (LOW). |
-| `cache-poisoning` | GH | A job that publishes (package upload, release, registry push) and also restores a cache (`actions/cache`, `setup-*` with `cache:`). A cache poisoned by a PR run can backdoor the release. |
+| `cache-poisoning` | GH | A job that publishes (package upload, release, registry push) and also restores a cache (`actions/cache`, `setup-*` with `cache:`). A poisoned cache can backdoor the release. Since June 2026 GitHub gives low-trust events a read-only cache, unless the workflow sets `cache-mode: write`. A job with `cache-mode: none` or `write-only` restores nothing and is not reported. |
 | `unsecure-commands` | GH | `ACTIONS_ALLOW_UNSECURE_COMMANDS` enabled. |
 
 *FP note:* these patterns are common in legitimate setup scripts. The fix is

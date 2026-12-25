@@ -75,7 +75,8 @@ print(result.diff())
 
 - `Report`: `findings`, `baselined`, `suppressed`, `attack_paths`, `score`,
   `grade`, `file_scores`, `priority_counts`, `files_scanned`, `skipped`,
-  `score_formula`.
+  `score_formula`, `coverage` (`complete`, `partial` or `none`) and `unread`.
+  `score` is `None` when nothing was analyzed.
 - `Finding`: `rule_id`, `kind`, `file_path`, `line`, `key_path`, `job_name`,
   `base_severity`, `severity`, `escalated`, `confidence`, `priority`,
   `message`, `remediation`, `evidence`, and the `fingerprint` property (stable

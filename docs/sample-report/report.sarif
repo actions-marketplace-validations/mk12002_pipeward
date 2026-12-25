@@ -3,6 +3,10 @@
   "runs": [
     {
       "columnKind": "utf16CodeUnits",
+      "properties": {
+        "coverage": "complete",
+        "filesUnread": []
+      },
       "results": [
         {
           "level": "error",
@@ -253,7 +257,7 @@
             }
           ],
           "message": {
-            "text": "[CRITICAL/HIGH confidence] Third-party action 'example-org/super-linter' is pinned to a mutable reference (@v3). A compromised or retagged release changes what this pipeline executes. Remediation: Pin to a full commit SHA (uses: owner/action@<40-hex-sha> with a version comment) and update via a dependency bot; tags and branches are mutable."
+            "text": "[CRITICAL/HIGH confidence] Third-party action 'example-org/super-linter' is pinned to a mutable reference (@v3). A compromised or retagged release changes what this pipeline executes. Remediation: Pin to a full commit SHA (uses: owner/action@<40-hex-sha> with a version comment) and update via a dependency bot; tags and branches are mutable. On GitHub, a lockfile made by `gh actions-lock` pins actions as well."
           },
           "partialFingerprints": {
             "pipewardFinding": "efaaacea7dc3e97888fa"
@@ -998,7 +1002,7 @@
             }
           ],
           "message": {
-            "text": "[HIGH/HIGH confidence] First-party action 'actions/setup-python' is pinned to a mutable reference (@v5). A compromised or retagged release changes what this pipeline executes. Remediation: Pin to a full commit SHA (uses: owner/action@<40-hex-sha> with a version comment) and update via a dependency bot; tags and branches are mutable."
+            "text": "[HIGH/HIGH confidence] First-party action 'actions/setup-python' is pinned to a mutable reference (@v5). A compromised or retagged release changes what this pipeline executes. Remediation: Pin to a full commit SHA (uses: owner/action@<40-hex-sha> with a version comment) and update via a dependency bot; tags and branches are mutable. On GitHub, a lockfile made by `gh actions-lock` pins actions as well."
           },
           "partialFingerprints": {
             "pipewardFinding": "65982786264b39765904"
@@ -1074,7 +1078,7 @@
             }
           ],
           "message": {
-            "text": "[HIGH/HIGH confidence] First-party action 'actions/checkout' is pinned to a mutable reference (@v4). A compromised or retagged release changes what this pipeline executes. Remediation: Pin to a full commit SHA (uses: owner/action@<40-hex-sha> with a version comment) and update via a dependency bot; tags and branches are mutable."
+            "text": "[HIGH/HIGH confidence] First-party action 'actions/checkout' is pinned to a mutable reference (@v4). A compromised or retagged release changes what this pipeline executes. Remediation: Pin to a full commit SHA (uses: owner/action@<40-hex-sha> with a version comment) and update via a dependency bot; tags and branches are mutable. On GitHub, a lockfile made by `gh actions-lock` pins actions as well."
           },
           "partialFingerprints": {
             "pipewardFinding": "826552f5e0b180bce694"
@@ -1401,7 +1405,7 @@
             }
           ],
           "message": {
-            "text": "[LOW/MEDIUM confidence] actions/checkout in job 'triage' persists the repository token into .git config (the default) in a workflow reachable from PR-driven events — later steps and checked-out tooling can read it from disk. Remediation: Add 'persist-credentials: false' to the checkout step unless a later step genuinely needs the persisted token."
+            "text": "[LOW/MEDIUM confidence] actions/checkout in job 'triage' persists the repository token on disk (the default: .git/config, or a separate file under $RUNNER_TEMP since checkout v6) in a workflow reachable from PR-driven events — later steps and checked-out tooling can read it from disk. Remediation: Add 'persist-credentials: false' to the checkout step unless a later step genuinely needs the persisted token."
           },
           "partialFingerprints": {
             "pipewardFinding": "1c82fcd086b0202c78ac"
@@ -2287,10 +2291,10 @@
             },
             {
               "fullDescription": {
-                "text": "actions/checkout writes the token into .git/config unless persist-credentials: false; later steps and checked-out tooling can read it."
+                "text": "actions/checkout leaves the token on disk unless persist-credentials: false: in .git/config, or in a separate file under $RUNNER_TEMP since version 6. Later steps and checked-out tooling can read it."
               },
               "help": {
-                "text": "actions/checkout writes the token into .git/config unless persist-credentials: false; later steps and checked-out tooling can read it.\n\nRule family R1 (Dangerous triggers): Privileged workflows processing attacker-controllable input: pull_request_target/workflow_run/issue_comment jobs checking out PR-head code (pwn-request, incl. manual git/gh checkouts and allow-unsafe-pr-checkout), artifact downloads from untrusted runs (artifact poisoning), checkout credential persistence on PR-driven workflows, self-hosted runners/agents exposed to PRs, and MR-triggered pipelines touching protected credentials.\n\nFalse-positive note: pull_request_target is legitimate for labeling/triage that never touches PR code — reachability to a checkout of PR head is what escalates. Verify the job actually uses the untrusted input.\n\nOWASP: CICD-SEC-6 · CWE-522"
+                "text": "actions/checkout leaves the token on disk unless persist-credentials: false: in .git/config, or in a separate file under $RUNNER_TEMP since version 6. Later steps and checked-out tooling can read it.\n\nRule family R1 (Dangerous triggers): Privileged workflows processing attacker-controllable input: pull_request_target/workflow_run/issue_comment jobs checking out PR-head code (pwn-request, incl. manual git/gh checkouts and allow-unsafe-pr-checkout), artifact downloads from untrusted runs (artifact poisoning), checkout credential persistence on PR-driven workflows, self-hosted runners/agents exposed to PRs, and MR-triggered pipelines touching protected credentials.\n\nFalse-positive note: pull_request_target is legitimate for labeling/triage that never touches PR code — reachability to a checkout of PR head is what escalates. Verify the job actually uses the untrusted input.\n\nOWASP: CICD-SEC-6 · CWE-522"
               },
               "helpUri": "https://github.com/mk12002/pipeward/blob/main/docs/architecture/detection-rules.md",
               "id": "credential-persistence",
@@ -3226,7 +3230,7 @@
               }
             }
           ],
-          "version": "0.2.0"
+          "version": "0.3.0"
         }
       }
     }

@@ -6,5 +6,5 @@ It is purely static: pipeline files are parsed, never executed, and no network
 access is performed at scan time.
 """
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 TOOL_NAME = "pipeward"

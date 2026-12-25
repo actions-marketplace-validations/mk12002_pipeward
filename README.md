@@ -86,14 +86,14 @@ steps:
   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
     with:
       persist-credentials: false
-  - uses: mk12002/pipeward@<sha> # v0.2.0 (pin a commit SHA)
+  - uses: mk12002/pipeward@<sha> # v0.3.0 (pin a commit SHA)
     with:
       fail-on: P0
       fail-on-attack-path: "true"
       config: none   # on pull_request_target / fork PRs: ignore a .pipeward.yml the PR could change
 ```
 
-Outputs: `score`, `grade`, `findings`, `attack-paths`, `sarif`. Inputs: `path`, `fail-on`, `fail-on-attack-path`, `format`, `out`, `upload-sarif`, `config` and `version` (see [docs/integrations.md](https://github.com/mk12002/pipeward/blob/main/docs/integrations.md)). A full workflow is in [examples/pipeward-gate.yml](https://github.com/mk12002/pipeward/blob/main/examples/pipeward-gate.yml).
+Outputs: `score`, `grade`, `coverage`, `findings`, `attack-paths`, `sarif`. Inputs: `path`, `fail-on`, `fail-on-attack-path`, `require-complete`, `format`, `out`, `upload-sarif`, `config` and `version` (see [docs/integrations.md](https://github.com/mk12002/pipeward/blob/main/docs/integrations.md)). A full workflow is in [examples/pipeward-gate.yml](https://github.com/mk12002/pipeward/blob/main/examples/pipeward-gate.yml).
 
 **GitLab CI.** Findings appear in the merge-request Code Quality widget on every tier. See [templates/gitlab/pipeward.gitlab-ci.yml](https://github.com/mk12002/pipeward/blob/main/templates/gitlab/pipeward.gitlab-ci.yml).
 
@@ -117,6 +117,8 @@ docker run --rm -v "$PWD:/repo" pipeward scan . --format md --out /tmp/r
 **Any CI:** `pip install pipeward && pipeward scan . --format sarif --fail-on P0`.
 
 Exit codes: `0` clean or below the threshold · `1` gate tripped · `2` usage or configuration error.
+
+A scan that found no pipeline file says "not analyzed", never 100/100, and a file that could not be read removes the grade. Add `--require-complete` to fail the build in both cases.
 
 ## Detection rules
 
@@ -230,7 +232,7 @@ A wider hunt over **9,162 popular repositories** (67,258 workflow files) followe
 
 **Quality bar:**
 
-- **Tests:** 559 tests, 97% coverage, ruff and mypy clean. The tests are unit tests plus end-to-end runs of the real CLI, the GitHub Action script, the pre-commit hook and the GitLab template.
+- **Tests:** 674 tests, 97% coverage, ruff and mypy clean. The tests are unit tests plus end-to-end runs of the real CLI, the GitHub Action script, the pre-commit hook and the GitLab template.
 - **Security in CI:** bandit and pip-audit run on every commit.
 - **Formats:** SARIF output is validated against the official 2.1.0 schema.
 - **Catalog:** every check is tested and documented, and a test enforces it.
@@ -242,6 +244,7 @@ Every claim in this README is mapped to its test or screenshot on the **[proof p
 
 ```text
 pipeward scan [path]   --format LIST  --out DIR  --fail-on P0..P3  --fail-on-attack-path
+                         --require-complete
                          --platforms github,gitlab,jenkins,azure,forgejo,gitea
                          --exclude GLOB  --disable RULE_OR_CHECK  --trusted-actions PREFIX
                          --config FILE | --no-config  --baseline FILE  --write-baseline FILE
@@ -269,7 +272,7 @@ src/pipeward/
   emitters/    json · html · sarif · md · github annotations · gitlab code quality
   fix.py  cli.py
 action.yml  .pre-commit-hooks.yaml  Dockerfile  templates/gitlab/
-tests/       559 tests: truth table, determinism, inertness, SARIF schema, hostile input, end-to-end
+tests/       674 tests: truth table, determinism, inertness, SARIF schema, hostile input, end-to-end
 docs/        MkDocs site: architecture, threat model, benchmarks, methodology
 ```
 

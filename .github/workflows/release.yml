@@ -20,6 +20,10 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # this and the next sign the build provenance
+      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,13 +33,28 @@ jobs:
           python-version: "3.12"
       - name: build + verify
         run: |
+          python scripts/build_advisory_snapshot.py --check  # not old, not tiny
           python -m pip install build twine
           python -m build
           python -m twine check dist/*
+      - name: sign where and how the files were built
+        id: provenance
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: dist
           path: dist/
+      # Attached to the GitHub release, so a download can be checked without asking GitHub.
+      - name: Keep the signed provenance for the release
+        env:
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: mkdir -p provenance && cp "$BUNDLE" "provenance/pipeward-$GITHUB_REF_NAME.intoto.jsonl"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: provenance
+          path: provenance/
 
   publish-pypi:
     needs: build
@@ -89,9 +108,13 @@ jobs:
         with:
           name: dist
           path: dist/
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: provenance
+          path: provenance
       - name: create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
           REPO: ${{ github.repository }}
-        run: gh release create "$TAG" dist/* --repo "$REPO" --title "$TAG" --generate-notes
+        run: gh release create "$TAG" dist/* provenance/* --repo "$REPO" --title "$TAG" --generate-notes

@@ -1,7 +1,8 @@
 """Pipeward CLI.
 
     pipeward scan <path> [--format FMT[,FMT…]] [--out DIR] [--fail-on P0..P3]
-                           [--fail-on-attack-path] [--platforms LIST]
+                           [--fail-on-attack-path] [--require-complete]
+                           [--platforms LIST]
                            [--exclude GLOB]... [--disable RULE|CHECK]...
                            [--trusted-actions PREFIX]... [--config FILE | --no-config]
                            [--baseline FILE] [--write-baseline FILE] [--quiet] [-v]
@@ -11,12 +12,14 @@
     pipeward version
 
 Exit codes: 0 success, 1 gate tripped (findings at/above --fail-on, or an
-attack path with --fail-on-attack-path), 2 usage, configuration or fatal error.
+attack path with --fail-on-attack-path, or an incomplete scan with
+--require-complete), 2 usage, configuration or fatal error.
 """
 
 from __future__ import annotations
 
 import argparse
+import difflib
 import sys
 from pathlib import Path
 
@@ -33,6 +36,7 @@ from pipeward.rules.catalog import BY_KIND, FIXES, checks_for, references
 
 logger = get_logger(__name__)
 
+COMMANDS = ("scan", "fix", "explain", "rules", "update", "version")
 VALID_PLATFORMS = set(ALL_PLATFORMS)
 VALID_FORMATS = set(EMITTERS) | {"all", "none"}
 
@@ -67,6 +71,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--fail-on-attack-path",
         action="store_true",
         help="exit 1 if any attack path is found",
+    )
+    p_scan.add_argument(
+        "--require-complete",
+        action="store_true",
+        help="exit 1 if no pipeline file was found or one could not be read",
     )
     p_scan.add_argument(
         "--platforms",
@@ -304,7 +313,7 @@ def cmd_scan(args: argparse.Namespace) -> int:
         if fmt == "github":
             _write_stdout(content)
     logger.info(
-        "wrote %d report(s) to %s (score=%d, findings=%d)",
+        "wrote %d report(s) to %s (score=%s, findings=%d)",
         len(written),
         out_dir,
         report.score,
@@ -315,11 +324,13 @@ def cmd_scan(args: argparse.Namespace) -> int:
         counts = report.priority_counts
         print(f"pipeward v{__version__} - scanned {len(report.files_scanned)} pipeline file(s)")
         print(
-            f"score: {report.score}/100 (grade {report.grade}) | "
+            f"score: {report.verdict} | "
             + " ".join(f"{p}:{counts[p]}" for p in ("P0", "P1", "P2", "P3"))
             + f" | attack paths: {len(report.attack_paths)}"
             + (f" | baselined: {len(report.baselined)}" if report.baselined else "")
         )
+        if report.coverage_note:
+            print(_console(f"warning: {report.coverage_note}"), file=sys.stderr)
         if report.findings:
             top = report.findings[0]
             sev = top.severity or top.base_severity
@@ -362,6 +373,10 @@ def cmd_scan(args: argparse.Namespace) -> int:
     if args.fail_on_attack_path and report.attack_paths:
         if not args.quiet:
             print(f"gate: {len(report.attack_paths)} attack path(s) - failing", file=sys.stderr)
+        status = 1
+    if (args.require_complete or file_cfg.require_complete) and report.coverage != "complete":
+        if not args.quiet:
+            print(f"gate: scan coverage is '{report.coverage}' - failing", file=sys.stderr)
         status = 1
     return status
 
@@ -412,7 +427,7 @@ def cmd_update(out: str | None, check_only: bool) -> int:
 
     if check_only:
         current = load_advisories()
-        _say(f"current snapshot: {len(current)} advisories (packaged + any user refresh)")
+        _say(f"current snapshot: {len(current)} advisories in the packaged snapshot")
         return 0
     target = Path(out) if out else _user_data_dir() / DEFAULT_SNAPSHOT_NAME
     try:
@@ -496,6 +511,12 @@ def cmd_rules_list(show_checks: bool) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and not argv[0].startswith("-") and argv[0] not in COMMANDS:
+        close = difflib.get_close_matches(argv[0], COMMANDS, n=1)
+        hint = f"did you mean '{close[0]}'?" if close else f"choose from {', '.join(COMMANDS)}"
+        print(_console(f"error: unknown command '{argv[0]}': {hint}"), file=sys.stderr)
+        return 2
     args = parser.parse_args(argv)
     if args.command == "scan":
         return cmd_scan(args)

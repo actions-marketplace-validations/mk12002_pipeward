@@ -30,6 +30,9 @@ inputs:
   fail-on-attack-path:
     description: Fail the step if any attack path is found ("true"/"false").
     default: "false"
+  require-complete:
+    description: Fail the step if no pipeline file was found or one could not be read ("true"/"false").
+    default: "false"
   format:
     description: Extra report formats (comma-separated). json, sarif, md and github annotations are always produced.
     default: "html"
@@ -52,11 +55,14 @@ inputs:
 
 outputs:
   score:
-    description: Repository score 0-100 (weakest pipeline file).
+    description: Repository score 0-100 (weakest pipeline file). Empty if nothing was analyzed.
     value: ${{ steps.scan.outputs.score }}
   grade:
-    description: Letter grade A-F.
+    description: Letter grade A-F. Empty if the scan was not complete.
     value: ${{ steps.scan.outputs.grade }}
+  coverage:
+    description: complete, partial (a file could not be read) or none (nothing was analyzed).
+    value: ${{ steps.scan.outputs.coverage }}
   findings:
     description: Number of active findings.
     value: ${{ steps.scan.outputs.findings }}
@@ -93,6 +99,7 @@ runs:
         PC_PATH: ${{ inputs.path }}
         PC_FAIL_ON: ${{ inputs.fail-on }}
         PC_FAIL_ON_PATH: ${{ inputs.fail-on-attack-path }}
+        PC_COMPLETE: ${{ inputs.require-complete }}
         PC_FORMAT: ${{ inputs.format }}
         PC_OUT: ${{ inputs.out }}
         PC_CONFIG: ${{ inputs.config }}
@@ -102,6 +109,7 @@ runs:
         elif [ -n "$PC_CONFIG" ]; then args+=(--config "$PC_CONFIG"); fi
         if [ -n "$PC_FAIL_ON" ]; then args+=(--fail-on "$PC_FAIL_ON"); fi
         if [ "$PC_FAIL_ON_PATH" = "true" ]; then args+=(--fail-on-attack-path); fi
+        if [ "$PC_COMPLETE" = "true" ]; then args+=(--require-complete); fi
         set +e
         pipeward "${args[@]}"
         code=$?
@@ -109,8 +117,9 @@ runs:
         python - "$PC_OUT/report.json" >> "$GITHUB_OUTPUT" <<'PY'
         import json, sys
         s = json.load(open(sys.argv[1], encoding="utf-8"))["summary"]
-        print(f"score={s['score']}")
+        print(f"score={'' if s['score'] is None else s['score']}")
         print(f"grade={s['grade']}")
+        print(f"coverage={s['coverage']}")
         print(f"findings={s['findings_total']}")
         print(f"attack-paths={s['attack_paths_total']}")
         PY

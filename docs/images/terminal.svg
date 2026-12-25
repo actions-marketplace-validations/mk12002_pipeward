@@ -11,11 +11,11 @@
     <text x="24" y="66" fill="#7ee787">$</text>
     <text x="40" y="66" fill="#e6edf3">pipeward scan . --format all --fail-on P0</text>
 
-    <text x="24" y="98" fill="#e6edf3">pipeward v0.1.0 — scanned 2 pipeline file(s)</text>
-    <text x="24" y="122" fill="#e6edf3">score: <tspan fill="#e5484d" font-weight="700">0/100</tspan> · <tspan fill="#e5484d">P0:6</tspan> <tspan fill="#e8883a">P1:4</tspan> <tspan fill="#d8b135">P2:0</tspan> <tspan fill="#8b949e">P3:1</tspan></text>
+    <text x="24" y="98" fill="#e6edf3">pipeward v0.3.0 - scanned 2 pipeline file(s)</text>
+    <text x="24" y="122" fill="#e6edf3">score: <tspan fill="#e5484d" font-weight="700">0/100</tspan> (grade F) | <tspan fill="#e5484d">P0:7</tspan> <tspan fill="#e8883a">P1:5</tspan> <tspan fill="#d8b135">P2:0</tspan> <tspan fill="#8b949e">P3:1</tspan> | attack paths: 1</text>
     <text x="24" y="146" fill="#e6edf3">top finding: <tspan fill="#e5484d" font-weight="700">[P0/CRITICAL]</tspan> R1 pwn-request at .github/workflows/vulnerable.yml:21</text>
-    <text x="24" y="170" fill="#8b949e">wrote pipeward-report/report.json · report.html · report.sarif · report.md</text>
-    <text x="24" y="194" fill="#e8883a">gate: 6 finding(s) at or above P0 — failing</text>
+    <text x="24" y="170" fill="#e6edf3">top attack path: <tspan fill="#e5484d" font-weight="700">[CRITICAL]</tspan> pwn-request in 'triage' -&gt; secrets, write-token, oidc</text>
+    <text x="24" y="194" fill="#e8883a">gate: 7 finding(s) at or above P0 - failing</text>
 
     <text x="24" y="226" fill="#7ee787">$</text>
     <text x="40" y="226" fill="#e6edf3">echo $?</text>

@@ -18,6 +18,9 @@ get Pipeward's prioritized security findings, score, and full HTML report.
 Runs the same engine as the CLI — **statically and offline**; it never executes
 your pipeline.
 
+> The public demo is the static page in [`../space`](../space), which is free to host. This Gradio version is for
+> running on your own machine.
+
 ## Deploying this to a Hugging Face Space (you)
 
 1. Create a new Space at <https://huggingface.co/new-space> → **SDK: Gradio**.
