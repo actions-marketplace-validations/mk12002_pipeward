@@ -180,6 +180,7 @@ def emit_sarif(report: Report) -> str:
                 },
                 "results": results,
                 "columnKind": "utf16CodeUnits",
+                "properties": {"coverage": report.coverage, "filesUnread": report.unread},
             }
         ],
     }

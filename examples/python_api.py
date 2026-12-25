@@ -30,7 +30,7 @@ def main() -> int:
     report = scan(target, config)
 
     print(f"Scanned {len(report.files_scanned)} pipeline file(s) in {target}")
-    print(f"Score: {report.score}/100 (grade {report.grade}) | {report.priority_counts}")
+    print(f"Score: {report.verdict} | {report.priority_counts}")
     for path, file_score in report.file_scores.items():
         print(f"    {file_score:3}  {path}")
     print()

@@ -74,6 +74,8 @@ def scan_pipeline_text(text: str, platform: str = "auto") -> tuple[dict, str]:
     summary = {
         "platform": platform,
         "score": report.score,
+        "coverage": report.coverage,
+        "verdict": report.verdict,
         "priority_counts": report.priority_counts,
         "findings": len(report.findings),
         "rows": [
@@ -95,12 +97,14 @@ def scan_pipeline_text(text: str, platform: str = "auto") -> tuple[dict, str]:
 def _render_markdown(summary: dict) -> str:
     counts = summary["priority_counts"]
     head = (
-        f"### Score: {summary['score']}/100  \n"
+        f"### Score: {summary['verdict']}  \n"
         f"**platform:** {summary['platform']} · "
         f"P0: **{counts['P0']}** · P1: **{counts['P1']}** · "
         f"P2: {counts['P2']} · P3: {counts['P3']} · "
         f"findings: {summary['findings']}\n\n"
     )
+    if summary["coverage"] == "none":
+        return head + "Nothing could be read, so nothing was checked."
     if not summary["rows"]:
         return head + "✅ No findings — this pipeline matched no detection rule."
     rows = ["| Priority | Rule | Line | Sev | Conf | Finding |", "|---|---|---|---|---|---|"]

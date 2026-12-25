@@ -306,7 +306,8 @@ def _check_github(pipeline: Pipeline) -> list[Finding]:
                         kind="credential-persistence",
                         message=(
                             f"actions/checkout in job '{job.name}' persists the "
-                            "repository token into .git config (the default) in a "
+                            "repository token on disk (the default: .git/config, or a "
+                            "separate file under $RUNNER_TEMP since checkout v6) in a "
                             "workflow reachable from PR-driven events — later "
                             "steps and checked-out tooling can read it from disk."
                         ),

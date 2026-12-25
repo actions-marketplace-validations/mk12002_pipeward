@@ -10,7 +10,7 @@ wording stay fixed and offline.
 
 from __future__ import annotations
 
-from pipeward.core.advisories import load_advisories, match
+from pipeward.core.advisories import load_advisories, match_all, newest_fix
 from pipeward.core.models import (
     Confidence,
     Finding,
@@ -43,10 +43,14 @@ def check(pipeline: Pipeline, config: ScanConfig) -> list[Finding]:
             uses = step.uses
             if uses is None or uses.is_local or uses.name.startswith("docker://"):
                 continue
-            hit = match(uses.name, uses.version, advisories)
-            if hit is None:
+            hits = match_all(uses.name, uses.version, advisories, uses.comment)
+            if not hits:
                 continue
+            hit = hits[0]
             adv = hit.advisory
+            fixed = newest_fix(hits)
+            others = [h.advisory.cve or h.advisory.id for h in hits[1:]]
+            also = f" Also affected by {', '.join(dict.fromkeys(others))}." if others else ""
             ref = f"@{uses.version}" if uses.version else "(no version)"
             ident = adv.cve or adv.id or "advisory"
             if hit.reason == "moving-tag-poisoned":
@@ -56,20 +60,30 @@ def check(pipeline: Pipeline, config: ScanConfig) -> list[Finding]:
                     f"That tag may resolve to the compromised code. {adv.summary}"
                 )
                 confidence = Confidence.MEDIUM
+            elif hit.reason == "commit-comment-in-range":
+                message = (
+                    f"Action '{uses.name}' is pinned to a commit that its comment calls "
+                    f"'{uses.comment}', a version covered by {ident} "
+                    f"(fixed in {adv.fixed or 'no release yet'}). {adv.summary}"
+                )
+                confidence = Confidence.MEDIUM
             else:
                 message = (
                     f"Action '{uses.name}{ref}' matches {ident} "
-                    f"(fixed in {adv.fixed or 'a later release'}). {adv.summary}"
+                    f"(fixed in {adv.fixed or 'no release yet'}). {adv.summary}"
                 )
                 confidence = Confidence.HIGH
             findings.append(
                 Finding(
                     rule_id="R3",
                     kind="known-vulnerable-action",
-                    message=message,
+                    message=message.rstrip(".") + "." + also,
                     remediation=(
-                        f"Upgrade to {uses.name}@{adv.fixed} or later, pinned to a full "
+                        f"Upgrade to {uses.name}@{fixed} or later, pinned to a full "
                         f"commit SHA of a known-good release. Advisory: {adv.url}"
+                        if fixed
+                        else f"No fixed release is listed: replace or remove {uses.name}. "
+                        f"Advisory: {adv.url}"
                     ),
                     file_path=pipeline.file_path,
                     line=uses.line,

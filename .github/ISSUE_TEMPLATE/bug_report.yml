@@ -12,7 +12,7 @@ body:
     attributes:
       label: Pipeward version
       description: Output of `pipeward version`
-      placeholder: pipeward 0.2.0
+      placeholder: pipeward 0.3.0
     validations:
       required: true
   - type: dropdown

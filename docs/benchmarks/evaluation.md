@@ -130,7 +130,7 @@ had a HIGH-confidence attack path and 11 a HIGH expression-injection finding. Th
 highest-ranked results were reviewed by hand against the workflow source.
 
 The hunt had two outcomes. First, it was a precision exercise: most
-HIGH-looking results were protected in ways Pipeward did not yet recognise, so
+HIGH-looking results were protected in ways Pipeward did not yet recognize, so
 each became a **false-positive class — nineteen in all**, every one now fixed
 and pinned by `tests/test_hunt_regressions.py` (31 regression tests). The last
 four came from re-verifying the candidate findings a second time: results that
@@ -154,9 +154,9 @@ the false-positive classes below at HIGH no longer.
 | `ref: ${{ github.event.pull_request.head.sha }}` under `issue_comment` | That payload does not exist on the event; the checkout falls back to the default branch |
 | `git fetch refs/pull/N/head:refs/pr/head` read only as git objects | A fetch with no working-tree command anywhere in the job is not a checkout (`git merge-base` is not `git merge`) |
 | A fork guard inside an OR whose other branch runs only on a trusted event (`merge_group` OR `pull_request_target` AND same-repo) | Each branch is judged against the workflow's real triggers |
-| `if: github.event.workflow_run.event == 'push'` | Recognised as a guard: forks cannot push |
+| `if: github.event.workflow_run.event == 'push'` | Recognized as a guard: forks cannot push |
 | An attack path through a job gated to `OWNER`/`MEMBER`/`COLLABORATOR` | Guarded jobs give LOW-confidence, insider-only paths |
-| Label-gated (`ok-to-test`) and `environment:`-gated jobs | Recognised as approval gates (also through `needs:`): MEDIUM confidence, still reported because of label TOCTOU and unverifiable environment rules |
+| Label-gated (`ok-to-test`) and `environment:`-gated jobs | Recognized as approval gates (also through `needs:`): MEDIUM confidence, still reported because of label TOCTOU and unverifiable environment rules |
 | PR code checked out into a subdirectory that no later step uses | MEDIUM confidence with a note; still HIGH if any later step runs from or references it |
 | A URL field under an untrusted subtree (`clone_url`, `html_url`, `git_url`, `ssh_url`, `svn_url`) treated as injectable | GitHub-assigned URL fields are not attacker-controlled free text; they are not sources |
 | A job disabled by `if: false` / `${{ false }}` still contributing an attack path | A constant-false job is unreachable; its findings are marked not-reachable and raise no path |
@@ -188,10 +188,10 @@ untrusted authors, a first-step `gh api .../collaborators/<user>/permission`
 check, a `workflow_run` chained only to a workflow whose `push` branches are
 created by a copy-PR bot after maintainer approval, or a checkout that pulls in
 only a data file and never runs fork code. Pipeward reported these at LOW/MEDIUM
-with the reason, which is the correct behaviour. The sweep surfaced one further
+with the reason, which is the correct behavior. The sweep surfaced one further
 outsider-reachable expression injection (narrow trigger, `issues: write` blast
 radius), handled under the same private-disclosure process above, and pointed at
-a few additional guard shapes worth modelling in future.
+a few additional guard shapes worth modeling in future.
 
 ### Attack paths, reviewed by hand
 
@@ -212,7 +212,7 @@ attack path** — but every path it raised was a genuinely risky pattern worth a
 human's eyes, and three of the four artifact chains are one refactor away from
 exploitable (e.g. kafka's unquoted `PR_NUMBER=$PR_NUMBER python …` is safe only
 because the artifact holds a GitHub-assigned integer today). This is the
-intended behaviour of a MEDIUM-confidence finding: *verify this by hand*.
+intended behavior of a MEDIUM-confidence finding: *verify this by hand*.
 
 ### Responsible disclosure
 

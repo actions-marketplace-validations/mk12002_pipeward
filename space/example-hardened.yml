@@ -1,0 +1,16 @@
+# The same job, safe for pull requests from strangers.
+name: triage
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: npm ci --ignore-scripts && npm test
+      - run: echo "Thanks for $TITLE"
+        env:
+          TITLE: ${{ github.event.pull_request.title }}

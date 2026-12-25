@@ -1,6 +1,6 @@
 # Pipeward vs. the landscape
 
-An honest positioning of Pipeward 0.2.0 against existing research and tools,
+An honest positioning of Pipeward 0.3.0 against existing research and tools,
 last revised December 2026. Several excellent tools cover parts of this space,
 and running more than one is a legitimate strategy. A 2026 comparative study of
 nine GitHub Actions scanners
@@ -30,7 +30,7 @@ complementary tools.
 
 ## Tool-by-tool
 
-| | Pipeward 0.2 | [zizmor](https://docs.zizmor.sh/audits/) | [CodeQL for Actions](https://docs.github.com/en/code-security/reference/code-scanning/codeql/codeql-queries/actions-built-in-queries) | [poutine](https://github.com/boostsecurityio/poutine) | actionlint |
+| | Pipeward 0.3 | [zizmor](https://docs.zizmor.sh/audits/) | [CodeQL for Actions](https://docs.github.com/en/code-security/reference/code-scanning/codeql/codeql-queries/actions-built-in-queries) | [poutine](https://github.com/boostsecurityio/poutine) | actionlint |
 |---|---|---|---|---|---|
 | Platforms | GitHub, GitLab, Jenkins, Azure Pipelines, Forgejo/Gitea | GitHub | GitHub | GitHub, GitLab, Azure, Tekton | GitHub |
 | Context-aware ranking | **trigger escalation + guards + `needs:` propagation** | persona levels | query severity | severity | n/a |
@@ -78,15 +78,14 @@ complementary tools.
 - **zizmor** has more GitHub-specific audits (42 as of late 2026), including
   online ones (known-vulnerable actions, impostor commits, stale refs), and
   autofix for more of them.
-- **poutine** matches a database of known-vulnerable components. Pipeward is
-  offline by design and does not.
+- **poutine** matches a database of known-vulnerable components on several
+  platforms. Pipeward has an offline list too, but only for GitHub Actions.
 - **ARGUS** analyzes the source of called actions.
 - **actionlint** is a complete workflow linter (syntax, shellcheck,
   runner labels). Pipeward is not a linter.
 
 These gaps are tracked in the [roadmap](../research-notes/roadmap.md) where
-they fit Pipeward's offline-first design, for example an opt-in online mode
-for known-compromised action versions.
+they fit Pipeward's offline-first design.
 
 ## Checks credited to prior art
 

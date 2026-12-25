@@ -47,7 +47,8 @@ DEFAULT_FIRST_PARTY_PREFIXES = ("actions/", "github/")
 
 SHA_REMEDIATION = (
     "Pin to a full commit SHA (uses: owner/action@<40-hex-sha> with a version "
-    "comment) and update via a dependency bot; tags and branches are mutable."
+    "comment) and update via a dependency bot; tags and branches are mutable. "
+    "On GitHub, a lockfile made by `gh actions-lock` pins actions as well."
 )
 
 
@@ -71,7 +72,7 @@ def check(pipeline: Pipeline, config: ScanConfig) -> list[Finding]:
                         )
                     )
                 continue
-            if uses.is_sha_pinned:
+            if uses.is_sha_pinned or uses.locked:
                 continue
             first_party = _is_first_party(uses.raw, config)
             ref_desc = (

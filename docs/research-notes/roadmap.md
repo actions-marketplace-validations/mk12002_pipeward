@@ -32,6 +32,14 @@ priority function, and the score.
   of the tree.
 - **Not a runtime monitor.** Static, pre-merge analysis only.
 
+## Shipped in 0.3.0
+
+- **GitHub's lockfile:** actions pinned by `.github/workflows/actions.lock` count as pinned, and
+  `uses: $/...` is followed like a local action.
+- **Honest coverage:** a scan that read nothing is "not analyzed", and unread files are named.
+  `--require-complete` turns both into a failure.
+- **Accessible reports** in light, dark and print, and a browser demo.
+
 ## Shipped in 0.2.0
 
 - **Platforms:** Azure Pipelines and Forgejo/Gitea Actions; GitHub composite

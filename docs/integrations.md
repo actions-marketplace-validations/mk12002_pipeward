@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: mk12002/pipeward@<sha> # v0.2.0
+      - uses: mk12002/pipeward@<sha> # v0.3.0
         with:
           fail-on: P0
           fail-on-attack-path: "true"
@@ -48,6 +48,7 @@ On every run the action:
 | `path` | `.` | Directory to scan |
 | `fail-on` | `P0` | Fail at or above this priority; empty never fails on findings |
 | `fail-on-attack-path` | `false` | Fail if any attack path is found |
+| `require-complete` | `false` | Fail if no pipeline file was found or one could not be read |
 | `format` | `html` | Extra formats (comma list) |
 | `out` | `pipeward-report` | Report directory |
 | `upload-sarif` | `true` | Upload SARIF to code scanning |
@@ -56,7 +57,8 @@ On every run the action:
 
 | Output | Meaning |
 |---|---|
-| `score`, `grade` | Repository score (weakest file) and letter grade |
+| `score`, `grade` | Repository score (weakest file) and letter grade; empty if nothing was analyzed |
+| `coverage` | `complete`, `partial` or `none` |
 | `findings`, `attack-paths` | Counts |
 | `sarif` | Path of the SARIF file |
 

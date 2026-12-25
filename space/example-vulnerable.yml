@@ -1,0 +1,15 @@
+# A harmless example of a dangerous setup: it runs on pull requests from strangers.
+name: triage
+on: pull_request_target
+permissions: write-all
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+      - run: npm ci && npm test
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - run: echo "Thanks for ${{ github.event.pull_request.title }}"

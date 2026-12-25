@@ -15,11 +15,16 @@ from collections import defaultdict
 from pipeward.core.models import Finding, Priority, Report
 
 _CSS = """
-:root { --bg:#12151a; --panel:#1b2027; --line:#2b323c; --text:#e6e9ed; --muted:#9aa4b2;
-  --p0:#e5484d; --p1:#e8883a; --p2:#d8b135; --p3:#6f7d8f; --ok:#46a758; --accent:#4f8cc9; }
+:root { color-scheme:light dark; --bg:#f6f7f9; --panel:#ffffff; --code:#eef1f5; --line:#d5dae1;
+  --text:#1b2027; --muted:#56606e; --accent:#1f5f9e;
+  --p0:#c62a2f; --p1:#b45309; --p2:#d8b135; --p3:#56606e; --ok:#1f7a3a;
+  --p0-text:#b3242a; --p1-text:#944407; --p2-text:#735800; --ok-text:#1f6d35; }
+@media (prefers-color-scheme:dark) { :root { --bg:#12151a; --panel:#1b2027; --code:#10131a; --line:#2b323c;
+  --text:#e6e9ed; --muted:#a3adba; --accent:#7fb2e5;
+  --p0-text:#ff8589; --p1-text:#f0a35e; --p2-text:#d8b135; --ok-text:#6fcf83; } }
 * { box-sizing:border-box; }
 body { margin:0; font:15px/1.55 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-  background:var(--bg); color:var(--text); }
+  background:var(--bg); color:var(--text); overflow-wrap:anywhere; }
 .wrap { max-width:1100px; margin:0 auto; padding:32px 24px 64px; }
 header h1 { font-size:22px; margin:0 0 4px; letter-spacing:.02em; }
 header .meta { color:var(--muted); font-size:13px; }
@@ -32,41 +37,52 @@ header .meta { color:var(--muted); font-size:13px; }
 .pill { border-radius:999px; padding:3px 12px; font-weight:600; font-size:13px; color:#fff; }
 .bg-P0{background:var(--p0);} .bg-P1{background:var(--p1);} .bg-P2{background:var(--p2);color:#1b1b1b;}
 .bg-P3{background:var(--p3);} .bg-OK{background:var(--ok);}
-.headline { flex:1 1 320px; }
+.headline { flex:1 1 320px; min-width:0; }
 .headline .lead { font-size:15px; }
 h2 { font-size:17px; margin:36px 0 12px; border-bottom:1px solid var(--line); padding-bottom:6px; }
 table { border-collapse:collapse; width:100%; font-size:13.5px; }
 th,td { text-align:left; padding:7px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
 th { color:var(--muted); font-weight:600; font-size:12px; text-transform:uppercase; letter-spacing:.05em; }
 .tag { display:inline-block; border-radius:5px; padding:1px 7px; font-size:11.5px; font-weight:600; }
-.flag { color:var(--p0); font-weight:700; }
-.conf-LOW{color:var(--muted);} .conf-MEDIUM{color:var(--p2);} .conf-HIGH{color:var(--ok);}
+.flag { color:var(--p0-text); font-weight:700; }
+.conf-LOW{color:var(--muted);} .conf-MEDIUM{color:var(--p2-text);} .conf-HIGH{color:var(--ok-text);}
 .finding { background:var(--panel); border:1px solid var(--line); border-left-width:4px;
   border-radius:8px; padding:14px 18px; margin:12px 0; }
 .finding.P0{border-left-color:var(--p0);} .finding.P1{border-left-color:var(--p1);}
 .finding.P2{border-left-color:var(--p2);} .finding.P3{border-left-color:var(--p3);}
 .finding .loc { font-family:Consolas,Menlo,monospace; font-size:12.5px; color:var(--accent); }
-.finding .evidence { font-family:Consolas,Menlo,monospace; font-size:12.5px; background:#10131a;
+.finding .evidence { font-family:Consolas,Menlo,monospace; font-size:12.5px; background:var(--code);
   border:1px solid var(--line); border-radius:6px; padding:8px 10px; margin:8px 0;
-  white-space:pre-wrap; word-break:break-all; color:#c8d1dc; }
+  white-space:pre-wrap; word-break:break-all; color:var(--text); }
 .finding .rem { color:var(--muted); font-size:13.5px; }
 .finding .rem b { color:var(--text); }
 footer { margin-top:48px; color:var(--muted); font-size:12.5px; border-top:1px solid var(--line); padding-top:16px; }
 footer ul { margin:6px 0 0 18px; padding:0; }
 .scroll { overflow-x:auto; }
+.scroll td, .scroll th { overflow-wrap:normal; }
+.scroll td:last-child { min-width:16em; }
+.scroll:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.incomplete { border:1px solid var(--p1); border-left-width:4px; border-radius:8px; padding:12px 16px; margin:20px 0; }
 .grade { display:inline-block; margin-left:8px; font-size:20px; font-weight:700; padding:0 10px;
   border-radius:8px; background:var(--line); vertical-align:middle; }
 .path { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 18px; margin:14px 0; }
 .path .ptitle { font-weight:600; margin-bottom:10px; }
 .chain { display:flex; flex-wrap:wrap; align-items:stretch; gap:6px; }
 .hop { flex:1 1 170px; max-width:260px; border:1px solid var(--line); border-radius:8px; padding:8px 10px;
-  background:#10131a; font-size:12.5px; }
+  background:var(--code); font-size:12.5px; }
 .hop .lbl { text-transform:uppercase; font-size:10.5px; letter-spacing:.08em; font-weight:700; }
-.hop.entry .lbl{color:var(--p1);} .hop.foothold .lbl{color:var(--p0);} .hop.pivot .lbl{color:var(--p2);}
+.hop.entry .lbl{color:var(--p1-text);} .hop.foothold .lbl{color:var(--p0-text);} .hop.pivot .lbl{color:var(--p2-text);}
 .hop.capability .lbl{color:var(--accent);}
 .hop .where { font-family:Consolas,Menlo,monospace; color:var(--muted); font-size:11px; margin-top:4px; word-break:break-all; }
 .arrow { align-self:center; color:var(--muted); font-size:18px; }
 .impact { margin-top:10px; color:var(--muted); font-size:13px; }
+@media (max-width:600px) { .wrap { padding:20px 14px 40px; } .card { padding:14px 16px; } .score { flex:1 1 100%; }
+  .score .formula { max-width:none; } .hop { max-width:none; } }
+@media print { :root { --bg:#fff; --panel:#fff; --code:#f4f4f4; --line:#bbb; --text:#000; --muted:#444; --accent:#14467a;
+  --p0-text:#a01f24; --p1-text:#7a3806; --p2-text:#5c4600; --ok-text:#19592b; }
+  body { font-size:11pt; } .wrap { max-width:none; padding:0; } .scroll { overflow:visible; }
+  .pill { print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+  .finding, .path, .hop, tr { break-inside:avoid; } h2 { break-after:avoid; } }
 """
 
 _LIMITATIONS = [
@@ -89,7 +105,13 @@ def _esc(value: object) -> str:
     return html.escape(str(value), quote=True)
 
 
+def _header(*names: str) -> str:
+    return "".join(f'<th scope="col">{_esc(name)}</th>' for name in names)
+
+
 def _headline(report: Report) -> str:
+    if report.coverage == "none":
+        return "Nothing was analyzed, so there is no result."
     if not report.findings:
         return (
             "No findings. All discovered pipeline files parse cleanly and match no detection rule."
@@ -120,17 +142,26 @@ def emit_html(report: Report) -> str:
         f'<div class="meta">target: <code>{_esc(report.target)}</code> · '
         f"generated: {_esc(report.generated_at)} · pipeward v{_esc(report.version)} · "
         f"platforms: {_esc(', '.join(report.platforms) or 'none detected')} · "
-        f"files scanned: {len(report.files_scanned)}</div></header>"
+        f"files scanned: {len(report.files_scanned)}</div></header><main>"
     )
+    if report.coverage_note:
+        parts.append(
+            f'<p class="incomplete"><b>Incomplete scan.</b> {_esc(report.coverage_note)}</p>'
+        )
 
     pills = "".join(
         f'<span class="pill bg-{p}">{p}: {counts[p]}</span>' for p in ("P0", "P1", "P2", "P3")
     )
+    if report.score is None:
+        shown = '<span style="font-size:24px">Not analyzed</span>'
+    else:
+        shown = (
+            f'{report.score}<span style="font-size:18px;color:var(--muted)">/100</span>'
+            f'<span class="grade">{_esc(report.grade or "partial")}</span>'
+        )
     parts.append(
         '<div class="band">'
-        f'<div class="card score"><div class="num">{report.score}'
-        '<span style="font-size:18px;color:var(--muted)">/100</span>'
-        f'<span class="grade">{_esc(report.grade or "-")}</span></div>'
+        f'<div class="card score"><div class="num">{shown}</div>'
         "<div>pipeline security score (weakest file)</div>"
         f'<div class="formula">{_esc(report.score_formula)}</div></div>'
         f'<div class="card headline"><div class="counts">{pills}</div>'
@@ -163,13 +194,16 @@ def emit_html(report: Report) -> str:
 
     # Priority table
     parts.append(
-        '<h2>Findings overview</h2><div class="scroll"><table><thead><tr>'
-        "<th>Priority</th><th>Rule</th><th>File</th><th>Job</th><th>Severity</th>"
-        "<th>Confidence</th><th>Untrusted-reachable</th><th>Finding</th></tr></thead><tbody>"
+        '<h2>Findings overview</h2><div class="scroll" tabindex="0" role="region" '
+        'aria-label="Findings overview"><table><thead><tr>'
+        + _header("Priority", "Rule", "File", "Job", "Severity")
+        + _header("Confidence", "Untrusted-reachable", "Finding")
+        + "</tr></thead><tbody>"
     )
     if not report.findings:
+        clean = '<span class="pill bg-OK">clean</span> no findings'
         parts.append(
-            '<tr><td colspan="8"><span class="pill bg-OK">clean</span> no findings</td></tr>'
+            f'<tr><td colspan="8">{clean if report.score is not None else "nothing analyzed"}</td></tr>'
         )
     for f in report.findings:
         sev = f.severity or f.base_severity
@@ -194,8 +228,10 @@ def emit_html(report: Report) -> str:
     for f in report.findings:
         by_file[f.file_path].append(f)
     parts.append(
-        '<h2>Per-file breakdown</h2><div class="scroll"><table><thead><tr>'
-        "<th>File</th><th>Score</th><th>P0</th><th>P1</th><th>P2</th><th>P3</th></tr></thead><tbody>"
+        '<h2>Per-file breakdown</h2><div class="scroll" tabindex="0" role="region" '
+        'aria-label="Per-file breakdown"><table><thead><tr>'
+        + _header("File", "Score", "P0", "P1", "P2", "P3")
+        + "</tr></thead><tbody>"
     )
     for path in report.files_scanned:
         fs = by_file.get(path, [])
@@ -205,7 +241,7 @@ def emit_html(report: Report) -> str:
         }
         parts.append(
             f"<tr><td><code>{_esc(path)}</code></td>"
-            f"<td>{report.file_scores.get(path, 100)}</td>"
+            f"<td>{report.file_scores.get(path, 'not read')}</td>"
             + "".join(f"<td>{row[p] or '·'}</td>" for p in ("P0", "P1", "P2", "P3"))
             + "</tr>"
         )
@@ -213,7 +249,7 @@ def emit_html(report: Report) -> str:
 
     # Full findings
     parts.append("<h2>Full findings</h2>")
-    if not report.findings:
+    if not report.findings and report.score is not None:
         parts.append('<p><span class="pill bg-OK">clean</span> Nothing to remediate.</p>')
     for f in report.findings:
         sev = f.severity or f.base_severity
@@ -263,7 +299,7 @@ def emit_html(report: Report) -> str:
         parts.append("</ul>")
 
     parts.append(
-        "<footer><b>Methodology.</b> Pipeward statically parses pipeline "
+        "</main><footer><b>Methodology.</b> Pipeward statically parses pipeline "
         "definitions into a normalized model (triggers, permissions, jobs, "
         "steps) and evaluates platform-agnostic rules R1–R7 against it, following "
         "local reusable workflows and composite actions across files. "
