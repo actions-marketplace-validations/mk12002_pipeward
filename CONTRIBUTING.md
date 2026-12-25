@@ -82,6 +82,6 @@ verified by `fix_text`: the result must parse, the targeted (check, key path)
 must be gone, the job count must not change, and no new check kind may
 appear. If any of that fails, the fix is rolled back. Mark the check's
 `autofix` in the catalog as `"safe"`, or as `"unsafe"` if it can change
-behaviour (then it only runs with `--unsafe`). Add a test showing the fixed
+behavior (then it only runs with `--unsafe`). Add a test showing the fixed
 output and that a second run changes nothing (idempotence).
 

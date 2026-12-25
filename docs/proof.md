@@ -105,7 +105,7 @@ OWASP CI/CD and CWE mapping, how to fix it, and authoritative reference links.
 Every check emitted is in the catalog, and every check is documented in the
 rules reference. Both are enforced by tests (`tests/test_engine_v2.py`).
 
-Add `--ai` for an optional, clearly-labelled note from the AI provider of
+Add `--ai` for an optional, clearly-labeled note from the AI provider of
 your choice: Anthropic, OpenAI, Gemini, OpenRouter, Azure OpenAI, or any
 OpenAI-compatible endpoint, including a local model. It never touches
 detection, scoring or gating, and the scan itself never calls a model. Tests

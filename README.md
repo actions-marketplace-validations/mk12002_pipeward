@@ -1,22 +1,22 @@
-<div align="center">
+# Pipeward
 
-# 🛡️ Pipeward
+**Find the attack path through your CI/CD pipelines before an attacker does.**
 
-**Static security analyzer for CI/CD pipelines: GitHub Actions · GitLab CI · Jenkins · Azure Pipelines · Forgejo/Gitea Actions**
-
-*A ward for your CI/CD pipelines: find the attack path before an attacker does.*
-
-[![python](https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white)](https://github.com/mk12002/pipeward/blob/main/pyproject.toml)
-[![license](https://img.shields.io/badge/license-Apache--2.0-green)](https://github.com/mk12002/pipeward/blob/main/LICENSE)
-[![sarif](https://img.shields.io/badge/output-SARIF%20·%20JSON%20·%20HTML%20·%20MD%20·%20annotations%20·%20Code%20Quality-4f8cc9)](#outputs-and-integrations)
-[![offline](https://img.shields.io/badge/scan-100%25%20offline-46a758)](https://github.com/mk12002/pipeward/blob/main/docs/threat-model/overview.md)
-[![author](https://img.shields.io/badge/author-Mohit%20Kumar-blue)](https://github.com/mk12002)
+[![PyPI](https://img.shields.io/pypi/v/pipeward)](https://pypi.org/project/pipeward/)
+[![CI](https://github.com/mk12002/pipeward/actions/workflows/ci.yml/badge.svg)](https://github.com/mk12002/pipeward/actions/workflows/ci.yml)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/mk12002/pipeward/badge)](https://scorecard.dev/viewer/?uri=github.com/mk12002/pipeward)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)](https://www.python.org/downloads/)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/mk12002/pipeward/blob/main/LICENSE)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25455464.svg)](https://doi.org/10.5281/zenodo.25455464)
-[![OWASP CI/CD](https://img.shields.io/badge/OWASP-CI%2FCD%20Top%2010%20mapped-000?logo=owasp)](https://github.com/mk12002/pipeward/blob/main/docs/methodology/owasp-mapping.md)
+[![OWASP CI/CD Top 10](https://img.shields.io/badge/OWASP-CI%2FCD%20Top%2010%20mapped-brightgreen)](https://github.com/mk12002/pipeward/blob/main/docs/methodology/owasp-mapping.md)
 
-</div>
+**[Documentation](https://mk12002.github.io/pipeward/)** ·
+**[Evidence](https://mk12002.github.io/pipeward/proof/)** ·
+[Use it in CI](#use-it-in-ci) ·
+[Security](https://github.com/mk12002/pipeward/blob/main/SECURITY.md)
 
----
+Pipeward is a static security analyzer for GitHub Actions, GitLab CI, Jenkins, Azure Pipelines and
+Forgejo/Gitea Actions.
 
 CI/CD pipelines hold **repository secrets**, carry **write-capable tokens**, and routinely **run code from untrusted pull requests**. One misconfiguration turns that combination into a full repository compromise. Examples: a `pull_request_target` job that checks out PR code, a PR title interpolated into a shell line, a third-party action on a mutable tag.
 
@@ -224,7 +224,7 @@ Version 0.2.0 was run against **1,041 pipeline files from 30 well-known projects
 
 The run found 15 parser and precision problems in Pipeward itself. All 15 were fixed before release, each with a regression test. Among them were gitignore negation, GitLab `include: local:`, Azure files with non-default names, duplicate YAML keys, and `echo` lines that never reach the log.
 
-All 8 attack paths it reported were reviewed by hand. Every one is raised at **MEDIUM confidence or below** — "a risky pattern, verify this," not "a proven hole" — and on review none was confirmed exploitable: each artifact chain consumes the attacker's data as validated input or runs only trusted-branch code. That is the intended behaviour of a context-ranked scanner.
+All 8 attack paths it reported were reviewed by hand. Every one is raised at **MEDIUM confidence or below** — "a risky pattern, verify this," not "a proven hole" — and on review none was confirmed exploitable: each artifact chain consumes the attacker's data as validated input or runs only trusted-branch code. That is the intended behavior of a context-ranked scanner.
 
 A wider hunt over **9,162 popular repositories** (67,258 workflow files) followed: the highest-ranked results were reviewed by hand against the workflow source. The review hardened precision — nineteen false-positive classes (approval gates, fetch-only PR screening, typed context fields, quoted heredocs, inert comparisons, `workflow_run` upstream trust and branch filters, push-only payloads, fork limits on review events and more), all fixed with regression tests — and it also surfaced a small number of **genuine, outsider-exploitable injection findings** in third-party projects. Following responsible disclosure, those go privately to the affected maintainers first and are not named here until fixed. Per-project tables, the full review and the one-command reproduction are in [docs/benchmarks/evaluation.md](https://github.com/mk12002/pipeward/blob/main/docs/benchmarks/evaluation.md).
 
@@ -255,7 +255,7 @@ pipeward version | --version
 
 Full reference: [docs/cli.md](https://github.com/mk12002/pipeward/blob/main/docs/cli.md).
 
-**Offline by default, current when you want it.** A scan never touches the network. The one data-driven check, `known-vulnerable-action`, reads an advisory snapshot that ships with each release; `pipeward update` refreshes it from the GitHub Advisory Database. `pipeward explain NAME` prints a fixed, reviewed explanation plus authoritative OWASP and CWE links; add `--ai` for an optional, clearly-labelled AI note from **the provider you choose** (Anthropic, OpenAI, Gemini, OpenRouter, Azure OpenAI, or any OpenAI-compatible endpoint such as Ollama), using your own key. It never affects detection, scores or gating, and sends no repository content ([details](https://github.com/mk12002/pipeward/blob/main/docs/cli.md#--ai-an-optional-note-from-the-ai-provider-you-choose)).
+**Offline by default, current when you want it.** A scan never touches the network. The one data-driven check, `known-vulnerable-action`, reads an advisory snapshot that ships with each release; `pipeward update` refreshes it from the GitHub Advisory Database. `pipeward explain NAME` prints a fixed, reviewed explanation plus authoritative OWASP and CWE links; add `--ai` for an optional, clearly-labeled AI note from **the provider you choose** (Anthropic, OpenAI, Gemini, OpenRouter, Azure OpenAI, or any OpenAI-compatible endpoint such as Ollama), using your own key. It never affects detection, scores or gating, and sends no repository content ([details](https://github.com/mk12002/pipeward/blob/main/docs/cli.md#--ai-an-optional-note-from-the-ai-provider-you-choose)).
 
 ## Project layout
 
@@ -272,6 +272,14 @@ action.yml  .pre-commit-hooks.yaml  Dockerfile  templates/gitlab/
 tests/       559 tests: truth table, determinism, inertness, SARIF schema, hostile input, end-to-end
 docs/        MkDocs site: architecture, threat model, benchmarks, methodology
 ```
+
+## Test fixtures are inert by law
+
+The repository ships deliberately vulnerable fixtures. They have real injection sinks and real pwn-request triggers, but harmless `echo` payloads, `example.com` URLs and fake-marked secrets. [tests/test_inertness.py](https://github.com/mk12002/pipeward/blob/main/tests/test_inertness.py) enforces this on every run.
+
+## Standards mapping
+
+Every check maps to the [OWASP Top 10 CI/CD Security Risks](https://github.com/mk12002/pipeward/blob/main/docs/methodology/owasp-mapping.md) and a CWE. Pipeward has detection coverage for **9 of the 10 risks**, every one except SEC-8 (ungoverned third-party services, which is an organizational control). It also acts as the enforcement gate for SEC-1.
 
 ## Guarantees and limitations
 
@@ -294,28 +302,41 @@ docs/        MkDocs site: architecture, threat model, benchmarks, methodology
 - Entropy-based secret detection has false positives (LOW confidence).
 - **A clean scan is evidence, not proof.**
 
-## Test fixtures are inert by law
+## Security
 
-The repository ships deliberately vulnerable fixtures. They have real injection sinks and real pwn-request triggers, but harmless `echo` payloads, `example.com` URLs and fake-marked secrets. [tests/test_inertness.py](https://github.com/mk12002/pipeward/blob/main/tests/test_inertness.py) enforces this on every run.
+Report a vulnerability in Pipeward privately through
+[GitHub's private reporting](https://github.com/mk12002/pipeward/security/advisories/new), never in a public issue.
+The policy is in [SECURITY.md](https://github.com/mk12002/pipeward/blob/main/SECURITY.md).
 
-## Standards mapping
+## Documentation
 
-Every check maps to the [OWASP Top 10 CI/CD Security Risks](https://github.com/mk12002/pipeward/blob/main/docs/methodology/owasp-mapping.md) and a CWE. Pipeward has detection coverage for **9 of the 10 risks**, every one except SEC-8 (ungoverned third-party services, which is an organizational control). It also acts as the enforcement gate for SEC-1.
-
-## Contributing and docs
-
-- [CONTRIBUTING.md](https://github.com/mk12002/pipeward/blob/main/CONTRIBUTING.md): add a platform (a parser) or a check (one function plus a catalog entry).
+- [Documentation site](https://mk12002.github.io/pipeward/): installation, CLI, configuration, Python API and examples.
 - [Comparison](https://github.com/mk12002/pipeward/blob/main/docs/benchmarks/comparison.md) and [evaluation](https://github.com/mk12002/pipeward/blob/main/docs/benchmarks/evaluation.md).
 - [Roadmap](https://github.com/mk12002/pipeward/blob/main/docs/research-notes/roadmap.md).
 - [RELEASING.md](https://github.com/mk12002/pipeward/blob/main/RELEASING.md) and [CHANGELOG.md](https://github.com/mk12002/pipeward/blob/main/CHANGELOG.md).
 
-## Citing Pipeward
+## Contributing
 
-This project ships a [`CITATION.cff`](https://github.com/mk12002/pipeward/blob/main/CITATION.cff). Releases are archived on Zenodo. This DOI always points to the newest version: [10.5281/zenodo.25455464](https://doi.org/10.5281/zenodo.25455464).
+Found a false positive or a missed pattern? [Open an issue](https://github.com/mk12002/pipeward/issues).
+Every report becomes a regression test.
 
-```
-Kumar, Mohit. Pipeward: a static security analyzer for CI/CD
-pipeline definitions. 2026. https://doi.org/10.5281/zenodo.25455464
+To add a platform (a parser) or a check (one function plus a catalog entry), see
+[CONTRIBUTING.md](https://github.com/mk12002/pipeward/blob/main/CONTRIBUTING.md). If Pipeward saved you an audit, a star helps other maintainers find it.
+
+## Citation
+
+If you use Pipeward in research or tooling, please cite it. GitHub's **Cite this repository** button
+reads [CITATION.cff](https://github.com/mk12002/pipeward/blob/main/CITATION.cff). This DOI always resolves to the latest version:
+
+```bibtex
+@software{kumar_pipeward,
+  author    = {Kumar, Mohit},
+  title     = {Pipeward: a static security analyzer for {CI/CD} pipeline definitions},
+  year      = {2026},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.25455464},
+  url       = {https://github.com/mk12002/pipeward}
+}
 ```
 
 <!-- toolbox:start -->
@@ -335,15 +356,8 @@ a GitHub Action, and the Apache-2.0 license.
 
 ## Author and license
 
-Created and maintained by **Mohit Kumar** ([@mk12002](https://github.com/mk12002), ORCID [0009-0001-6632-4193](https://orcid.org/0009-0001-6632-4193)).
-Licensed under Apache-2.0 — see [LICENSE](https://github.com/mk12002/pipeward/blob/main/LICENSE) and [NOTICE](https://github.com/mk12002/pipeward/blob/main/NOTICE).
+Created and maintained by [Mohit Kumar](https://github.com/mk12002)
+(ORCID [0009-0001-6632-4193](https://orcid.org/0009-0001-6632-4193)).
 
----
-
-<div align="center">
-
-**If Pipeward found something in your pipelines, or saved you an audit, please [star the repository](https://github.com/mk12002/pipeward). It helps other maintainers find it.**
-
-Found a false positive or a missed pattern? [Open an issue](https://github.com/mk12002/pipeward/issues). Every report becomes a regression test.
-
-</div>
+Licensed under [Apache-2.0](https://github.com/mk12002/pipeward/blob/main/LICENSE). If you redistribute it, keep the [LICENSE](https://github.com/mk12002/pipeward/blob/main/LICENSE) and
+[NOTICE](https://github.com/mk12002/pipeward/blob/main/NOTICE) files.

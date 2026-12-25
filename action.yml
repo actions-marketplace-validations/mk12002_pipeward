@@ -15,7 +15,7 @@
 # every action is SHA-pinned, so this action passes Pipeward's own scan.
 name: Pipeward CI/CD pipeline security scan
 description: Find attack paths in GitHub Actions, GitLab CI, Jenkins, Azure and Forgejo pipelines, with SARIF upload.
-author: Pipeward contributors
+author: Mohit Kumar
 branding:
   icon: shield
   color: blue

@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.2.0 — 2026-12-20
+All notable changes to Pipeward are documented here. The format is based on
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project follows
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.2.0] — 2026-12-20
 
 The release that turns Pipeward from a ranked scanner into a full
 pipeline-security platform: five CI systems, cross-file taint, attack paths,
@@ -280,7 +284,7 @@ Pipeward scans pull requests, so the input is attacker-controlled:
 - `docs/BENCHMARKS` — measured throughput (~360 files/s synthetic; 66 real files
   in ~1.4 s, zero crashes).
 
-## 0.1.0 — 2026-07-19
+## [0.1.0] — 2026-07-19
 
 Initial release.
 
