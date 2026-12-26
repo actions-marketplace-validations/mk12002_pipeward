@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import os
 import sys
 from pathlib import Path
 
@@ -39,6 +40,10 @@ logger = get_logger(__name__)
 COMMANDS = ("scan", "fix", "explain", "rules", "update", "version")
 VALID_PLATFORMS = set(ALL_PLATFORMS)
 VALID_FORMATS = set(EMITTERS) | {"all", "none"}
+_LINKED = (
+    "error: {} is a symbolic link inside the scanned project, and the report would be written "
+    "to where it points. Remove it or choose another path."
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -235,6 +240,24 @@ def _load_file_config(args: argparse.Namespace, root: Path) -> FileConfig:
     return load_config(found) if found else FileConfig()
 
 
+def _planted_link(target: Path, out_dir: Path, names: list[str]) -> Path | None:
+    """A link in the way of the report.
+
+    A project can contain the output folder, or a file in it, as a link to somewhere
+    else, so that scanning it would overwrite a file outside of it.
+    """
+    for name in names:
+        if (out_dir / name).is_symlink():
+            return out_dir / name
+    root = Path(os.path.abspath(target))
+    folder = Path(os.path.abspath(out_dir))
+    while folder != root and root in folder.parents:
+        if folder.is_symlink():
+            return folder
+        folder = folder.parent
+    return None
+
+
 def cmd_scan(args: argparse.Namespace) -> int:
     configure_logging(verbosity=args.verbose, quiet=args.quiet)
     root = Path(args.path)
@@ -291,9 +314,12 @@ def cmd_scan(args: argparse.Namespace) -> int:
     report = scan(root, config)
 
     if args.write_baseline:
-        Path(args.write_baseline).write_text(
-            render_baseline(report), encoding="utf-8", newline="\n"
-        )
+        baseline_out = Path(args.write_baseline)
+        linked = _planted_link(root, baseline_out.parent, [baseline_out.name])
+        if linked is not None:
+            print(_LINKED.format(linked), file=sys.stderr)
+            return 2
+        baseline_out.write_text(render_baseline(report), encoding="utf-8", newline="\n")
 
     if args.out:
         out_dir = Path(args.out)
@@ -302,6 +328,10 @@ def cmd_scan(args: argparse.Namespace) -> int:
         out_dir = file_cfg.path.parent / file_cfg.out
     else:
         out_dir = Path("./pipeward-report")
+    linked = _planted_link(root, out_dir, [FILENAMES[f] for f in formats])
+    if linked is not None:
+        print(_LINKED.format(linked), file=sys.stderr)
+        return 2
     if formats:
         out_dir.mkdir(parents=True, exist_ok=True)
     written = []

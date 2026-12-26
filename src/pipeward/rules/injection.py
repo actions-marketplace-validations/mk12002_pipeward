@@ -72,6 +72,8 @@ def _github_indirect(pipeline: Pipeline) -> list[Finding]:
     hits, _calls = taint.github_propagation(pipeline)
     input_events = {t.event for t in pipeline.triggers if t.untrusted_input}
     for hit in hits:
+        if taint.through_agent(hit.chain):
+            continue  # R8 agent-output-injection
         chain = " → ".join(hit.chain + [hit.context])
         if hit.potential:
             findings.append(

@@ -18,15 +18,30 @@ All notable changes to Pipeward are documented here. The format is based on
 
 ### Added
 
+- **AI agents in workflows (new family R8, 3 checks; 48 in total).** `agent-prompt-injection` reports a stranger's text that
+  reaches Claude Code, Gemini CLI, Codex, Copilot, Qwen Code or a similar agent, `agent-open-trigger` an agent with a shell
+  that anyone can start, and `agent-output-injection` a later step that runs or trusts what the agent wrote. The two
+  injection checks start attack paths. Agents that refuse people without write access, or have a short tool list, rank lower.
+- **Exploited vulnerabilities.** `known-vulnerable-action` says when CISA lists the CVE as exploited in the wild, which makes
+  the finding CRITICAL, and gives the EPSS score. Both are part of the packaged snapshot, so a scan stays offline;
+  `pipeward update` refreshes them.
 - **GitHub's lockfile.** Actions pinned by `.github/workflows/actions.lock` are no longer reported as
   unpinned. Reusable workflow calls and container images still are, because the lockfile does not cover them.
 - **`uses: $/...`**, GitHub's syntax for an action in the same repository, is followed like `./...`.
 - `--require-complete`, and `require-complete` and `coverage` in the GitHub Action.
-- **A full advisory list.** The packaged snapshot grew from 2 incidents to 74 records covering every published
+- **A full advisory list.** The packaged snapshot grew from 2 incidents to 76 records covering every published
   GitHub advisory for actions, including the March 2026 `trivy-action` compromise. The release build fails if the
   list is small or more than 45 days old.
-- `known-vulnerable-action` also checks actions pinned to a commit, using the version in the trailing comment.
+- **Malicious commits.** A pin to a commit that attackers planted is CRITICAL and P0, whatever its comment says. Before,
+  a pin to the tj-actions commit of March 2025 scored 100. The list has 192 commits from published incidents in 2025
+  and 2026, and is also used for commits recorded in `actions.lock`.
+- `known-vulnerable-action` also checks actions pinned to a commit, using the version in the trailing comment. A
+  short one such as `# v45` is judged like the tag `v45`.
+- Label names in a script, such as `join(github.event.issue.labels.*.name, ',')`, are reported as injection, but not
+  as reachable by outsiders: setting a label needs triage access.
 - `cache-mode: none` and `write-only` are understood: such a job restores no cache, so `cache-poisoning` is silent.
+- Attack paths in JSON name the `job`, its `environment` and the `cloud_identities` it logs in to, so that another
+  tool can continue the path. Permtrail 0.2.0 does, into the cluster and the AWS account.
 - JSON has `coverage` and `files_unread`; SARIF has the same as run properties.
 - A mistyped command gets a suggestion: `sacn` prints "did you mean 'scan'?".
 - A browser demo (`space/`) that runs the released package on the visitor's own machine. Nothing is uploaded.
@@ -34,12 +49,22 @@ All notable changes to Pipeward are documented here. The format is based on
 
 ### Changed
 
+- Attack paths claim less. A token that can only write issues is no longer said to push code, and the Actions cache counts
+  as writable for an outsider only where the workflow asks for it (`cache-mode: write`), as on GitHub since June 2026.
 - The HTML report follows the system's light or dark setting, meets the WCAG AA contrast ratio, fits a phone,
   works with a keyboard and prints cleanly.
 - An unreadable file is mentioned once on the console, not twice.
 
 ### Fixed
 
+- **Fewer false pwn requests:** a privileged job gated on a trust-named output
+  (`if: needs.gate.outputs.allowed == 'true'`) whose output comes from a step that asks
+  GitHub for the user's rights (`getCollaboratorPermissionLevel`, or the
+  `collaborators/<user>/permission` API) now counts as guarded ("permission check in job
+  'gate'"). An output named for the opposite polarity (`is_external`), a check that appears
+  only in a comment, or an output set by a different step is not treated as a guard.
+- **Fewer false positives:** `if: false && …` is recognised as an unreachable job, like
+  `if: false`.
 - `uses: $/...` was reported as an unpinned third-party action.
 - **Missed injection:** `${{ condition && github.head_ref }}` was treated as a yes/no value. GitHub returns the
   last operand, so the attacker's text reaches the shell. A field that is only read by the condition is no longer
@@ -58,6 +83,12 @@ All notable changes to Pipeward are documented here. The format is based on
 
 ### Security
 
+- **The Action could run Python files from the checkout**, because `python -m pip` and `python -` look for modules in the
+  current folder. It now runs isolated.
+- **A report or a new baseline could overwrite another file** through a link that the project planted at its path, or as its
+  folder. That is refused with exit code 2, and the Action stops there.
+- A line with thousands of `${{`, `curl` or `wget` could stall a scan. The time now grows with the length of the file.
+- `--ai` does not follow redirects, so your key stays with the provider you chose.
 - The docs workflow gives write access only to the job that needs it.
 
 ## [0.2.0] — 2026-12-20

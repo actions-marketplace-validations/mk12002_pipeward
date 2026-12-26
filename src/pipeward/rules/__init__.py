@@ -1,8 +1,9 @@
-"""Detection rules R1–R7, written once against the normalized Pipeline model."""
+"""Detection rules R1–R8, written once against the normalized Pipeline model."""
 
 from pipeward.core.models import RuleMeta
 from pipeward.rules import (
     advisories,
+    agents,
     conditions,
     injection,
     integrity,
@@ -21,6 +22,7 @@ ALL_RULE_MODULES = [
     secrets,
     integrity,
     conditions,
+    agents,
 ]
 
 # R0 is emitted by the engine itself for unparseable pipeline files.

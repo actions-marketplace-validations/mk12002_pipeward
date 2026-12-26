@@ -26,7 +26,7 @@ own captures.
 
 1. **Publish the repo** to GitHub (public). Replace every `<you>` /
    `github.com/<you>/pipeward` placeholder in the blogs and threads with your
-   real URL. Tag a `v0.2.0` release so links are stable.
+   real URL. Release `v0.3.0` first, so that links are stable.
 2. **Capture 4 screenshots** (the blogs reference these — 10 minutes):
    - `SCREENSHOT: terminal-scan` — run `pipeward scan tests/fixtures/github --format all` in a clean terminal.
    - `SCREENSHOT: html-report` — open `docs/sample-report/report.html`, screenshot the score band + findings table.

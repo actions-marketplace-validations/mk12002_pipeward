@@ -15,6 +15,9 @@ from pathlib import Path
 
 DEFAULT_SNAPSHOT_NAME = "action_advisories.json"
 _API = "https://api.github.com/advisories?ecosystem=actions&per_page=100"
+_KEV = "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json"
+_EPSS = "https://api.first.org/data/v1/epss?cve="
+_CVE_RE = re.compile(r"^CVE-\d{4}-\d{4,}$")
 _USER_AGENT = "pipeward-advisory-updater"
 
 
@@ -106,6 +109,44 @@ def _fetch_page(url: str) -> tuple[list[dict], str | None]:
     return (data if isinstance(data, list) else []), nxt
 
 
+def _fetch_json(url: str) -> dict:
+    import urllib.request
+
+    req = urllib.request.Request(
+        url, headers={"accept": "application/json", "user-agent": _USER_AGENT}
+    )
+    with urllib.request.urlopen(req, timeout=60) as resp:  # noqa: S310  # nosec B310
+        data = json.loads(resp.read().decode("utf-8"))
+    return data if isinstance(data, dict) else {}
+
+
+def exploitation(cves: set[str], known: dict[str, dict] | None = None) -> dict[str, dict]:
+    """What CISA (KEV catalog) and FIRST (EPSS scores) say about these CVEs.
+
+    ``{"CVE-2025-30066": {"kev": "2025-03-18", "epss": 0.776}}``. A source that
+    cannot be reached leaves the values in ``known`` as they are: old data is
+    better than none, and it must not stop the advisory refresh.
+    """
+    wanted = sorted(c for c in cves if _CVE_RE.match(c))
+    out = {c: dict((known or {}).get(c, {})) for c in wanted}
+    try:
+        listed = {v["cveID"]: v["dateAdded"] for v in _fetch_json(_KEV)["vulnerabilities"]}
+        for cve in wanted:
+            out[cve].pop("kev", None)
+            if cve in listed:
+                out[cve]["kev"] = str(listed[cve])
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    for i in range(0, len(wanted), 50):
+        try:
+            for row in _fetch_json(_EPSS + ",".join(wanted[i : i + 50]))["data"]:
+                if row["cve"] in out:
+                    out[row["cve"]]["epss"] = round(float(row["epss"]), 3)
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return {cve: facts for cve, facts in out.items() if facts}
+
+
 def fetch_action_advisories(out_path: Path, *, max_pages: int = 20) -> int:
     """Fetch, distil and write the snapshot. Returns the advisory count.
 
@@ -115,11 +156,15 @@ def fetch_action_advisories(out_path: Path, *, max_pages: int = 20) -> int:
     from pipeward.core.advisories import load_advisories
 
     records: dict[tuple[str, str, str], dict] = {}
+    known: dict[str, dict] = {}
     curated: set[tuple[str, str]] = set()
     # Seed with the packaged snapshot so curated incident entries survive.
     for adv in load_advisories():
         if adv.tags_poisoned:
             curated.add((adv.action, adv.id))
+        if adv.cve and (adv.exploited or adv.epss):
+            known[adv.cve] = {"kev": adv.exploited} if adv.exploited else {}
+            known[adv.cve]["epss"] = adv.epss
         records[(adv.action, adv.id, adv.introduced)] = {
             "action": adv.action,
             "id": adv.id,
@@ -152,6 +197,7 @@ def fetch_action_advisories(out_path: Path, *, max_pages: int = 20) -> int:
         "schema": 1,
         "source": "GitHub Advisory Database (ecosystem: actions), refreshed by `pipeward update`",
         "generated": datetime.date.today().isoformat(),
+        "exploitation": exploitation({r["cve"] for r in advisories}, known),
         "advisories": advisories,
     }
     out_path.parent.mkdir(parents=True, exist_ok=True)

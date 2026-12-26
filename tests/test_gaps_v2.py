@@ -316,7 +316,8 @@ def test_capabilities_cache_publish_and_whole_secrets_context(tmp_path):
             WF: (
                 "on: pull_request_target\npermissions: {contents: write}\njobs:\n  t:\n"
                 "    runs-on: ubuntu-latest\n"
-                "    env:\n      TITLE: ${{ github.event.pull_request.title }}\n"
+                "    env: {TITLE: '${{ github.event.pull_request.title }}'}\n"
+                "    cache-mode: write\n"
                 "    steps:\n      - uses: actions/cache@v4\n        with: {path: x, key: k}\n"
                 "      - id: files\n        uses: tj-actions/changed-files@v45\n"
                 '      - run: echo "$TITLE"\n'
@@ -333,6 +334,25 @@ def test_capabilities_cache_publish_and_whole_secrets_context(tmp_path):
     (path,) = r.attack_paths
     assert path.title.endswith("-> secrets, write-token, cache, publish")
     assert any("every secret" in h.description for h in path.hops)
+
+
+def test_outsiders_get_a_read_only_cache_unless_the_job_asks_for_more(tmp_path):
+    def title(where: str, extra: str) -> str:
+        text = (
+            "on: pull_request_target\npermissions: {contents: write}\njobs:\n  t:\n"
+            f"    runs-on: ubuntu-latest\n{extra}    steps:\n"
+            "      - uses: actions/cache@v4\n        with: {path: x, key: k}\n"
+            "      - run: echo ${{ github.event.pull_request.title }}\n"
+        )
+        (path,) = scan_tree(
+            tmp_path / where / (extra.strip()[-5:] or "x"), {where: text}
+        ).attack_paths
+        return path.title
+
+    assert "cache" not in title(".github/workflows/a.yml", "")
+    assert "cache" not in title(".github/workflows/a.yml", "    cache-mode: read\n")
+    assert "cache" in title(".github/workflows/a.yml", "    cache-mode: write\n")
+    assert "cache" in title(".forgejo/workflows/a.yml", "")
 
 
 def test_azure_template_variable_sink_and_no_pr_trigger(tmp_path):

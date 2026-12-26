@@ -86,10 +86,12 @@ runs:
         ACTION_PATH: ${{ github.action_path }}
         PC_VERSION: ${{ inputs.version }}
       run: |
+        # -I: Python would otherwise import modules from the checked-out project, so a pull
+        # request could run its own code here with a file called pip.py or json.py.
         if [ -n "$PC_VERSION" ]; then
-          python -m pip install --disable-pip-version-check "pipeward==$PC_VERSION"
+          python -I -m pip install --disable-pip-version-check "pipeward==$PC_VERSION"
         else
-          python -m pip install --disable-pip-version-check "$ACTION_PATH"
+          python -I -m pip install --disable-pip-version-check "$ACTION_PATH"
         fi
 
     - name: scan
@@ -114,7 +116,9 @@ runs:
         pipeward "${args[@]}"
         code=$?
         set -e
-        python - "$PC_OUT/report.json" >> "$GITHUB_OUTPUT" <<'PY'
+        # Nothing was written, so a report found there came with the project.
+        if [ "$code" -gt 1 ]; then exit "$code"; fi
+        python -I - "$PC_OUT/report.json" >> "$GITHUB_OUTPUT" <<'PY'
         import json, sys
         s = json.load(open(sys.argv[1], encoding="utf-8"))["summary"]
         print(f"score={'' if s['score'] is None else s['score']}")

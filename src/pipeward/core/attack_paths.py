@@ -56,6 +56,8 @@ FOOTHOLD_KINDS = {
     "env-injection": "attacker text rewrites the environment of later steps",
     "variable-injection": "MR-author text is expanded unquoted into a script",
     "groovy-interpolation": "change-request text is interpolated into a shell command",
+    "agent-prompt-injection": "attacker text gives an AI agent instructions",
+    "agent-output-injection": "attacker text comes back out of an AI agent and is executed",
     "macro-injection": "PR-author text is macro-expanded into a script",
 }
 # `secrets.NAME` as an expression reference, not inside a word or a file name
@@ -67,6 +69,12 @@ STRONG = {"secrets", "write-token", "oidc", "publish"}
 # outsider's foothold only reaches the runner itself.
 FORK_ISOLATED_PLATFORMS = {"github", "azure"}
 FORK_REACHABLE_CAPS = {"runner"}
+# Login action -> (kind of identity, the input that names it).
+_CLOUD_LOGINS = {
+    "aws-actions/configure-aws-credentials": ("AWS IAM role", "role-to-assume"),
+    "google-github-actions/auth": ("GCP service account", "service_account"),
+    "azure/login": ("Azure client ID", "client-id"),
+}
 
 
 def build(pipelines: list[Pipeline], findings: list[Finding]) -> list[AttackPath]:
@@ -100,13 +108,22 @@ def build(pipelines: list[Pipeline], findings: list[Finding]) -> list[AttackPath
         caps = _capabilities(pipeline, job)
         if not privileged and pipeline.platform in FORK_ISOLATED_PLATFORMS:
             caps = [c for c in caps if c[0] in FORK_REACHABLE_CAPS]
+        limited = all(_limited_agent(f) for f in footholds)
+        if limited:
+            caps = [c for c in caps if c[0] == "write-token"]
         if not caps:
             continue
-        paths.append(_job_path(pipeline, job, entry, footholds, caps))
+        paths.append(_job_path(pipeline, job, entry, footholds, caps, limited))
 
     paths.extend(_artifact_chains(pipelines))
     unique = {p.id: p for p in paths}
     return sorted(unique.values(), key=lambda p: p.sort_key())
+
+
+def _limited_agent(f: Finding) -> bool:
+    """An agent with a short tool list: it can misuse the token through its tools,
+    but it has no shell with which to read secrets or take over the runner."""
+    return f.kind == "agent-prompt-injection" and not f.escalatable
 
 
 # -- pieces ---------------------------------------------------------------------------
@@ -142,6 +159,18 @@ def _entry(pipeline: Pipeline, job: Job) -> tuple[PathHop, bool] | None:
         PathHop("entry", f"An outsider triggers {what}", pipeline.file_path, t.line),
         t.untrusted_privileged,
     )
+
+
+def _writable_cache(pipeline: Pipeline, job: Job) -> int:
+    """Line of the job or cache step if an outsider's run may save a cache, else 0.
+
+    Since June 2026 GitHub gives runs of low-trust events a read-only cache unless
+    the workflow asks for write access. Code in such a job can then write any key,
+    with or without a cache step. Forgejo and Gitea have no such restriction.
+    """
+    if pipeline.flavor in ("forgejo", "gitea"):
+        return next((s.line for s in job.steps if uses_cache(s)), 0)
+    return job.line if job.cache_mode in ("write", "write-only") else 0
 
 
 def _capabilities(pipeline: Pipeline, job: Job) -> list[tuple[str, PathHop]]:
@@ -251,16 +280,16 @@ def _capabilities(pipeline: Pipeline, job: Job) -> list[tuple[str, PathHop]]:
                     ),
                 )
             )
-        cache_step = next((s for s in job.steps if uses_cache(s)), None)
-        if cache_step is not None and job.reachable_from_untrusted:
+        cache_line = _writable_cache(pipeline, job)
+        if cache_line and job.reachable_from_untrusted:
             caps.append(
                 (
                     "cache",
                     PathHop(
                         "capability",
-                        "Uses the Actions cache (poisoning risk for later trusted jobs)",
+                        "Can write the Actions cache (poisoning risk for later trusted jobs)",
                         pipeline.file_path,
-                        cache_step.line,
+                        cache_line,
                     ),
                 )
             )
@@ -298,12 +327,24 @@ _IMPACT = {
 }
 
 
+_SCOPES_RE = re.compile(r"^GITHUB_TOKEN can write: (.+)$")
+
+
+def _impact(kind: str, hop: PathHop) -> str:
+    """What the capability allows; a token without `contents: write` cannot push."""
+    m = _SCOPES_RE.match(hop.description)
+    if kind == "write-token" and m and "contents" not in m.group(1).split(", "):
+        return f"change the repository's {m.group(1)} with the job token"
+    return _IMPACT[kind]
+
+
 def _job_path(
     pipeline: Pipeline,
     job: Job,
     entry: PathHop,
     footholds: list[Finding],
     caps: list[tuple[str, PathHop]],
+    limited: bool = False,
 ) -> AttackPath:
     footholds = sorted(footholds, key=lambda f: f.sort_key())
     lead = footholds[0]
@@ -315,6 +356,8 @@ def _job_path(
         if strong and (job.reachable_from_untrusted or "secrets" in cap_kinds)
         else Severity.HIGH
     )
+    if limited:
+        severity = Severity.HIGH
     if job.approval_gate and not job.guard:
         confidence = min(confidence, Confidence.MEDIUM)
         entry = PathHop(
@@ -352,9 +395,25 @@ def _job_path(
         confidence=confidence,
         entry=entry.description,
         hops=hops,
-        impact=[_IMPACT[k] for k in cap_kinds],
+        impact=[_impact(k, hop) for k, hop in caps],
         finding_fingerprints=[f.fingerprint for f in footholds],
+        job=job.name,
+        environment=job.environment,
+        cloud_identities=_cloud_identities(job) if {"oidc", "secrets"} & set(cap_kinds) else [],
     )
+
+
+def _cloud_identities(job: Job) -> list[tuple[str, str]]:
+    """The cloud roles the job's login steps name in plain text."""
+    found = []
+    for step in job.steps:
+        login = _CLOUD_LOGINS.get(step.uses.name.lower()) if step.uses else None
+        if login:
+            provider, key = login
+            identity = str(step.with_.get(key) or "").strip()
+            if identity and "${{" not in identity:
+                found.append((provider, identity))
+    return list(dict.fromkeys(found))
 
 
 def _workflow_keys(p: Pipeline) -> set[str]:
@@ -466,6 +525,11 @@ def _artifact_chains(pipelines: list[Pipeline]) -> list[AttackPath]:
                         entry=hops[0].description,
                         hops=hops,
                         impact=[_IMPACT[k] for k in cap_kinds],
+                        job=job.name,
+                        environment=job.environment,
+                        cloud_identities=_cloud_identities(job)
+                        if {"oidc", "secrets"} & set(cap_kinds)
+                        else [],
                     )
                 )
     return paths

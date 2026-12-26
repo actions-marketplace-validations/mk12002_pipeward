@@ -43,12 +43,13 @@ platform. That makes the cost O(rules + platforms).
 
 ```
 src/pipeward/
-  core/       models.py · engine.py · taint.py · risk.py · attack_paths.py
+  core/       models.py · engine.py · taint.py · agents.py · risk.py · attack_paths.py
               config.py · baseline.py
   platforms/  base.py · github_actions.py · gitlab_ci.py · jenkins.py
               azure_pipelines.py
   rules/      triggers R1 · injection R2 · pinning R3 · permissions R4
-              secrets R5 · integrity R6 · conditions R7 · catalog.py · common.py
+              secrets R5 · integrity R6 · conditions R7
+              agents R8 · advisories R3 · catalog.py · common.py
   emitters/   json · html · sarif · md · github (annotations) · codequality
   fix.py · cli.py · logging_config.py · py.typed
 ```
@@ -78,7 +79,7 @@ them.
    attacker data. This repeats until nothing changes (at most 6 rounds).
    Then per-job reachability is resolved from triggers, `if:` event filters
    and guards, propagated through `needs:`.
-4. **Rules.** R1–R7 run on every pipeline. Disabled rules and checks are
+4. **Rules.** R1–R8 run on every pipeline. Disabled rules and checks are
    skipped, and inline suppressions are applied and recorded.
 5. **Risk.** Escalation, priority, corroboration, baseline split, per-file
    scores, repository score and grade (see below).

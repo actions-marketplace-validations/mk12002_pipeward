@@ -1589,7 +1589,7 @@
             "security-severity": "9.5"
           },
           "ruleId": "attack-path",
-          "ruleIndex": 45
+          "ruleIndex": 48
         },
         {
           "codeFlows": [
@@ -1691,7 +1691,7 @@
             }
           ],
           "message": {
-            "text": "[CRITICAL/MEDIUM confidence] Attack path: indirect-injection in 'apply' -> write-token, oidc. Impact: push code, tags or releases with the job token; obtain cloud credentials / publish packages via OIDC."
+            "text": "[CRITICAL/MEDIUM confidence] Attack path: indirect-injection in 'apply' -> write-token, oidc. Impact: change the repository's pull-requests with the job token; obtain cloud credentials / publish packages via OIDC."
           },
           "partialFingerprints": {
             "pipewardFinding": "AP-4612776037"
@@ -1704,7 +1704,7 @@
             "security-severity": "9.5"
           },
           "ruleId": "attack-path",
-          "ruleIndex": 45
+          "ruleIndex": 48
         },
         {
           "codeFlows": [
@@ -1856,7 +1856,7 @@
             "security-severity": "9.5"
           },
           "ruleId": "attack-path",
-          "ruleIndex": 45
+          "ruleIndex": 48
         },
         {
           "codeFlows": [
@@ -1953,7 +1953,7 @@
             "security-severity": "9.5"
           },
           "ruleId": "attack-path",
-          "ruleIndex": 45
+          "ruleIndex": 48
         },
         {
           "codeFlows": [
@@ -2050,7 +2050,7 @@
             "security-severity": "9.5"
           },
           "ruleId": "attack-path",
-          "ruleIndex": 45
+          "ruleIndex": 48
         },
         {
           "codeFlows": [
@@ -2166,7 +2166,7 @@
             "security-severity": "8.0"
           },
           "ruleId": "attack-path",
-          "ruleIndex": 45
+          "ruleIndex": 48
         }
       ],
       "tool": {
@@ -2567,10 +2567,10 @@
             },
             {
               "fullDescription": {
-                "text": "The pinned version of this action matches a GitHub security advisory or a known supply-chain compromise in Pipeward's offline snapshot. Unlike every other check, this one depends on data that is refreshed with `pipeward update`, so it tracks the threat landscape over time."
+                "text": "The pinned version of this action matches a GitHub security advisory or a known supply-chain compromise in Pipeward's offline snapshot, or it is a commit that attackers planted. Unlike every other check, this one depends on data that is refreshed with `pipeward update`, so it tracks the threat landscape over time."
               },
               "help": {
-                "text": "The pinned version of this action matches a GitHub security advisory or a known supply-chain compromise in Pipeward's offline snapshot. Unlike every other check, this one depends on data that is refreshed with `pipeward update`, so it tracks the threat landscape over time.\n\nRule family R3 (Action / image pinning): Actions, container images, GitLab includes/components, Jenkins shared libraries and Azure repository resources referenced by mutable tags or branches instead of commit SHAs / digests — a supply-chain hijack vector, weighted by first- vs third-party publisher.\n\nFalse-positive note: SHA pinning trades away automatic updates; pair it with an update bot. First-party (actions/, github/) references are lower urgency, not zero.\n\nOWASP: CICD-SEC-3 · CWE-1104"
+                "text": "The pinned version of this action matches a GitHub security advisory or a known supply-chain compromise in Pipeward's offline snapshot, or it is a commit that attackers planted. Unlike every other check, this one depends on data that is refreshed with `pipeward update`, so it tracks the threat landscape over time.\n\nRule family R3 (Action / image pinning): Actions, container images, GitLab includes/components, Jenkins shared libraries and Azure repository resources referenced by mutable tags or branches instead of commit SHAs / digests — a supply-chain hijack vector, weighted by first- vs third-party publisher.\n\nFalse-positive note: SHA pinning trades away automatic updates; pair it with an update bot. First-party (actions/, github/) references are lower urgency, not zero.\n\nOWASP: CICD-SEC-3 · CWE-1104"
               },
               "helpUri": "https://github.com/mk12002/pipeward/blob/main/docs/architecture/detection-rules.md",
               "id": "known-vulnerable-action",
@@ -3207,6 +3207,75 @@
               },
               "shortDescription": {
                 "text": "contains() on a string literal"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "Issue, comment or pull request text gets into Claude Code, Gemini CLI, Codex or another agent that has tools: through the prompt, the environment, or because the agent is told to read the thread. Hidden instructions in that text can redirect the agent. Agents that refuse users without write access are not reported for reading their thread."
+              },
+              "help": {
+                "text": "Issue, comment or pull request text gets into Claude Code, Gemini CLI, Codex or another agent that has tools: through the prompt, the environment, or because the agent is told to read the thread. Hidden instructions in that text can redirect the agent. Agents that refuse users without write access are not reported for reading their thread.\n\nRule family R8 (AI agent injection): An AI agent in a workflow (Claude Code, Gemini CLI, Codex, Copilot) takes in text an outsider controls, can be started by anyone with powerful tools, or writes output that a later step runs or trusts.\n\nFalse-positive note: Whether a hidden instruction works depends on the model, which a static scan cannot test. The finding means that nothing in the workflow stops it.\n\nOWASP: CICD-SEC-4 · CWE-1427"
+              },
+              "helpUri": "https://github.com/mk12002/pipeward/blob/main/docs/architecture/detection-rules.md",
+              "id": "agent-prompt-injection",
+              "name": "AgentPromptInjection",
+              "properties": {
+                "rule_family": "R8",
+                "tags": [
+                  "security",
+                  "R8",
+                  "CICD-SEC-4",
+                  "CWE-1427"
+                ]
+              },
+              "shortDescription": {
+                "text": "Outsider text reaches an AI agent"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "An event outsiders cause starts an agent that may run any shell command, with the repository's secrets and token, and nothing checks who caused it."
+              },
+              "help": {
+                "text": "An event outsiders cause starts an agent that may run any shell command, with the repository's secrets and token, and nothing checks who caused it.\n\nRule family R8 (AI agent injection): An AI agent in a workflow (Claude Code, Gemini CLI, Codex, Copilot) takes in text an outsider controls, can be started by anyone with powerful tools, or writes output that a later step runs or trusts.\n\nFalse-positive note: Whether a hidden instruction works depends on the model, which a static scan cannot test. The finding means that nothing in the workflow stops it.\n\nOWASP: CICD-SEC-1 · CWE-862"
+              },
+              "helpUri": "https://github.com/mk12002/pipeward/blob/main/docs/architecture/detection-rules.md",
+              "id": "agent-open-trigger",
+              "name": "AgentOpenTrigger",
+              "properties": {
+                "rule_family": "R8",
+                "tags": [
+                  "security",
+                  "R8",
+                  "CICD-SEC-1",
+                  "CWE-862"
+                ]
+              },
+              "shortDescription": {
+                "text": "Anyone can start a powerful AI agent"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "Text an agent wrote after reading outsider text is expanded into a script, passed to a command that changes the repository, or decides whether something is merged or released."
+              },
+              "help": {
+                "text": "Text an agent wrote after reading outsider text is expanded into a script, passed to a command that changes the repository, or decides whether something is merged or released.\n\nRule family R8 (AI agent injection): An AI agent in a workflow (Claude Code, Gemini CLI, Codex, Copilot) takes in text an outsider controls, can be started by anyone with powerful tools, or writes output that a later step runs or trusts.\n\nFalse-positive note: Whether a hidden instruction works depends on the model, which a static scan cannot test. The finding means that nothing in the workflow stops it.\n\nOWASP: CICD-SEC-4 · CWE-1426"
+              },
+              "helpUri": "https://github.com/mk12002/pipeward/blob/main/docs/architecture/detection-rules.md",
+              "id": "agent-output-injection",
+              "name": "AgentOutputInjection",
+              "properties": {
+                "rule_family": "R8",
+                "tags": [
+                  "security",
+                  "R8",
+                  "CICD-SEC-4",
+                  "CWE-1426"
+                ]
+              },
+              "shortDescription": {
+                "text": "A later step runs or trusts an AI agent's output"
               }
             },
             {

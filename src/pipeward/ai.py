@@ -230,6 +230,13 @@ def prompt_for(kind: str, title: str, explanation: str) -> str:
 Opener = Callable[..., Any]
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect would carry the key to another address."""
+
+    def redirect_request(self, *_args: Any, **_kwargs: Any) -> None:
+        return None
+
+
 def explain(
     kind: str,
     title: str,
@@ -249,7 +256,7 @@ def explain(
         return f"  AI note unavailable: {exc}"
     url, headers, body = build_request(cfg, prompt_for(kind, title, explanation))
     req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), headers=headers)
-    open_url = opener or urllib.request.urlopen
+    open_url = opener or urllib.request.build_opener(_NoRedirect).open
     try:
         # The URL is a fixed https host, or a user endpoint checked by _check_url.
         with open_url(req, timeout=timeout) as resp:  # noqa: S310  # nosec B310

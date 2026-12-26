@@ -28,13 +28,13 @@ GitHub Action smoke test and a package build.
    R3 supply-chain checks apply, and its untrusted variables to a sink helper
    in `core/taint.py` so R2 applies.
 
-Because rules run against the normalized model, a new platform gets all seven
+Because rules run against the normalized model, a new platform gets all eight
 rule families for free wherever it can express the construct.
 
 ## Adding a check or a rule
 
 A **check** is one finding `kind`. Most new detections are a check inside an
-existing rule family (R1–R7). A new family is only needed for a new category.
+existing rule family (R1–R8). A new family is only needed for a new category.
 
 1. Add the detection to the right module in `src/pipeward/rules/`, or create
    a new module with:

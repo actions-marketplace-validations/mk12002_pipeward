@@ -204,6 +204,31 @@ def test_path_with_secrets_is_critical(tmp_path):
     assert path.id.startswith("AP-") and path.finding_fingerprints
 
 
+def test_path_names_the_job_and_the_roles_it_logs_in_to(tmp_path):
+    login = (
+        "      - uses: aws-actions/configure-aws-credentials@v4\n"
+        "        with: {role-to-assume: '%s', aws-region: x}\n"
+    )
+    r = scan_tree(
+        tmp_path,
+        {
+            ".github/workflows/a.yml": (
+                "on: issue_comment\npermissions: {id-token: write}\njobs:\n  t:\n"
+                "    runs-on: ubuntu-latest\n    environment: prod\n    steps:\n"
+                + login % "arn:aws:iam::111122223333:role/x"
+                + login % "${{ secrets.ROLE }}"
+                + '      - run: echo "${{ github.event.comment.body }}"\n'
+            )
+        },
+    )
+    (path,) = r.attack_paths
+    data = path.to_dict()
+    assert (data["job"], data["environment"]) == ("t", "prod")
+    assert data["cloud_identities"] == [
+        {"provider": "AWS IAM role", "identity": "arn:aws:iam::111122223333:role/x"}
+    ]
+
+
 def test_fork_pull_request_reaches_no_secrets_or_token(tmp_path):
     # Plain pull_request: fork code gets no secrets and a read-only token.
     body = (
@@ -258,7 +283,7 @@ def test_every_emitted_kind_is_catalogued():
 def test_catalog_entries_are_well_formed():
     assert len(CHECKS) == len(BY_KIND)
     for c in CHECKS:
-        assert c.rule_id in {"R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7"}
+        assert c.rule_id in {"R0", "R1", "R2", "R3", "R4", "R5", "R6", "R7", "R8"}
         assert c.owasp.startswith("CICD-SEC-") and c.cwe.startswith("CWE-")
         assert c.explanation and c.title
 

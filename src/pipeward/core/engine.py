@@ -375,7 +375,7 @@ def scan(root: Path, config: ScanConfig | None = None, now: str | None = None) -
 def _apply_lockfiles(root: Path, parsed: list[_Parsed]) -> list[dict[str, str]]:
     """Mark actions that the repository's ``actions.lock`` pins to a commit."""
     notes: list[dict[str, str]] = []
-    loaded: dict[str, dict[str, frozenset[str]]] = {}
+    loaded: dict[str, dict[str, dict[str, str]]] = {}
     for item in parsed:
         at = item.rel_path.rfind(".github/workflows/")
         if item.platform != "github" or at < 0:
@@ -399,7 +399,7 @@ def _apply_lockfiles(root: Path, parsed: list[_Parsed]) -> list[dict[str, str]]:
                         "reason": f"note: lockfile not used, actions judged as unlocked: {exc}",
                     }
                 )
-        count = lockfile.apply(item.pipeline, loaded[prefix].get(workflow, frozenset()))
+        count = lockfile.apply(item.pipeline, loaded[prefix].get(workflow, {}))
         if count:
             notes.append(
                 {
