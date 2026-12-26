@@ -69,6 +69,7 @@ class UsesRef:
     comment: str = ""
     # The repository's actions.lock fixes the commit GitHub runs for this reference.
     locked: bool = False
+    locked_commit: str = ""
 
     @property
     def is_sha_pinned(self) -> bool:
@@ -376,6 +377,11 @@ class AttackPath:
     hops: list[PathHop]
     impact: list[str]
     finding_fingerprints: list[str] = field(default_factory=list)
+    job: str = ""
+    # (provider, identity) pairs the job logs in as, for tools that continue the
+    # route into the cloud or the cluster. A name kept in a variable is not known.
+    cloud_identities: list[tuple[str, str]] = field(default_factory=list)
+    environment: str = ""
 
     @property
     def id(self) -> str:
@@ -402,6 +408,12 @@ class AttackPath:
             "hops": [h.to_dict() for h in self.hops],
             "impact": self.impact,
             "finding_fingerprints": self.finding_fingerprints,
+            "job": self.job,
+            "environment": self.environment,
+            "cloud_identities": [
+                {"provider": provider, "identity": identity}
+                for provider, identity in self.cloud_identities
+            ],
         }
 
 

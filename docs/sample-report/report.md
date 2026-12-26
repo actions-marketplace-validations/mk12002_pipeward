@@ -18,7 +18,7 @@
   - *foothold* — R2 indirect-injection: attacker text reaches a shell through an intermediate value (`chain/.github/workflows/reusable-label.yml:14`)
   - *capability* — GITHUB\_TOKEN can write: pull-requests (`chain/.github/workflows/reusable-label.yml:10`)
   - *capability* — Can mint OIDC tokens (cloud federation / trusted publishing) (`chain/.github/workflows/reusable-label.yml:10`)
-  - **impact:** push code, tags or releases with the job token; obtain cloud credentials / publish packages via OIDC
+  - **impact:** change the repository's pull-requests with the job token; obtain cloud credentials / publish packages via OIDC
 - **CRITICAL** · `AP-10692049ae` · pwn-request in 'triage' -&gt; secrets, write-token, oidc (MEDIUM confidence)
   - *entry* — An outsider triggers the 'pull\_request\_target' event (attacker-controllable input) (`github/.github/workflows/vulnerable.yml:13`)
   - *foothold* — R1 pwn-request: attacker-controlled PR code is checked out and executed (`github/.github/workflows/vulnerable.yml:21`)

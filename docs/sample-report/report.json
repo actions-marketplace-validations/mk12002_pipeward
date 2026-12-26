@@ -1,8 +1,10 @@
 {
   "attack_paths": [
     {
+      "cloud_identities": [],
       "confidence": "MEDIUM",
       "entry": "An outsider opens a pull request, running 'Build' on their code",
+      "environment": "",
       "finding_fingerprints": [],
       "hops": [
         {
@@ -40,12 +42,15 @@
       "impact": [
         "exfiltrate the listed secrets"
       ],
+      "job": "deploy",
       "severity": "CRITICAL",
       "title": "artifact poisoning: 'build.yml' -> 'deploy.yml' -> secrets"
     },
     {
+      "cloud_identities": [],
       "confidence": "MEDIUM",
       "entry": "'pull_request_target' event on chain/.github/workflows/triage.yml, which calls this file",
+      "environment": "",
       "finding_fingerprints": [
         "4ba058b90e8d4ad8a456"
       ],
@@ -77,15 +82,18 @@
       ],
       "id": "AP-4612776037",
       "impact": [
-        "push code, tags or releases with the job token",
+        "change the repository's pull-requests with the job token",
         "obtain cloud credentials / publish packages via OIDC"
       ],
+      "job": "apply",
       "severity": "CRITICAL",
       "title": "indirect-injection in 'apply' -> write-token, oidc"
     },
     {
+      "cloud_identities": [],
       "confidence": "MEDIUM",
       "entry": "An outsider triggers the 'pull_request_target' event (attacker-controllable input)",
+      "environment": "",
       "finding_fingerprints": [
         "a1df1499ede74bfb1f36",
         "3a26e4090e33d63b5dcc"
@@ -134,12 +142,15 @@
         "push code, tags or releases with the job token",
         "obtain cloud credentials / publish packages via OIDC"
       ],
+      "job": "triage",
       "severity": "CRITICAL",
       "title": "pwn-request in 'triage' -> secrets, write-token, oidc"
     },
     {
+      "cloud_identities": [],
       "confidence": "MEDIUM",
       "entry": "An outsider triggers a merge request (author controls branch, title, code)",
+      "environment": "",
       "finding_fingerprints": [
         "e80d9cbc02430d232c9d"
       ],
@@ -167,12 +178,15 @@
       "impact": [
         "exfiltrate the listed secrets"
       ],
+      "job": "mr_lint",
       "severity": "CRITICAL",
       "title": "variable-injection in 'mr_lint' -> secrets"
     },
     {
+      "cloud_identities": [],
       "confidence": "MEDIUM",
       "entry": "An outsider triggers a multibranch change request (author controls branch, title, code)",
+      "environment": "",
       "finding_fingerprints": [
         "52a2d1f24981e715d825"
       ],
@@ -200,12 +214,15 @@
       "impact": [
         "exfiltrate the listed secrets"
       ],
+      "job": "Build",
       "severity": "CRITICAL",
       "title": "groovy-interpolation in 'Build' -> secrets"
     },
     {
+      "cloud_identities": [],
       "confidence": "MEDIUM",
       "entry": "An outsider triggers a PR validation build (author controls branch, commit message, code)",
+      "environment": "",
       "finding_fingerprints": [
         "2bf486f4692b3e1aab0b",
         "b7dfbb2aae179cbc16c9"
@@ -240,6 +257,7 @@
       "impact": [
         "persist on the self-hosted runner and attack later jobs"
       ],
+      "job": "build.validate",
       "severity": "HIGH",
       "title": "macro-injection in 'build.validate' -> runner"
     }

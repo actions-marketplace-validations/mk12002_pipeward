@@ -19,7 +19,9 @@ normalized model. They appear in every output format:
 - the console summary shows the top path;
 - the HTML report renders chain cards;
 - Markdown has an *Attack paths* section;
-- JSON has an `attack_paths` array;
+- JSON has an `attack_paths` array, with the job and the cloud roles it logs in to. Other tools can continue
+  the path from there. [Permtrail](https://github.com/mk12002/permtrail) reads it and follows the role into a
+  Kubernetes cluster and the AWS account;
 - SARIF has one result per path under the `attack-path` rule, with the hops as
   `codeFlows`, so code scanning shows the steps in order.
 
@@ -31,7 +33,7 @@ the gate if any path exists.
 | Hop | Meaning |
 |---|---|
 | **entry** | The untrusted trigger that reaches the job, such as `pull_request_target`, `issue_comment`, a merge request or an Azure PR build. Privileged triggers are preferred when several reach the job. For a reusable workflow or composite action, the entry is the **caller's** trigger, in the caller's file. |
-| **foothold** | A MEDIUM-or-higher-confidence `pwn-request` or injection finding (`expression-injection`, `indirect-injection`, `env-injection`, `script-injection`, `variable-injection`, `groovy-interpolation`, `macro-injection`, `input-injection`) in that job. |
+| **foothold** | A MEDIUM-or-higher-confidence `pwn-request` or injection finding (`expression-injection`, `indirect-injection`, `env-injection`, `script-injection`, `variable-injection`, `groovy-interpolation`, `macro-injection`, `input-injection`, `agent-prompt-injection`, `agent-output-injection`) in that job. |
 | **pivot** | For cross-workflow chains: the privileged job that consumes attacker-built output. |
 | **capability** | What the job can reach. |
 
@@ -44,12 +46,21 @@ These capabilities are recognized:
 | `oidc` | `id-token: write` | yes |
 | `publish` | package uploads, releases, registry pushes, publish actions | yes |
 | `runner` | a self-hosted runner or agent pool, where an attacker can persist | no |
-| `cache` | `actions/cache` or a `setup-*` cache in an attacker-reachable job | no |
+| `cache` | `cache-mode: write` or `write-only` in an attacker-reachable job (GitHub gives outsiders' runs a read-only cache otherwise); on Forgejo and Gitea, any cache step | no |
 
 A path is **CRITICAL** when it reaches a strong capability and the job
 either is attacker-reachable or holds secrets. Otherwise it is **HIGH**. Its
 confidence is the lowest confidence among its footholds. A job with a foothold but no capability produces no path: the
 finding stands on its own.
+
+The impact names what the token can really do: with `issues: write` alone it can
+change issues, not push code.
+
+### AI agents
+
+An agent that may run any command reaches everything the job holds. An agent with
+a short tool list has no shell with which to read a secret, so its path shows only
+the write token, at HIGH instead of CRITICAL.
 
 ### Fork pull requests
 

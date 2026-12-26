@@ -12,7 +12,7 @@ confidence*. No exploit was written, run or attempted, and scans make no
 network access. This page gives per-project totals but never points at a
 specific exploitable workflow; see [Responsible disclosure](#responsible-disclosure).
 
-## 0.2.0 evaluation (December 2026)
+## 0.3.0 evaluation (December 2026)
 
 ### Dataset
 
@@ -27,48 +27,48 @@ corpus, with commit SHAs, is the `CORPUS` list in
 
 ### Results
 
-**30 projects · 1041 pipeline files · 12.4 s total scan time · 2 files not parseable · 8 attack paths**
+**30 projects · 1041 pipeline files · 13.6 s total scan time · 2 files not parseable · 8 attack paths**
 
 | Project | CI system | Files | P0 | P1 | P2 | P3 | Grade | Scan time |
 |---|---|--:|--:|--:|--:|--:|:-:|--:|
-| [home-assistant/core](https://github.com/home-assistant/core) | github | 23 | 5 | 99 | 99 | 15 | F | 0.88 s |
-| [nodejs/node](https://github.com/nodejs/node) | github | 50 | 1 | 33 | 1 | 13 | F | 0.37 s |
-| [python/cpython](https://github.com/python/cpython) | github | 28 | 0 | 25 | 61 | 12 | D | 0.21 s |
-| [fastapi/fastapi](https://github.com/fastapi/fastapi) | github | 18 | 9 | 50 | 42 | 1 | F | 0.12 s |
-| [ultralytics/ultralytics](https://github.com/ultralytics/ultralytics) | github | 13 | 4 | 62 | 29 | 12 | F | 0.17 s |
-| [actions/runner](https://github.com/actions/runner) | github | 13 | 0 | 10 | 58 | 13 | F | 0.10 s |
+| [home-assistant/core](https://github.com/home-assistant/core) | github | 23 | 5 | 26 | 4 | 15 | F | 1.12 s |
+| [nodejs/node](https://github.com/nodejs/node) | github | 50 | 1 | 21 | 1 | 13 | F | 0.42 s |
+| [python/cpython](https://github.com/python/cpython) | github | 28 | 0 | 2 | 0 | 12 | C | 0.23 s |
+| [fastapi/fastapi](https://github.com/fastapi/fastapi) | github | 18 | 2 | 13 | 0 | 1 | F | 0.14 s |
+| [ultralytics/ultralytics](https://github.com/ultralytics/ultralytics) | github | 13 | 4 | 62 | 29 | 12 | F | 0.18 s |
+| [actions/runner](https://github.com/actions/runner) | github | 13 | 0 | 10 | 58 | 13 | F | 0.12 s |
 | [rust-lang/rust](https://github.com/rust-lang/rust) | github | 3 | 0 | 0 | 1 | 5 | A | 0.04 s |
-| [TanStack/query](https://github.com/TanStack/query) | github | 4 | 0 | 0 | 1 | 0 | A | 0.03 s |
-| [pallets/flask](https://github.com/pallets/flask) | github | 5 | 0 | 0 | 1 | 0 | A | 0.02 s |
-| [pytorch/pytorch](https://github.com/pytorch/pytorch) | github | 190 | 23 | 232 | 308 | 241 | F | 2.54 s |
-| [vercel/next.js](https://github.com/vercel/next.js) | github | 41 | 2 | 16 | 51 | 8 | F | 0.43 s |
-| [facebook/react](https://github.com/facebook/react) | github | 26 | 4 | 35 | 170 | 47 | F | 0.28 s |
-| [grafana/grafana](https://github.com/grafana/grafana) | github | 125 | 13 | 127 | 183 | 34 | F | 1.15 s |
+| [TanStack/query](https://github.com/TanStack/query) | github | 4 | 0 | 0 | 1 | 0 | A | 0.02 s |
+| [pallets/flask](https://github.com/pallets/flask) | github | 5 | 1 | 0 | 1 | 0 | D | 0.02 s |
+| [pytorch/pytorch](https://github.com/pytorch/pytorch) | github | 190 | 18 | 232 | 308 | 241 | F | 2.92 s |
+| [vercel/next.js](https://github.com/vercel/next.js) | github | 41 | 2 | 14 | 51 | 8 | F | 0.47 s |
+| [facebook/react](https://github.com/facebook/react) | github | 26 | 4 | 35 | 170 | 47 | F | 0.30 s |
+| [grafana/grafana](https://github.com/grafana/grafana) | github | 125 | 13 | 126 | 183 | 34 | F | 1.23 s |
 | [hashicorp/terraform](https://github.com/hashicorp/terraform) | github | 13 | 1 | 4 | 1 | 10 | F | 0.10 s |
-| [gitlab-org/gitlab-runner](https://gitlab.com/gitlab-org/gitlab-runner) | gitlab | 17 | 0 | 0 | 7 | 9 | A | 0.19 s |
+| [gitlab-org/gitlab-runner](https://gitlab.com/gitlab-org/gitlab-runner) | gitlab | 17 | 0 | 0 | 7 | 9 | A | 0.17 s |
 | [inkscape/inkscape](https://gitlab.com/inkscape/inkscape) | gitlab | 1 | 0 | 8 | 11 | 0 | D | 0.04 s |
 | [fdroid/fdroidserver](https://gitlab.com/fdroid/fdroidserver) | gitlab | 1 | 0 | 1 | 21 | 13 | C | 0.07 s |
-| [GNOME/gtk](https://gitlab.gnome.org/GNOME/gtk) | gitlab | 1 | 0 | 1 | 6 | 3 | C | 0.05 s |
-| [freedesktop/mesa](https://gitlab.freedesktop.org/mesa/mesa) | gitlab | 2 | 0 | 0 | 2 | 0 | A | 0.04 s |
+| [GNOME/gtk](https://gitlab.gnome.org/GNOME/gtk) | gitlab | 1 | 0 | 1 | 6 | 3 | C | 0.04 s |
+| [freedesktop/mesa](https://gitlab.freedesktop.org/mesa/mesa) | gitlab | 2 | 0 | 0 | 2 | 0 | A | 0.03 s |
 | [jenkinsci/jenkins](https://github.com/jenkinsci/jenkins) | jenkins | 8 | 0 | 5 | 1 | 8 | C | 0.04 s |
-| [jenkinsci/pipeline-examples](https://github.com/jenkinsci/pipeline-examples) | jenkins | 4 | 0 | 0 | 0 | 1 | A | 0.00 s |
-| [apache/kafka](https://github.com/apache/kafka) | jenkins | 26 | 2 | 34 | 53 | 4 | F | 0.17 s |
-| [apache/maven](https://github.com/apache/maven) | jenkins | 9 | 2 | 7 | 3 | 0 | F | 0.05 s |
+| [jenkinsci/pipeline-examples](https://github.com/jenkinsci/pipeline-examples) | jenkins | 4 | 0 | 0 | 0 | 1 | none | 0.00 s |
+| [apache/kafka](https://github.com/apache/kafka) | jenkins | 26 | 2 | 31 | 55 | 4 | F | 0.18 s |
+| [apache/maven](https://github.com/apache/maven) | jenkins | 9 | 2 | 7 | 3 | 0 | F | 0.09 s |
 | [microsoft/azure-pipelines-yaml](https://github.com/microsoft/azure-pipelines-yaml) | azure | 2 | 0 | 2 | 0 | 0 | C | 0.01 s |
-| [microsoft/vscode](https://github.com/microsoft/vscode) | azure | 127 | 0 | 9 | 16 | 11 | D | 1.91 s |
-| [dotnet/runtime](https://github.com/dotnet/runtime) | azure | 211 | 1 | 17 | 31 | 5 | F | 2.78 s |
-| [microsoft/terminal](https://github.com/microsoft/terminal) | azure | 40 | 0 | 5 | 2 | 13 | C | 0.34 s |
-| [forgejo/forgejo](https://codeberg.org/forgejo/forgejo) | forgejo | 21 | 0 | 20 | 41 | 43 | F | 0.13 s |
+| [microsoft/vscode](https://github.com/microsoft/vscode) | azure | 127 | 0 | 9 | 16 | 11 | D | 2.20 s |
+| [dotnet/runtime](https://github.com/dotnet/runtime) | azure | 211 | 1 | 17 | 31 | 5 | F | 2.87 s |
+| [microsoft/terminal](https://github.com/microsoft/terminal) | azure | 40 | 0 | 5 | 2 | 13 | none | 0.32 s |
+| [forgejo/forgejo](https://codeberg.org/forgejo/forgejo) | forgejo | 21 | 0 | 20 | 41 | 43 | F | 0.14 s |
 | [forgejo/runner](https://code.forgejo.org/forgejo/runner) | forgejo | 13 | 0 | 14 | 30 | 20 | F | 0.09 s |
 | [gitea/act_runner](https://gitea.com/gitea/act_runner) | gitea | 6 | 0 | 0 | 6 | 6 | B | 0.04 s |
-| **Total** | | **1041** | **67** | **816** | **1236** | **547** | | **12.4 s** |
+| **Total** | | **1041** | **56** | **665** | **1040** | **547** | | **13.6 s** |
 
 | CI system | Files scanned | Findings |
 |---|--:|--:|
 | azure | 318 | 34 |
 | forgejo | 29 | 165 |
 | gitea | 5 | 12 |
-| github | 662 | 2374 |
+| github | 662 | 2016 |
 | gitlab | 21 | 80 |
 | jenkins | 6 | 1 |
 
@@ -76,10 +76,16 @@ The grade is the weakest file's grade (one exploitable workflow is enough).
 "Files not parseable" are two files that are not valid YAML or Groovy pipelines
 (an unquoted `**/*.trx` glob that Azure's lenient parser accepts, and a Jenkins
 shared-library helper with no pipeline block). Each became a LOW `parse-error`
-note, as designed; no scan crashed.
+note, as designed; no scan crashed. A project with an unread file gets no grade.
 
-**Speed.** 1,041 files in 12.4 s of scan time, including 211 Azure files from
-dotnet/runtime in 2.8 s. The slowest project took under 3 s.
+**Against 0.2.0, on the same commits:** 2,308 findings instead of 2,666, and 56 P0
+instead of 67. Nearly all of the difference is GitHub's new `actions.lock`: three of
+the projects use it, and 0.3.0 no longer calls their locked actions unpinned. One
+grade fell, from A to D, because an advisory for a release action it uses was
+published in the meantime.
+
+**Speed.** 1,041 files in 13.6 s of scan time, including 211 Azure files from
+dotnet/runtime in 2.9 s. The slowest project took under 3 s.
 
 ### What the evaluation changed in Pipeward
 
@@ -113,7 +119,7 @@ that reproduces the real shape with inert content.
 | Artifacts built by `pull_request_target` base code counted as attacker-built | pytorch | Only `pull_request` builds, or a PR checkout before the upload, count |
 | Secrets + OIDC in one job corroborated each other into P0 | grafana, forgejo | Corroboration needs a foothold, not only exposures |
 
-Measured on this corpus: the coverage fixes raised the files scanned from 657
+Measured on this corpus with 0.2.0: the coverage fixes raised the files scanned from 657
 to 1,041, and the precision fixes (including the hunt below) took P0 findings
 from 83 to 67 and attack paths from 15 to 8.
 
@@ -193,9 +199,29 @@ outsider-reachable expression injection (narrow trigger, `issues: write` blast
 radius), handled under the same private-disclosure process above, and pointed at
 a few additional guard shapes worth modeling in future.
 
+### AI agent workflows
+
+The 30 projects have few agents that strangers can start, and the R8 checks report
+nothing there. So they were tried on the workflows that use agents most: 593
+workflow files from nine projects that publish agents or run them, the agent workflows of 16
+more popular repositories, and older versions of four triage workflows.
+
+| | Result |
+|---|---|
+| Cline's triage workflow of December 2025, the one attacked in February 2026 | `agent-prompt-injection` and `agent-open-trigger` at P0, with a CRITICAL path to the job's secrets |
+| Its first version, before every tool was allowed | P1 |
+| Current workflows of the 23 projects | 12 findings, none P0: 8 at P1, 4 at P3 |
+| Mention-only setups (`@claude`) with the action's own access check | silent, as intended |
+
+All 12 were read by hand. Ten are as described: a stranger's issue reaches the
+agent, and a short tool list or a sandbox limits the damage. Two are stricter than
+the truth: a dispatcher script checks the author before it calls them, and
+Pipeward does not follow such a check. The reading also found four gaps in the
+first version of the checks; each is closed and has a test.
+
 ### Attack paths, reviewed by hand
 
-Every reported path is at **MEDIUM confidence or below**. That is deliberate:
+Seven of the 8 paths are at **MEDIUM confidence or below**, one is HIGH. That is deliberate:
 these patterns are structurally dangerous but have a static/runtime gap a tool
 cannot close, so Pipeward surfaces them for a human to confirm rather than
 asserting a vulnerability. Each of the 8 paths was then checked against the
@@ -204,7 +230,7 @@ source by hand:
 | Verdict | Count | What it is | On confirmation |
 |---|--:|---|---|
 | Structurally real, **mitigated on review** | 4 | A `workflow_run` job downloads an artifact built by a fork's `pull_request` workflow while holding secrets or a write token (the artifact-poisoning shape). | In all four, the downloaded artifact is consumed as **validated data** or rendered by code from the **trusted default branch**, not executed. The content is a strict nix-store-path list (node), a GitHub-assigned integer PR number (kafka), a static site deployed to a preview URL but never run (fastapi), or a JSON file rendered by a trusted-branch script (react). Not currently exploitable; the MEDIUM confidence was doing its job. |
-| Deliberate design with mitigations | 3 | A privileged job intentionally checks out PR code (an AI reviewer, an eval bot, a hardened review pipeline) and mitigates by resetting files, guards or a separate directory. | Mitigation present; not statically verifiable, so reported for a human. |
+| Deliberate design with mitigations | 3 | A privileged job intentionally checks out PR code (an AI reviewer, an eval bot, a hardened review pipeline) and mitigates by resetting files, guards or a separate directory. | Mitigation present; not statically verifiable, so reported for a human. The HIGH one is the AI reviewer. |
 | Over-approximation | 1 | A JSON-encoded file list interpolated into a github-script. JSON is a safe JavaScript literal, so this is likely not exploitable. | Reported at MEDIUM confidence. |
 
 The honest headline: on this corpus Pipeward found **no confirmed-exploitable
@@ -212,7 +238,7 @@ attack path** — but every path it raised was a genuinely risky pattern worth a
 human's eyes, and three of the four artifact chains are one refactor away from
 exploitable (e.g. kafka's unquoted `PR_NUMBER=$PR_NUMBER python …` is safe only
 because the artifact holds a GitHub-assigned integer today). This is the
-intended behavior of a MEDIUM-confidence finding: *verify this by hand*.
+intended behavior of such a finding: *verify this by hand*.
 
 ### Responsible disclosure
 

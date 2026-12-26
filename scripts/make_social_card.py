@@ -83,7 +83,7 @@ def main() -> None:
     stats = [
         ("6", "CI systems", BLUE),
         ("1,041", "real files proven", GREEN),
-        ("45", "checks", ORANGE),
+        ("48", "checks", ORANGE),
         ("1", "runtime dependency", GREEN),
     ]
     tile_w, tile_h, gap = 260, 150, 24

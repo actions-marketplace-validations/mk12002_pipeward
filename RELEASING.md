@@ -9,7 +9,7 @@ the repo; steps marked **[repo]** are already wired up here.
 
 ```bash
 pip install -e ".[dev]"
-pytest --cov=pipeward      # 674 tests, coverage >= 90%
+pytest --cov=pipeward      # 777 tests, coverage >= 90%
 ruff check . && ruff format --check .
 mypy src/pipeward
 pipeward scan .                       # dogfood: 100/100

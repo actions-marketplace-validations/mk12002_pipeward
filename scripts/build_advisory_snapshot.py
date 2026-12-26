@@ -4,7 +4,8 @@
     python scripts/build_advisory_snapshot.py --check    # fail if old or tiny
 
 OSV publishes the GitHub Advisory Database as one file per ecosystem, so this
-needs no token and no paging. Records marked ``tags_poisoned`` in the current
+needs no token and no paging. CISA's Known Exploited Vulnerabilities catalog and
+FIRST's EPSS scores add what is known about real attacks. Records marked ``tags_poisoned`` in the current
 snapshot are kept as they are: that detail comes from incident reports, not
 from the database. Run it before every release; the release workflow runs
 ``--check``.
@@ -23,6 +24,10 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "src"))
+
+from pipeward.update import exploitation  # noqa: E402
+
 SNAPSHOT = ROOT / "src" / "pipeward" / "data" / "action_advisories.json"
 OSV_EXPORT = "https://osv-vulnerabilities.storage.googleapis.com/GitHub%20Actions/all.zip"
 MIN_ADVISORIES = 50
@@ -32,6 +37,8 @@ NOTE = (
     "Offline snapshot shipped with Pipeward. Refresh with `pipeward update`. Each entry lists an "
     "action, the versions affected by a published advisory or a known supply-chain compromise, and "
     "the first fixed version. 'last_affected' is the last bad version when no fix exists. "
+    "'exploitation' holds, per CVE, the day CISA added it to the Known Exploited Vulnerabilities "
+    "catalog ('kev') and the EPSS score published by FIRST (first.org/epss). "
     "'tags_poisoned' means the incident rewrote existing git tags and a moving tag cannot be trusted."
 )
 
@@ -99,6 +106,9 @@ def build(raw: bytes, current: dict) -> dict:
         "source": "GitHub Advisory Database via OSV (ecosystem: GitHub Actions) and incident reports",
         "generated": datetime.date.today().isoformat(),
         "note": NOTE,
+        "exploitation": exploitation(
+            {a["cve"] for a in advisories}, current.get("exploitation", {})
+        ),
         "advisories": advisories,
     }
 
@@ -109,6 +119,8 @@ def check(snapshot: dict) -> str:
     if count < MIN_ADVISORIES:
         return f"only {count} advisories (expected at least {MIN_ADVISORIES})"
     age = (datetime.date.today() - datetime.date.fromisoformat(snapshot["generated"])).days
+    if not any("kev" in facts for facts in snapshot.get("exploitation", {}).values()):
+        return "no record of exploited CVEs: the CISA catalog was not read"
     if age > MAX_AGE_DAYS:
         return f"snapshot is {age} days old (limit {MAX_AGE_DAYS})"
     return ""

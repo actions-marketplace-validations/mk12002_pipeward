@@ -77,4 +77,6 @@ priority function, and the score.
    organization-level acceptance, on top of inline suppressions and
    baselines.
 6. **A fresh head-to-head evaluation** against zizmor, CodeQL and poutine on
-   the 0.2.0 dataset.
+   the 30-project dataset.
+7. **AI agents, further:** access checks computed by a dispatcher script, GitHub
+   Agentic Workflows, and agents on GitLab, Jenkins and Azure.

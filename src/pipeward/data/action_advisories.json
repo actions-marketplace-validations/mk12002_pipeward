@@ -2,8 +2,181 @@
   "schema": 1,
   "source": "GitHub Advisory Database via OSV (ecosystem: GitHub Actions) and incident reports",
   "generated": "2026-12-25",
-  "note": "Offline snapshot shipped with Pipeward. Refresh with `pipeward update`. Each entry lists an action, the versions affected by a published advisory or a known supply-chain compromise, and the first fixed version. 'last_affected' is the last bad version when no fix exists. 'tags_poisoned' means the incident rewrote existing git tags and a moving tag cannot be trusted.",
+  "note": "Offline snapshot shipped with Pipeward. Refresh with `pipeward update`. Each entry lists an action, the versions affected by a published advisory or a known supply-chain compromise, and the first fixed version. 'last_affected' is the last bad version when no fix exists. 'exploitation' holds, per CVE, the day CISA added it to the Known Exploited Vulnerabilities catalog ('kev') and the EPSS score published by FIRST (first.org/epss). 'tags_poisoned' means the incident rewrote existing git tags and a moving tag cannot be trusted.",
+  "exploitation": {
+    "CVE-2020-14188": {
+      "epss": 0.029
+    },
+    "CVE-2021-32074": {
+      "epss": 0.019
+    },
+    "CVE-2021-32724": {
+      "epss": 0.023
+    },
+    "CVE-2022-39217": {
+      "epss": 0.006
+    },
+    "CVE-2022-39321": {
+      "epss": 0.021
+    },
+    "CVE-2022-39326": {
+      "epss": 0.017
+    },
+    "CVE-2023-23939": {
+      "epss": 0.004
+    },
+    "CVE-2023-27581": {
+      "epss": 0.016
+    },
+    "CVE-2023-30623": {
+      "epss": 0.037
+    },
+    "CVE-2023-30853": {
+      "epss": 0.003
+    },
+    "CVE-2023-49291": {
+      "epss": 0.016
+    },
+    "CVE-2023-50245": {
+      "epss": 0.014
+    },
+    "CVE-2023-51664": {
+      "epss": 0.034
+    },
+    "CVE-2023-52137": {
+      "epss": 0.026
+    },
+    "CVE-2024-42482": {
+      "epss": 0.008
+    },
+    "CVE-2024-48908": {
+      "epss": 0.004
+    },
+    "CVE-2024-52587": {
+      "epss": 0.028
+    },
+    "CVE-2025-24362": {
+      "epss": 0.012
+    },
+    "CVE-2025-30066": {
+      "kev": "2025-03-18",
+      "epss": 0.776
+    },
+    "CVE-2025-30154": {
+      "kev": "2025-03-24",
+      "epss": 0.024
+    },
+    "CVE-2025-31479": {
+      "epss": 0.006
+    },
+    "CVE-2025-32955": {
+      "epss": 0.002
+    },
+    "CVE-2025-47271": {
+      "epss": 0.004
+    },
+    "CVE-2025-47775": {
+      "epss": 0.005
+    },
+    "CVE-2025-54416": {
+      "epss": 0.01
+    },
+    "CVE-2025-58178": {
+      "epss": 0.011
+    },
+    "CVE-2025-59844": {
+      "epss": 0.015
+    },
+    "CVE-2026-123368": {
+      "epss": 0.006
+    },
+    "CVE-2026-123369": {
+      "epss": 0.004
+    },
+    "CVE-2026-123371": {
+      "epss": 0.005
+    },
+    "CVE-2026-123372": {
+      "epss": 0.005
+    },
+    "CVE-2026-123373": {
+      "epss": 0.005
+    },
+    "CVE-2026-123796": {
+      "epss": 0.005
+    },
+    "CVE-2026-125125": {
+      "epss": 0.004
+    },
+    "CVE-2026-12537": {
+      "epss": 0.032
+    },
+    "CVE-2026-25598": {
+      "epss": 0.003
+    },
+    "CVE-2026-25761": {
+      "epss": 0.015
+    },
+    "CVE-2026-26189": {
+      "epss": 0.032
+    },
+    "CVE-2026-31900": {
+      "epss": 0.005
+    },
+    "CVE-2026-31976": {
+      "epss": 0.006
+    },
+    "CVE-2026-32946": {
+      "epss": 0.003
+    },
+    "CVE-2026-32947": {
+      "epss": 0.004
+    },
+    "CVE-2026-33634": {
+      "kev": "2026-03-26",
+      "epss": 0.615
+    },
+    "CVE-2026-34243": {
+      "epss": 0.024
+    },
+    "CVE-2026-46420": {
+      "epss": 0.015
+    },
+    "CVE-2026-47751": {
+      "epss": 0.006
+    },
+    "CVE-2026-55158": {
+      "epss": 0.004
+    },
+    "CVE-2026-58502": {
+      "epss": 0.004
+    }
+  },
   "advisories": [
+    {
+      "action": "actions-cool/issues-helper",
+      "id": "the May 2026 tag hijack",
+      "cve": "",
+      "severity": "critical",
+      "introduced": "0",
+      "fixed": "",
+      "last_affected": "",
+      "tags_poisoned": true,
+      "summary": "Supply-chain compromise: every release tag was re-pointed to a malicious commit that steals CI secrets, and the tags were still malicious when the repository came back online in September 2026.",
+      "url": "https://www.stepsecurity.io/blog/actions-cool-issues-helper-github-action-compromised-all-tags-point-to-imposter-commit-that-exfiltrates-ci-cd-credentials"
+    },
+    {
+      "action": "actions-cool/maintain-one-comment",
+      "id": "the May 2026 tag hijack",
+      "cve": "",
+      "severity": "critical",
+      "introduced": "0",
+      "fixed": "",
+      "last_affected": "",
+      "tags_poisoned": true,
+      "summary": "Supply-chain compromise: every release tag was re-pointed to a malicious commit that steals CI secrets, and the tags were still malicious when the repository came back online in September 2026.",
+      "url": "https://www.stepsecurity.io/blog/actions-cool-issues-helper-github-action-compromised-all-tags-point-to-imposter-commit-that-exfiltrates-ci-cd-credentials"
+    },
     {
       "action": "actions/download-artifact",
       "id": "GHSA-cxww-7g56-2vh6",

@@ -130,3 +130,10 @@ runs:
     kinds = by_kind(scan(write_tree(tmp_path, files)))
     assert "unpinned-third-party" not in kinds
     assert kinds["indirect-injection"][0].file_path == ".github/actions/Greet/action.yml"
+
+
+def test_a_malicious_commit_in_the_lockfile_is_reported(tmp_path):
+    bad = "0e58ed8671d6b60d0890c21b07f8835ace038e67"
+    files = {CI: WORKFLOW, LOCKFILE: LOCK.replace(SHA, bad)}
+    hits = by_kind(scan(write_tree(tmp_path, files)))["known-vulnerable-action"]
+    assert hits and all("locked to " + bad in f.message for f in hits)

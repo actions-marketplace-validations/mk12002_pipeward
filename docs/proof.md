@@ -124,6 +124,7 @@ update` refreshes it from the GitHub Advisory Database.
 | Evidence | Where |
 |---|---|
 | A known-vulnerable pin is flagged; a fixed version is not | `tests/test_advisories.py` |
+| A pin to an attacker's commit is P0, with any comment or none | `tests/test_advisories.py::test_a_pin_to_the_malicious_commit_is_critical_whatever_the_comment_says` |
 | The packaged list is complete, and `v4` is not flagged when a later 4.x is fixed | `tests/test_advisories.py::test_packaged_snapshot_verdicts` |
 | A user-supplied `--advisory-db` overrides the packaged snapshot | `tests/test_advisories.py::test_custom_advisory_db_path_overrides_packaged` |
 | `update` distils and writes a snapshot that loads (offline, mocked fetch) | `tests/test_advisories.py::test_update_writes_a_snapshot_that_loads` |
@@ -135,7 +136,7 @@ six CI systems it supports, quickly and without crashing.
 
 **Measured:** 30 projects (pytorch, next.js, react, grafana, terraform, node,
 cpython, home-assistant, vscode, dotnet/runtime, kafka, gitlab-runner, mesa,
-forgejo and others). That is **1,041 pipeline files in 12.4 seconds**, with
+forgejo and others). That is **1,041 pipeline files in 13.6 seconds**, with
 **zero crashes**. Each project is pinned to an exact commit.
 
 The run found 15 parser and precision problems in Pipeward itself. All 15 are
@@ -217,6 +218,6 @@ Pipeward's own supply chain:
 pip install -e ".[screenshots]"             # Pillow + markdown for the capture scripts
 python scripts/make_screenshots.py          # needs Chrome; rebuilds every screenshot
 python scripts/make_social_card.py          # the GitHub social-preview card
-python -m pytest                            # the full test suite (674 tests)
+python -m pytest                            # the full test suite (777 tests)
 python scripts/realworld_eval.py --workdir /tmp/corpus   # the real-world corpus
 ```

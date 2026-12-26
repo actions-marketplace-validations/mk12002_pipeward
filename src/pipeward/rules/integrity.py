@@ -38,10 +38,13 @@ RULES = [
     )
 ]
 
+# Both stop at the next curl or wget, which is then tried itself. Without that, a line of
+# many of them would be searched to its end once for each (quadratic time).
+_SAME_DOWNLOAD = r"(?!\b(?:curl|wget)\b)"
 PIPE_TO_SHELL_RE = re.compile(
-    r"\b(?:curl|wget)\b[^|\n;&]*\|\s*(?:sudo\s+)?(?:env\s+\S+\s+)?(?:bash|sh|zsh|python3?|perl|ruby|node)\b"
+    rf"\b(?:curl|wget)\b(?:{_SAME_DOWNLOAD}[^|\n;&])*\|\s*(?:sudo\s+)?(?:env\s+\S+\s+)?(?:bash|sh|zsh|python3?|perl|ruby|node)\b"
 )
-DOWNLOAD_RE = re.compile(r"\b(?:curl|wget)\b[^\n]*?(https?://[^\s'\"]+)")
+DOWNLOAD_RE = re.compile(rf"\b(?:curl|wget)\b(?:{_SAME_DOWNLOAD}[^\n])*?(https?://[^\s'\"]+)")
 CHECKSUM_RE = re.compile(r"sha(?:1|256|512)sum|shasum|gpg\s+--verify|cosign|minisign|--checksum")
 
 

@@ -35,6 +35,7 @@ complementary tools.
 | Platforms | GitHub, GitLab, Jenkins, Azure Pipelines, Forgejo/Gitea | GitHub | GitHub | GitHub, GitLab, Azure, Tekton | GitHub |
 | Context-aware ranking | **trigger escalation + guards + `needs:` propagation** | persona levels | query severity | severity | n/a |
 | Injection taint | direct + **indirect** (env, `$GITHUB_ENV`/`OUTPUT`, step/job outputs, tainted action outputs) | direct, some indirect | full data-flow (deepest) | direct | partial |
+| AI agents in workflows | **prompt, open trigger and output, with attack paths** | not in its audit list (December 2026) | no built-in query found | not checked | no |
 | Cross-file analysis | local reusable workflows + composite actions, `workflow_run` artifact chains | limited | yes, including called actions | limited | no |
 | Attack paths (entry → capability) | **yes, in every format incl. SARIF `codeFlows`** | no | path explanations per alert | no | no |
 | Score and grade | 0–100 per file, weakest-link repo score, A–F | no | no | no | no |
@@ -63,7 +64,16 @@ complementary tools.
    still ranks unprotected paths fully (`issue_comment`, `gh pr checkout`,
    `refs/pull/*` fetches), and points to the December 2026
    `pull_request_target` event-policy requirement.
-5. **Adoption tooling in one package:** config file, per-check disable,
+5. **AI agents as a data flow.** Pipeward follows a stranger's text into an
+   agent and the agent's answer out into later steps, and reads the settings of
+   the common agent actions to judge who can start it and what it may do. A
+   [2026 study](https://arxiv.org/abs/2605.07135) confirmed 496 exploitable
+   cases of this kind in 13,392 workflows; the four existing scanners it tried
+   each covered at most 78, and none covered the cases where a later step trusts
+   the agent's output. The study's own tool, TaintAWI, and smaller tools
+   such as `ci-agent-audit` work on the same problem; Pipeward was not part of
+   that study and has not been run on its dataset.
+6. **Adoption tooling in one package:** config file, per-check disable,
    suppressions that are never silent, line-independent baselines, verified
    autofix, `fix --check`, per-file scores and grades, a self-contained HTML
    report.
@@ -99,6 +109,7 @@ they fit Pipeward's offline-first design.
 | `cache-poisoning` | zizmor *cache-poisoning*; Adnan Khan's cache-poisoning research |
 | `unsound-condition`, `unsound-contains`, `spoofable-bot-check` | zizmor *unsound-condition*, *unsound-contains*, *bot-conditions* |
 | `oidc-untrusted` | CodeQL and zizmor OIDC guidance |
+| `agent-prompt-injection`, `agent-open-trigger`, `agent-output-injection` | [Wang et al. 2026](https://arxiv.org/abs/2605.07135) (the prompt-to-agent and prompt-to-script patterns); [Adnan Khan's Cline research](https://adnanthekhan.com/posts/clinejection/) |
 | `indirect-injection` (outputs and env taint) | ARGUS; CodeQL Actions data flow |
 | `include-remote`, `unpinned-library`, `unpinned-repository-resource` | GitLab, Jenkins and Azure hardening guides |
 | Baselines, SARIF `partialFingerprints` | standard practice in Semgrep, CodeQL and others |

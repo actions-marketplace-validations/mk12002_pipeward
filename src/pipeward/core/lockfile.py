@@ -38,8 +38,8 @@ def _key(name: str, ref: str) -> str:
     return "/".join(name.split("/")[:2]).lower() + "@" + ref
 
 
-def parse(text: str) -> dict[str, frozenset[str]]:
-    """Map each workflow path to the action references pinned for it."""
+def parse(text: str) -> dict[str, dict[str, str]]:
+    """Map each workflow path to its pinned action references and their commits."""
     try:
         data = load_yaml(text, LOCKFILE)
     except ParseError as exc:
@@ -53,23 +53,23 @@ def parse(text: str) -> dict[str, frozenset[str]]:
     if not isinstance(workflows, dict) or not isinstance(dependencies, dict):
         raise LockfileError("the workflows or dependencies section is missing")
 
-    pinned = set()
+    pinned: dict[str, str] = {}
     for key, entry in dependencies.items():
         name, _, ref = str(key).partition("@")
         commit = entry.get("commit") if isinstance(entry, dict) else None
         if ref and isinstance(commit, str) and _COMMIT_RE.fullmatch(commit):
-            pinned.add(_key(name, ref))
+            pinned[_key(name, ref)] = commit.partition("-")[2]
     result = {}
     for path, keys in workflows.items():
         wanted = set()
         for key in keys if isinstance(keys, list) else []:
             name, _, ref = str(key).partition("@")
             wanted.add(_key(name, ref))
-        result[str(path)] = frozenset(wanted & pinned)
+        result[str(path)] = {key: pinned[key] for key in wanted & pinned.keys()}
     return result
 
 
-def apply(pipeline: Pipeline, locked: frozenset[str]) -> int:
+def apply(pipeline: Pipeline, locked: dict[str, str]) -> int:
     """Mark the workflow's locked actions; return how many there are."""
     count = 0
     for job in pipeline.jobs:
@@ -77,7 +77,9 @@ def apply(pipeline: Pipeline, locked: frozenset[str]) -> int:
             uses = step.uses
             if uses is None or not uses.version or "/.github/workflows/" in uses.name:
                 continue
-            if _key(uses.name, uses.version) in locked:
+            commit = locked.get(_key(uses.name, uses.version))
+            if commit:
                 uses.locked = True
+                uses.locked_commit = commit
                 count += 1
     return count

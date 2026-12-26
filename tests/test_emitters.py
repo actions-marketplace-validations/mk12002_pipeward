@@ -52,6 +52,7 @@ def test_sarif_valid_and_deterministic():
         "R5",
         "R6",
         "R7",
+        "R8",
         "AP",
     }
     assert run["results"], "expected results for the vulnerable fixture"

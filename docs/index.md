@@ -41,11 +41,12 @@ See [Installation](installation.md), [Integrations](integrations.md), the [CLI R
 | R5 | Secret exposure: echoed, argv, untrusted-reachable, the whole secrets context, unredacted JSON secrets, debug logging, hardcoded |
 | R6 | Step integrity: `curl \| bash`, unverified downloads, cache poisoning of release jobs, insecure commands |
 | R7 | Unsound conditions: always-true `if:`, spoofable bot checks, substring `contains()` |
+| R8 | AI agents: a stranger's text reaching the agent, agents anyone can start, output that a later step runs or trusts |
 
-45 checks in total. See [Detection Rules](architecture/detection-rules.md) and [Attack paths](architecture/attack-paths.md).
+48 checks in total. See [Detection Rules](architecture/detection-rules.md) and [Attack paths](architecture/attack-paths.md).
 
 ## Proven on real pipelines
 
-Version 0.2.0 was run against **1,041 pipeline files from 30 well-known projects on all six CI systems**, pinned to exact commits: pytorch, react, next.js, grafana, node, vscode, dotnet/runtime, gitlab-runner, GNOME, mesa, Forgejo and more. It took 12 s in total with zero crashes, and every attack path it reported was reviewed by hand. The run found 15 problems in Pipeward itself (coverage gaps and false positives), all fixed with regression tests. See [Real-world Evaluation](benchmarks/evaluation.md), [Comparison](benchmarks/comparison.md) and the [proof page](proof.md).
+Version 0.3.0 was run against **1,041 pipeline files from 30 well-known projects on all six CI systems**, pinned to exact commits: pytorch, react, next.js, grafana, node, vscode, dotnet/runtime, gitlab-runner, GNOME, mesa, Forgejo and more. It took 14 s in total with zero crashes, and every attack path it reported was reviewed by hand. The run found 15 problems in Pipeward itself (coverage gaps and false positives), all fixed with regression tests. See [Real-world Evaluation](benchmarks/evaluation.md), [Comparison](benchmarks/comparison.md) and the [proof page](proof.md).
 
 Created and maintained by [Mohit Kumar](https://github.com/mk12002) (ORCID [0009-0001-6632-4193](https://orcid.org/0009-0001-6632-4193)).
