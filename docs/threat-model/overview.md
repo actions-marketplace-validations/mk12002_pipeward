@@ -164,7 +164,16 @@ comments, so they could `disable:` a check or baseline their own finding.
 steps through `env:` and quoted variables, never `${{ }}` in `run:`. All
 actions it uses are SHA-pinned. It needs `contents: read`, plus
 `security-events: write` only when SARIF upload is enabled. The Markdown
-report it appends to the job summary is escaped as described above.
+report it appends to the job summary is escaped as described above. Python
+runs isolated (`-I`), so a `pip.py` or `json.py` in the checkout is not
+imported. The Action stops at any exit code above 1, so it never shows a
+report that came with the project.
+
+## Files Pipeward writes
+
+A project can contain a link at the path of a report or baseline, or a link in
+place of the output folder. Writing through it would overwrite a file outside
+the project. Pipeward refuses such a link and exits with code 2.
 
 ## Pipeward's own supply chain
 

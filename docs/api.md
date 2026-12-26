@@ -83,7 +83,8 @@ print(result.diff())
   and independent of line numbers).
 - `AttackPath`: `id`, `title`, `severity`, `confidence`, `entry`, `hops`
   (`PathHop(label, description, file_path, line)`), `impact`,
-  `finding_fingerprints`.
+  `finding_fingerprints`, `job`, `environment`, and `cloud_identities`: the AWS, Google or Azure
+  identities that a login step of the job names in plain text.
 - `pipeward.rules.catalog`: `CHECKS`, `BY_KIND[kind]` → `CheckInfo` (rule,
   title, platforms, OWASP, CWE, explanation, autofix).
 - Enums: `Severity`, `Confidence`, `Priority`, all `IntEnum`. Note that

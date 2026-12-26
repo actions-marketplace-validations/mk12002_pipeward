@@ -5,20 +5,20 @@ a laptop-class machine; your throughput will vary but the shape holds.
 
 ## Speed
 
-Measured with Pipeward 0.2.0, which adds cross-file linking, taint
-propagation and attack-path construction to every scan.
+The corpus was measured with Pipeward 0.3.0, the other rows with 0.2.0. Every scan includes
+cross-file linking, taint propagation and attack paths.
 
 | Workload | Files | Findings | Time | Throughput |
 |---|---|---|---|---|
 | Bundled GitHub fixtures | 2 | 13 | **~6 ms** | — |
 | Cross-file `chain` fixture (linking + attack paths) | 5 | 7 | **~17 ms** | — |
-| Real-world corpus (30 projects, 6 CI systems, 0.2.0) | 1,041 | 2,666 | **~12.4 s** | ~85 files/s* |
+| Real-world corpus (30 projects, 6 CI systems, 0.3.0) | 1,041 | 2,308 | **~13.6 s** | ~77 files/s* |
 | Synthetic vulnerable workflows | 500 | 1,500 | **~1.1 s** | **~450 files/s** |
 | Synthetic vulnerable workflows | 2,000 | 6,000 | **~4.5 s** | **~440 files/s** |
 
 \* Real workflows are far larger than the synthetic ones. home-assistant's
 generated agentic workflows run to 2,000+ lines each, and dotnet/runtime's 211
-Azure templates take 2.8 s, the slowest project in the corpus. Throughput stays linear in the number of files
+Azure templates take 2.9 s, the slowest project in the corpus. Throughput stays linear in the number of files
 (the 500- and 2,000-file runs match), so linking does not add superlinear
 cost.
 
@@ -51,14 +51,14 @@ with tempfile.TemporaryDirectory() as d:
 ## Robustness
 
 Across the real-world sets (66 files from 10 projects for 0.1.0, and 1,041
-files from 30 projects on six CI systems for 0.2.0, see
+files from 30 projects on six CI systems for 0.3.0, see
 [Real-world evaluation](evaluation.md)):
 
 - **Zero crashes.** Matrix jobs, reusable workflows, composite actions, YAML
   anchors, multi-document YAML, 2,000-line generated workflows, Azure
   templates and Jenkins global libraries were all handled.
 - **Malformed or non-pipeline files** became LOW `parse-error` findings
-  (warn and continue): 2 of 1,041 in the 0.2.0 corpus.
+  (warn and continue): 2 of 1,041 in the 0.3.0 run.
 - **Hostile input stays linear.** One 800 KB line repeating an expression
   20,000 times scans in about 4 s (it was quadratic, minutes, before 0.2.0).
   Evidence is capped at 300 characters and identical findings collapse

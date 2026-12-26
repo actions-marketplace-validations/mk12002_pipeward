@@ -210,7 +210,8 @@ CHECKS: tuple[CheckInfo, ...] = (
         "CICD-SEC-3",
         "CWE-1104",
         "The pinned version of this action matches a GitHub security advisory or "
-        "a known supply-chain compromise in Pipeward's offline snapshot. Unlike "
+        "a known supply-chain compromise in Pipeward's offline snapshot, or it is a "
+        "commit that attackers planted. Unlike "
         "every other check, this one depends on data that is refreshed with "
         "`pipeward update`, so it tracks the threat landscape over time.",
     ),
@@ -462,6 +463,39 @@ CHECKS: tuple[CheckInfo, ...] = (
         "CWE-697",
         "A substring test: any substring of the literal passes.",
     ),
+    # R8
+    _C(
+        "agent-prompt-injection",
+        "R8",
+        "Outsider text reaches an AI agent",
+        "GitHub, Forgejo, Gitea",
+        "CICD-SEC-4",
+        "CWE-1427",
+        "Issue, comment or pull request text gets into Claude Code, Gemini CLI, Codex or another "
+        "agent that has tools: through the prompt, the environment, or because the agent is told "
+        "to read the thread. Hidden instructions in that text can redirect the agent. Agents that "
+        "refuse users without write access are not reported for reading their thread.",
+    ),
+    _C(
+        "agent-open-trigger",
+        "R8",
+        "Anyone can start a powerful AI agent",
+        "GitHub, Forgejo, Gitea",
+        "CICD-SEC-1",
+        "CWE-862",
+        "An event outsiders cause starts an agent that may run any shell command, with the "
+        "repository's secrets and token, and nothing checks who caused it.",
+    ),
+    _C(
+        "agent-output-injection",
+        "R8",
+        "A later step runs or trusts an AI agent's output",
+        "GitHub, Forgejo, Gitea",
+        "CICD-SEC-4",
+        "CWE-1426",
+        "Text an agent wrote after reading outsider text is expanded into a script, passed to a "
+        "command that changes the repository, or decides whether something is merged or released.",
+    ),
 )
 
 BY_KIND: dict[str, CheckInfo] = {c.kind: c for c in CHECKS}
@@ -523,6 +557,9 @@ FIXES: dict[str, str] = {
     "variable-injection": 'Quote MR-author variables ("$CI_MERGE_REQUEST_TITLE") and never eval them.',
     "groovy-interpolation": "Use single-quoted sh strings and let the shell expand the variable (sh 'echo \"$CHANGE_TITLE\"').",
     "macro-injection": "Map the variable into env: and reference it as a quoted shell variable instead of $(Build.*) macro syntax.",
+    "agent-prompt-injection": "Do not let strangers start the agent, or give it read-only permissions, no shell and no secrets beyond the model key.",
+    "agent-open-trigger": "Start the agent only for people with write access, and list the exact commands it needs.",
+    "agent-output-injection": "Compare the agent's answer with a fixed list before using it; never run it or let it approve, merge or release.",
     "known-vulnerable-action": "Upgrade to the fixed version from the advisory and pin it to a known-good commit SHA; run `pipeward update` to refresh the advisory data.",
     "unpinned-third-party": "Pin the action to a full 40-character commit SHA with a version comment.",
     "unpinned-first-party": "Pin the action to a full commit SHA (Dependabot or Renovate keeps SHA pins current).",

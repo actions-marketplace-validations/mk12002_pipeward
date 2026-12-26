@@ -13,6 +13,7 @@ import fnmatch
 import re
 from dataclasses import dataclass, field
 
+from pipeward.core.agents import NAMES_THREAD_RE, READS_THREAD_RE, Agent, agent_of, agent_text
 from pipeward.core.models import Job, Pipeline, Step
 
 # --- GitHub Actions -----------------------------------------------------------
@@ -37,6 +38,9 @@ GITHUB_UNTRUSTED_SOURCES: tuple[str, ...] = (
     "github.event.workflow_run.pull_requests",
     "github.event.workflow_run.display_title",
     "github.event.pages.",
+    "github.event.issue.labels",
+    "github.event.pull_request.labels",
+    "github.event.label.name",
     "github.head_ref",
 )
 
@@ -53,7 +57,9 @@ GITHUB_TRUSTED_SOURCES: tuple[str, ...] = (
     "github.workspace",
 )
 
-GITHUB_EXPR_RE = re.compile(r"\$\{\{(.*?)\}\}", re.DOTALL)
+# An opening that is followed by another one is skipped at once. With a plain `.*?`, each of
+# many openings without an end would be searched to the end of the text (quadratic time).
+GITHUB_EXPR_RE = re.compile(r"\$\{\{((?:(?!\$\{\{).)*?)\}\}", re.DOTALL)
 
 # --- GitLab CI ----------------------------------------------------------------
 # Variables whose value is controlled by the author of a merge request / commit.
@@ -256,6 +262,8 @@ def is_github_untrusted(expr: str) -> bool:
 _GLOB_CHARS = frozenset("*?[]!+")
 # Payloads that exist only on a `push` event (which requires write access).
 _PUSH_PAYLOAD_RE = re.compile(r"github\.event\.(?:head_commit|commits)\b")
+# Label names: free text, but only someone with triage access can set them.
+_LABEL_RE = re.compile(r"github\.event\.(?:label\.|(?:issue|pull_request)\.labels)")
 
 
 def _workflow_run_head_branch_pinned(pipeline: Pipeline) -> bool:
@@ -279,14 +287,15 @@ def source_outsider_reachable(pipeline: Pipeline, job: Job, source: str) -> bool
     """Whether a (syntactically untrusted) source can actually be controlled by
     an *outside* attacker, given the events that reach ``job`` and the
     ``workflow_run`` filters. This governs reachability only; the source stays
-    untrusted. Covers three payload subtleties that otherwise over-report:
+    untrusted. Covers four payload subtleties that otherwise over-report:
 
     - ``github.event.head_commit.*`` / ``github.event.commits`` exist only on a
       ``push`` event, which an outsider cannot trigger (push needs write access);
     - ``github.event.workflow_run.pull_requests`` is empty for fork pull requests
       (populated only for same-repo PRs, i.e. write access);
     - ``github.event.workflow_run.head_branch`` is pinned to a constant when the
-      ``workflow_run`` trigger has an exact ``branches:`` filter.
+      ``workflow_run`` trigger has an exact ``branches:`` filter;
+    - label names are free text, but creating or applying a label needs triage access.
     """
     s = source.strip().lower().rstrip(".")
     if _PUSH_PAYLOAD_RE.match(s):
@@ -297,6 +306,8 @@ def source_outsider_reachable(pipeline: Pipeline, job: Job, source: str) -> bool
         if "push" not in (untrusted & reaching):
             return False
     if s.startswith("github.event.workflow_run.pull_requests"):
+        return False
+    if _LABEL_RE.match(s):
         return False
     if s == "github.event.workflow_run.head_branch" and _workflow_run_head_branch_pinned(pipeline):
         return False
@@ -531,6 +542,66 @@ class CallTaint:
 
 
 @dataclass
+class AgentPrompt:
+    """An AI agent that takes in text an outsider controls."""
+
+    job: Job
+    step: Step
+    agent: Agent
+    chain: list[str]
+    how: str  # "prompt" | "env" | "file" | "reads" | "thread"
+
+
+@dataclass
+class AgentUse:
+    """A later step that acts on what an agent wrote, without interpolating it."""
+
+    job: Job
+    step: Step
+    chain: list[str]
+    line: int
+    snippet: str
+    how: str  # "code" | "command" | "decision"
+
+
+@dataclass
+class Propagation:
+    hits: list[IndirectHit] = field(default_factory=list)
+    calls: list[CallTaint] = field(default_factory=list)
+    prompts: list[AgentPrompt] = field(default_factory=list)
+    uses: list[AgentUse] = field(default_factory=list)
+
+
+AGENT_MARK = "AI agent "
+
+
+def through_agent(chain: list[str]) -> bool:
+    """Did this data pass through an agent on its way?"""
+    return any(part.startswith(AGENT_MARK) for part in chain)
+
+
+# A command that acts on the repository, a release or the network. Posting the
+# text as a comment or a summary is what agents are for, so that is left out.
+_ACTS_RE = re.compile(
+    r"\bgh\s+(?:pr\s+(?:merge|review|edit|close|create|checkout)|issue\s+(?:edit|close|create|transfer)"
+    r"|release\b|workflow\s+run|api\b|label\b)"
+    r"|\bgit\s+(?:push|commit|checkout|switch|apply|am|tag|merge)\b|\b(?:npm|pnpm|yarn)\s+publish\b"
+    r"|\b(?:curl|wget|kubectl|terraform|docker|aws|gcloud|az)\s"
+)
+_RUNS_TEXT_RE = re.compile(
+    r"\beval\s|\b(?:ba|z)?sh\s+-c\b|\bpython3?\s+-c\b|\bnode\s+-e\b|\bsource\s"
+)
+_SERIOUS_STEP_RE = re.compile(
+    r"\bgh\s+pr\s+(?:merge|review\b.*--approve)|\bgh\s+(?:release|workflow)\b|\bgit\s+push\b"
+    r"|\bpublish\b|\bdeploy\b|\b(?:auto-?merge|automerge|auto-?approve)\b",
+    re.IGNORECASE,
+)
+_ASSIGN_CMD_RE = re.compile(
+    r"^\s*(?:export\s+|local\s+)?([A-Za-z_][A-Za-z0-9_]*)=[\"']?\$\(", re.MULTILINE
+)
+
+
+@dataclass
 class _Ctx:
     env: dict[str, list[str]] = field(default_factory=dict)
     step_out: dict[tuple[str, str], list[str]] = field(default_factory=dict)
@@ -600,7 +671,146 @@ def _topo_jobs(pipeline: Pipeline) -> list[Job]:
     return order
 
 
+_THREAD_EVENTS = frozenset(
+    {
+        "issues",
+        "issue_comment",
+        "discussion",
+        "discussion_comment",
+        "pull_request",
+        "pull_request_target",
+        "pull_request_review",
+        "pull_request_review_comment",
+    }
+)
+
+
+# Saving the thread to a file: `gh issue view ... > issue.json`, `jq ... "$GITHUB_EVENT_PATH" > x`.
+_SAVES_THREAD_RE = re.compile(
+    r"\bgh\s+(?:issue|pr)\s+(?:view|diff|list)\b|\bgh\s+api\b[^\n]*\b(?:issues|pulls|comments)\b"
+    r"|\bGITHUB_EVENT_PATH\b"
+)
+_REDIRECT_RE = re.compile(r"(?<![0-9&>])>>?\s*[\"']?(\$\{?\w+\}?|[\w./-]+)")
+
+
+def _thread_files(step: Step) -> dict[str, list[str]]:
+    """Files in which this script saves an issue, a pull request or its comments."""
+    script = re.sub(r"\\\r?\n\s*", " ", step.run or "")
+    if not _SAVES_THREAD_RE.search(script):
+        return {}
+    names = dict(re.findall(r"^\s*(\w+)=[\"']?([\w./-]+)[\"']?\s*$", script, re.MULTILINE))
+    files: dict[str, list[str]] = {}
+    for m in _SAVES_THREAD_RE.finditer(script):
+        # The redirect belongs to the same command, which may run over several lines of jq.
+        rest = script[m.end() : m.end() + 1500]
+        target = _REDIRECT_RE.search(rest)
+        if not target:
+            continue
+        name = target.group(1)
+        if name.startswith("$"):
+            name = names.get(name.strip("${}"), "")
+        name = name.rsplit("/", 1)[-1]
+        if name and name != "null":
+            what = m.group(0).split("$")[-1]
+            files[name] = [f"the issue or pull request, saved with '{what}' to {name}"]
+    return files
+
+
+def _agent_intake(
+    pipeline: Pipeline,
+    job: Job,
+    step: Step,
+    agent: Agent,
+    ctx: _Ctx,
+    shell_vars: dict[str, list[str]],
+    files: dict[str, list[str]],
+) -> tuple[list[str], str] | None:
+    """How outsider text gets into this agent: (chain, how), or None."""
+    prompt = "\n".join(str(step.with_.get(name) or "") for name in agent.prompts)
+    text = step.run or "" if agent.cli else prompt
+    for m in GITHUB_EXPR_RE.finditer(text):
+        chain = _expr_chain(m.group(1), ctx)
+        if chain and source_outsider_reachable(pipeline, job, chain[0]):
+            return chain, "prompt"
+    for name, chain in shell_vars.items():
+        # A script expands $NAME itself; an agent action's prompt can name the variable.
+        used = rf"\$\{{?{re.escape(name)}\b" if agent.cli else rf"\b{re.escape(name)}\b"
+        if re.search(used, text) and source_outsider_reachable(pipeline, job, chain[0]):
+            return [*chain, f"${name}"], "prompt" if agent.cli else "env"
+    if not agent.has_tools:
+        return None
+    events = job.events if job.events is not None else pipeline.trigger_events()
+    outsider = {t.event for t in pipeline.triggers if t.untrusted_input}
+    if not (set(events) & outsider & _THREAD_EVENTS):
+        return None
+    for name, chain in files.items():
+        if re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", agent_text(step)):
+            return chain, "file"
+    reads = READS_THREAD_RE.search(agent_text(step))
+    if reads:
+        return [f"the issue or pull request, read with '{reads.group(0).strip()}'"], "reads"
+    named = NAMES_THREAD_RE.search(text)
+    if named:
+        return [f"the issue or pull request that '{named.group(0)}' points to"], "reads"
+    if agent.reads_thread and agent.opened:
+        return ["the issue or pull request and its comments"], "thread"
+    return None
+
+
+def _taint_agent_outputs(
+    step: Step, agent: Agent, chain: list[str], ctx: _Ctx, shell_vars: dict[str, list[str]]
+) -> None:
+    """Whoever steers the agent steers what it writes."""
+    chain = [*chain, f"{AGENT_MARK}'{agent.name}'"]
+    if not agent.cli:
+        if step.id:
+            for name in agent.outputs:
+                ctx.step_out[(step.id, name)] = chain
+        return
+    for m in _ASSIGN_CMD_RE.finditer(step.run or ""):
+        shell_vars[m.group(1)] = chain
+    if step.id and "GITHUB_OUTPUT" in (step.run or ""):
+        for m in re.finditer(
+            r"(?:echo|printf)\s+(?:-\w+\s+)?[\"']?([A-Za-z_][\w-]*)(<<|=)([^\n]*)", step.run or ""
+        ):
+            if m.group(2) == "<<" or "$" in m.group(3):
+                ctx.step_out.setdefault((step.id, m.group(1)), chain)
+
+
+def _agent_uses(
+    job: Job, step: Step, ctx: _Ctx, shell_vars: dict[str, list[str]], job_chain: list[str] | None
+) -> list[AgentUse]:
+    """Later steps that act on an agent's words: as code, in a command, or as a decision."""
+    found: list[AgentUse] = []
+    tainted = {n: c for n, c in shell_vars.items() if through_agent(c)}
+    for name, chain in tainted.items():
+        ref = re.compile(rf"\$\{{?{re.escape(name)}\b")
+        for line_no, text in step.run_lines():
+            if not ref.search(text):
+                continue
+            how = "code" if _RUNS_TEXT_RE.search(text) else ""
+            how = how or ("command" if _ACTS_RE.search(text) else "")
+            if how:
+                found.append(AgentUse(job, step, [*chain, f"${name}"], line_no, text.strip(), how))
+                break
+    serious = " ".join([step.run or "", step.uses.name if step.uses else "", step.name])
+    if _SERIOUS_STEP_RE.search(serious) and not found:
+        own = _expr_chain(step.condition or "", ctx, direct=False)
+        decided = own if own and through_agent(own) else job_chain
+        if decided:
+            line = step.condition_line or step.line
+            condition = step.condition or job.condition or ""
+            found.append(AgentUse(job, step, decided, line, f"if: {condition}".strip(), "decision"))
+    return found
+
+
 def github_propagation(pipeline: Pipeline) -> tuple[list[IndirectHit], list[CallTaint]]:
+    """The shell sinks and calls of :func:`propagate`."""
+    result = propagate(pipeline)
+    return result.hits, result.calls
+
+
+def propagate(pipeline: Pipeline) -> Propagation:
     """Follow untrusted data through intermediate values to shell sinks.
 
     Tracks, in step order within each job and in `needs` order across jobs:
@@ -610,9 +820,10 @@ def github_propagation(pipeline: Pipeline) -> tuple[list[IndirectHit], list[Call
     scanned tree feeds with untrusted data. A sink is a `${{ }}` reference to
     such a value inside a run script or github-script body. Direct untrusted
     references are left to the direct-sink rules and not double-reported.
+    An AI agent that takes in untrusted text passes it on in its outputs.
     """
-    hits: list[IndirectHit] = []
-    calls: list[CallTaint] = []
+    result = Propagation()
+    hits, calls = result.hits, result.calls
     job_outputs: dict[tuple[str, str], list[str]] = {}
     callee_inputs = {
         name: [origin, f"caller input '{name}'"] for name, origin in pipeline.tainted_inputs.items()
@@ -631,13 +842,27 @@ def github_propagation(pipeline: Pipeline) -> tuple[list[IndirectHit], list[Call
                 chain = _text_chain(str(value), ctx, {})
                 if chain:
                     ctx.env[name] = chain
+        job_chain = _expr_chain(job.condition or "", ctx, direct=False)
+        if job_chain and not through_agent(job_chain):
+            job_chain = None
 
+        files: dict[str, list[str]] = {}
         for step in job.steps:
             shell_vars = dict(ctx.env)
             for name, value in step.env.items():
                 chain = _text_chain(str(value), ctx, {})
                 if chain:
                     shell_vars[name] = chain
+
+            agent = agent_of(step)
+            if agent is None:
+                files.update(_thread_files(step))
+            else:
+                intake = _agent_intake(pipeline, job, step, agent, ctx, shell_vars, files)
+                if intake:
+                    result.prompts.append(AgentPrompt(job, step, agent, *intake))
+                    _taint_agent_outputs(step, agent, intake[0], ctx, shell_vars)
+            result.uses.extend(_agent_uses(job, step, ctx, shell_vars, job_chain))
 
             sink_texts: list[tuple[int, str, str]] = [(ln, t, "run") for ln, t in step.run_lines()]
             if step.uses and step.uses.name == "actions/github-script":
@@ -713,4 +938,4 @@ def github_propagation(pipeline: Pipeline) -> tuple[list[IndirectHit], list[Call
             chain = _text_chain(str(value), ctx, {})
             if chain:
                 job_outputs[(job.name, name)] = chain
-    return hits, calls
+    return result

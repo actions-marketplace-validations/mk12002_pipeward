@@ -232,7 +232,7 @@ def test_github_action_config_none_ignores_a_pr_controlled_config(tmp_path):
     repo = tmp_path / "pr-repo"
     shutil.copytree(VULN_REPO, repo)
     (repo / ".pipeward.yml").write_text(
-        "disable: [R0, R1, R2, R3, R4, R5, R6, R7]\n", encoding="utf-8"
+        "disable: [R0, R1, R2, R3, R4, R5, R6, R7, R8]\n", encoding="utf-8"
     )
     (tmp_path / "a").mkdir()
     _, silenced = _run_action_scan_step(

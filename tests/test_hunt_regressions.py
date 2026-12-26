@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
 from conftest import FIXED_NOW, write_tree
 
 from pipeward.core.engine import scan
@@ -204,6 +205,114 @@ def test_guarded_job_attack_path_is_low_confidence(tmp_path: Path):
     assert "guarded by" in r.attack_paths[0].entry
 
 
+# -- access-check gate: a dependent job trusting a permission-lookup output ----------
+
+# A gate job that asks GitHub for the commenter's/author's rights and exports a
+# trust-named output; the privileged job runs only when that output is 'true'.
+# v4.2.2 predates GitHub's fork-checkout protection, so the checkout is a real sink.
+_ACCESS_GATE_STEP = (
+    "      - id: check\n"
+    "        uses: actions/github-script@v7\n"
+    "        with:\n"
+    "          script: |\n"
+    "            const r = await github.rest.repos.getCollaboratorPermissionLevel("
+    "{ ...context.repo, username: context.payload.pull_request.user.login });\n"
+    "            core.setOutput('result', ['admin','write'].includes(r.data.permission) "
+    "? 'true' : 'false');\n"
+)
+
+
+def _access_gate_workflow(output_name: str, gate_step: str, run_if: str) -> str:
+    return (
+        "on:\n  pull_request_target:\njobs:\n"
+        "  gate:\n    runs-on: ubuntu-latest\n    outputs:\n"
+        f"      {output_name}: ${{{{ steps.check.outputs.result }}}}\n"
+        "    steps:\n"
+        f"{gate_step}"
+        "  run:\n    needs: gate\n"
+        f"    if: {run_if}\n"
+        "    runs-on: ubuntu-latest\n    steps:\n"
+        "      - uses: actions/checkout@v4.2.2\n        with:\n"
+        "          ref: ${{ github.event.pull_request.head.sha }}\n"
+        "      - run: make\n"
+    )
+
+
+def test_access_check_in_gate_guards_dependent_job(tmp_path: Path):
+    # radixark/miles-style: the gate resolves the author's permission and the
+    # privileged job runs only for write/admin. A real permission check behind a
+    # trust-named output resolves the gate, so the path is dropped, not just
+    # downgraded (contrast the two negatives below, which stay at MEDIUM).
+    r = _scan(
+        tmp_path,
+        _access_gate_workflow("allowed", _ACCESS_GATE_STEP, "needs.gate.outputs.allowed == 'true'"),
+    )
+    assert _kinds(r, "pwn-request")
+    assert not r.attack_paths
+
+
+def test_access_check_but_output_name_does_not_mean_trust_still_high(tmp_path: Path):
+    # `is_external == 'true'` is the opposite polarity: true means an outsider, so
+    # the same permission lookup is often used to make outsiders follow a rule,
+    # not to admit them. Neither the trust-name downgrade nor the access-check
+    # guard applies, so the path stays HIGH.
+    r = _scan(
+        tmp_path,
+        _access_gate_workflow(
+            "is_external", _ACCESS_GATE_STEP, "needs.gate.outputs.is_external == 'true'"
+        ),
+    )
+    assert _high_paths(r)
+
+
+def test_access_check_only_in_a_comment_is_not_resolved(tmp_path: Path):
+    # The gate's step merely mentions the API in a comment; it does not call it.
+    # The trust-named output alone downgrades to MEDIUM, but the access-check
+    # guard must not fire, so the path is surfaced, not dropped.
+    commented = (
+        "      - id: check\n"
+        "        uses: actions/github-script@v7\n"
+        "        with:\n"
+        "          script: |\n"
+        "            // getCollaboratorPermissionLevel would go here one day\n"
+        "            core.setOutput('result', 'true');\n"
+    )
+    r = _scan(
+        tmp_path,
+        _access_gate_workflow("allowed", commented, "needs.gate.outputs.allowed == 'true'"),
+    )
+    assert r.attack_paths and not _high_paths(r)
+
+
+def test_access_check_in_a_different_step_than_the_output_is_not_resolved(tmp_path: Path):
+    # The output comes from step `set`, while the permission lookup lives in an
+    # unrelated step `other`. The output is not backed by the check, so the
+    # access-check guard must not fire and the path is surfaced, not dropped.
+    two_steps = (
+        "      - id: other\n"
+        "        uses: actions/github-script@v7\n"
+        "        with:\n"
+        "          script: |\n"
+        "            await github.rest.repos.getCollaboratorPermissionLevel("
+        "{ ...context.repo, username: 'x' });\n"
+        "      - id: set\n"
+        '        run: echo "result=true" >> "$GITHUB_OUTPUT"\n'
+    )
+    workflow = (
+        "on:\n  pull_request_target:\njobs:\n"
+        "  gate:\n    runs-on: ubuntu-latest\n    outputs:\n"
+        "      allowed: ${{ steps.set.outputs.result }}\n"
+        "    steps:\n"
+        f"{two_steps}"
+        "  run:\n    needs: gate\n    if: needs.gate.outputs.allowed == 'true'\n"
+        "    runs-on: ubuntu-latest\n    steps:\n"
+        "      - uses: actions/checkout@v4.2.2\n        with:\n"
+        "          ref: ${{ github.event.pull_request.head.sha }}\n      - run: make\n"
+    )
+    r = _scan(tmp_path, workflow)
+    assert r.attack_paths and not _high_paths(r)
+
+
 # -- approval gates -----------------------------------------------------------------
 
 
@@ -352,7 +461,7 @@ def test_label_gate_with_a_trusted_event_branch(tmp_path: Path):
 
 def test_constant_false_condition_makes_job_unreachable(tmp_path: Path):
     # continue-style: a disabled job (`if: false`) never runs.
-    for cond in ("false", "${{ false }}"):
+    for cond in ("false", "${{ false }}", "${{ false && github.event.action == 'opened' }}"):
         r = _scan(
             tmp_path,
             "on: issues\njobs:\n  j:\n    if: " + cond + "\n    runs-on: ubuntu-latest\n"
@@ -539,3 +648,22 @@ def test_review_events_from_forks_get_no_secrets_or_write_token(tmp_path: Path):
         wf.replace("EVENT", "issue_comment").replace("SOURCE", "github.event.comment.body"),
     )
     assert _high_paths(r)
+
+
+@pytest.mark.parametrize(
+    ("event", "expr"),
+    [
+        ("issues", "join(github.event.issue.labels.*.name, ',')"),
+        ("pull_request_target", "toJSON(github.event.pull_request.labels)"),
+        ("issues", "github.event.label.name"),
+    ],
+)
+def test_label_names_are_reported_but_not_as_reachable_by_outsiders(tmp_path: Path, event, expr):
+    text = (
+        f"on: {event}\npermissions: {{}}\njobs:\n  a:\n    runs-on: ubuntu-24.04\n"
+        f'    steps:\n      - run: echo "${{{{ {expr} }}}}"\n'
+    )
+    report = scan(write_tree(tmp_path, {".github/workflows/a.yml": text}))
+    (hit,) = [f for f in report.findings if f.kind == "expression-injection"]
+    assert not hit.untrusted_reachable
+    assert hit.priority.name != "P0"

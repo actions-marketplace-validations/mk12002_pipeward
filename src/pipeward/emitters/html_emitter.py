@@ -301,7 +301,7 @@ def emit_html(report: Report) -> str:
     parts.append(
         "</main><footer><b>Methodology.</b> Pipeward statically parses pipeline "
         "definitions into a normalized model (triggers, permissions, jobs, "
-        "steps) and evaluates platform-agnostic rules R1–R7 against it, following "
+        "steps) and evaluates platform-agnostic rules R1–R8 against it, following "
         "local reusable workflows and composite actions across files. "
         "Findings inside jobs reachable from untrusted triggers are escalated "
         "one severity level (marked ↑) — the same misconfiguration is more "

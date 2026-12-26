@@ -395,7 +395,7 @@ Pipeward is open-source (Apache-2.0), scans GitHub Actions + GitLab CI + Jenkins
 
 ### Second short thread for Day 12 (the CTA / "try it")
 
-Pipeward v0.2.0 is out. Open-source CI/CD pipeline security scanner. 🛡️
+Pipeward v0.3.0 is out. Open-source CI/CD pipeline security scanner. 🛡️
 
 `pip install pipeward`
 `pipeward scan . --fail-on P0`

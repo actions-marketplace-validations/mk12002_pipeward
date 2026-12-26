@@ -1,12 +1,12 @@
 # Detection Rules
 
-Pipeward ships seven rule families (R1–R7) plus a synthetic R0 for
-unparseable files, 45 checks in total. Every rule is written once against the
+Pipeward ships eight rule families (R1–R8) plus a synthetic R0 for
+unparseable files, 48 checks in total. Every rule is written once against the
 normalized pipeline model, so it applies to every platform that can express
 the construct.
 
 Each finding carries a stable **check kind** (the SARIF `ruleId`) and its
-family (`R1`…`R7`). Both work everywhere a rule is named: `--disable`,
+family (`R1`…`R8`). Both work everywhere a rule is named: `--disable`,
 `disable:` in `.pipeward.yml`, and inline `# pipeward: ignore[...]`
 comments.
 
@@ -84,7 +84,7 @@ not covered by the lockfile, so they are still reported. `uses: $/...` and
 
 | kind | platforms | detects |
 |---|---|---|
-| `known-vulnerable-action` | GH | A `uses:` action whose pinned version matches a published GitHub security advisory or a known supply-chain compromise in the offline snapshot (severity follows the advisory). For an action pinned to a commit, the version in the trailing comment is checked. The one data-driven check: refresh it with `pipeward update`. |
+| `known-vulnerable-action` | GH | A `uses:` action whose pinned version matches a published GitHub security advisory or a known supply-chain compromise in the offline snapshot (severity follows the advisory). A pin to a commit that attackers planted is CRITICAL, whatever its comment says. For any other pinned commit, the version in the trailing comment is checked. The one data-driven check: refresh it with `pipeward update`. |
 | `unpinned-third-party` | GH | A third-party action on a mutable tag or branch (HIGH). |
 | `unpinned-first-party` | GH | A first-party action (`actions/*`, `github/*`, or `--trusted-actions`) on a mutable ref (MEDIUM, hygiene). |
 | `image-mutable-latest` | all | A container image that is untagged or `:latest` (MEDIUM, hygiene). |
@@ -106,7 +106,17 @@ A scan never goes online; only `update` does. A moving tag (e.g. `@v1`) on an
 action whose tags were re-pointed during an incident is flagged because it may
 resolve to the malicious commit — pinning a known-good commit SHA clears it.
 A short tag such as `v4` normally moves to the newest 4.x release, so it is
-flagged only when no 4.x release has the fix.
+flagged only when no 4.x release has the fix. A short comment behind a pinned
+commit (`# v4`) is judged the same way.
+
+**Malicious commits.** Pinning protects you from a tag that moves later. It does
+not help if you pinned while the tag pointed at the attacker's commit: that pin
+keeps the malicious code. `src/pipeward/data/malicious_commits.json` lists 192 such
+commits from incidents in 2025 and 2026 (tj-actions, reviewdog, Trivy, KICS,
+Xygeni, actions-cool, codfish), each with its source. A commit is matched under any
+action name, because GitHub also serves it through forks, and also when
+`actions.lock` records it. The list holds published incidents only, so no finding
+does not prove that a commit is clean.
 
 ## R4 — Token permissions
 
@@ -158,6 +168,44 @@ Security gates that do not do what they look like.
 | `spoofable-bot-check` | GH | A gate that trusts `github.actor == 'name[bot]'`. The actor is whoever triggered the latest event, not the PR author, so an attacker can make a bot the actor. |
 | `unsound-contains` | GH | `contains('literal string', github.…)`, which does substring matching on a string instead of membership in a list. MEDIUM when the value is attacker-controlled. |
 
+## R8 — AI agents
+
+An agent reads its prompt and everything it is told to look at, and follows
+instructions it finds there. So text that is harmless data for a script is an
+instruction for an agent.
+
+| kind | platforms | detects |
+|---|---|---|
+| `agent-prompt-injection` | GH | Text an outsider controls gets into an agent that has tools. HIGH when the agent may run any command, MEDIUM when its tools are limited, LOW in a read-only sandbox or when no outsider can start it. |
+| `agent-open-trigger` | GH | An outsider's event starts an agent that may run any shell command, and nothing checks who caused it. |
+| `agent-output-injection` | GH | What an agent wrote after reading outsider text is expanded into a script (HIGH), passed to a command that changes the repository, or decides whether a merge or release step runs (MEDIUM). |
+
+**Agents it knows.** The actions `claude-code-action` (and its base action),
+`run-gemini-cli`, `gemini-cli-action`, `qwen-code-action`, `codex-action`,
+`ai-inference`, `copilot-cli`, `augment-agent` and `oz-agent-action`, and the
+commands `claude -p`, `gemini -p`, `codex exec`, `copilot -p`, `cursor-agent -p`
+and `opencode run` in a script.
+
+**Ways in.** An expression in the prompt; a variable the prompt names; a file
+into which an earlier step saved the issue; a prompt or tool list that has the
+agent fetch the issue; and the whole thread, when the action opens itself to
+everybody (`allowed_non_write_users: '*'`).
+
+**What makes an agent powerful.** `Bash` without a command, or with one as wide
+as `gh:*`; `--dangerously-skip-permissions`, `--yolo`, `danger-full-access` and
+similar; and actions that approve every tool unless `coreTools` limits them.
+
+**What keeps it silent.** `claude-code-action` and `codex-action` refuse people
+without write access by default, so the usual `@claude` setup is not reported.
+Text a maintainer has to hand over is LOW. A plain model call without tools is
+not reported itself; its answer is followed. Showing the answer in a comment or a
+summary is fine.
+
+*FP note:* whether a hidden instruction works depends on the model, which a
+static scan cannot test. Access checks written in a script (a dispatcher that
+computes a command) are not understood. Agents behind a remote reusable workflow
+or a tool's own launcher (GitHub Agentic Workflows `*.lock.yml`) are not seen.
+
 ## How rules combine
 
 Rules are independent detectors. The **risk model** reads their co-occurrence:
@@ -170,7 +218,7 @@ Rules are independent detectors. The **risk model** reads their co-occurrence:
   Exposure findings (`secret-untrusted-context`, `oidc-untrusted`,
   `broad-write`, `secret-cli-arg` and similar) describe what an attacker would
   gain, so two of them together stay at P1: there is still no way in.
-- The **attack-path builder** links a foothold (`pwn-request` or any R2 kind)
+- The **attack-path builder** links a foothold (`pwn-request` any R2 kind, or an R8 injection)
   to what the job can reach: secrets, a write token, OIDC, a self-hosted
   runner, the cache, or a publish step. It follows these links across files
   through reusable workflows, composite actions and `workflow_run` artifact

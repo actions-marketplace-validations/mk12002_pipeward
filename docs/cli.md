@@ -145,16 +145,21 @@ instead of returning nothing.
 
 ```text
 $ pipeward update
-wrote 74 advisories to C:\Users\you\AppData\Roaming\pipeward\action_advisories.json
+wrote 76 advisories to C:\Users\you\AppData\Roaming\pipeward\action_advisories.json
 use it with: pipeward scan . --advisory-db "…\action_advisories.json"
 ```
 
 Refreshes the `known-vulnerable-action` snapshot from the [GitHub Advisory
 Database](https://github.com/advisories?query=type%3Areviewed+ecosystem%3Aactions)
-(ecosystem `actions`). This is the only subcommand that goes online; a scan
+(ecosystem `actions`), and adds two public facts per CVE: the day CISA put it on its
+[list of exploited vulnerabilities](https://www.cisa.gov/known-exploited-vulnerabilities-catalog),
+and the [EPSS](https://www.first.org/epss/) score published by FIRST. An action version on CISA's
+list is CRITICAL. If CISA or FIRST cannot be reached, the packaged values stay. Only CVE numbers from
+the advisory list are sent, nothing about your repository. This is the only subcommand that goes online; a scan
 never does. The curated incident entries that ship with Pipeward (e.g. the
 tj-actions and reviewdog tag-repointing compromises) are preserved and merged
-with the fetched advisories. A scan uses the packaged list unless you pass
+with the fetched advisories. The list of malicious commits is separate, ships with each release and
+is always used, with `--advisory-db` too. A scan uses the packaged list unless you pass
 `--advisory-db`, so the same version always gives the same result.
 
 | Option | Meaning |

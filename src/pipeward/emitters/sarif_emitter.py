@@ -1,7 +1,7 @@
 """SARIF 2.1.0 emitter — code-scanning-ready results with physical locations.
 
 One SARIF rule per check kind (``pwn-request``, ``indirect-injection`` …) so
-code-scanning UIs group and filter precisely; the owning rule family (R1–R7)
+code-scanning UIs group and filter precisely; the owning rule family (R1–R8)
 is kept as a property and tag. Attack paths become extra results under the
 ``attack-path`` rule carrying ``codeFlows`` (entry → foothold → capability),
 which GitHub code scanning renders as a step-by-step path.

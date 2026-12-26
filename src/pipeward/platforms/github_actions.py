@@ -420,11 +420,14 @@ def is_unsound_condition(cond: str | None) -> bool:
 
 
 def is_constant_false(cond: str | None) -> bool:
-    """An `if:` that is a literal false (``if: false``, ``if: ${{ false }}``),
-    so the job never runs and is unreachable."""
+    """An `if:` that is a literal false (``if: false``, ``if: ${{ false }}``) or needs one
+    (``if: false && ...``), so the job never runs and is unreachable."""
     if cond is None or is_unsound_condition(cond):
         return False
-    return _strip_expr(cond).strip().lower() in ("false", "0", "'false'")
+    expr = _strip_expr(cond).strip()
+    if expr.lower() == "'false'":
+        return True
+    return any(_unwrap(c).lower() in ("false", "0") for c in split_top_level(expr, "&&"))
 
 
 def condition_events(cond: str | None, all_events: set[str]) -> set[str] | None:
@@ -607,6 +610,44 @@ def required_output_deps(cond: str | None) -> set[str]:
     return deps
 
 
+# A step that asks GitHub which rights somebody has on the repository.
+_ACCESS_CHECK_RE = re.compile(
+    r"getCollaboratorPermissionLevel|\bcollaborators/[^\s\"']+/permission\b"
+)
+_OUTPUT_RE = re.compile(r"needs\.([\w-]+)\.outputs\.([\w-]+)")
+_STEP_OUTPUT_RE = re.compile(r"steps\.([\w-]+)\.outputs\.")
+
+
+def _asks_for_access(step: Step) -> bool:
+    text = f"{step.run or ''}\n{step.with_.get('script') or ''}"
+    code = (line for line in text.splitlines() if not line.lstrip().startswith(("#", "//")))
+    return bool(_ACCESS_CHECK_RE.search("\n".join(code)))
+
+
+def access_check_guard(job: Job, by_name: dict[str, Job]) -> str:
+    """A guard for `if: needs.gate.outputs.allowed == 'true'` when the step that sets
+    `allowed` asks GitHub for the user's rights.
+
+    The name has to say that `true` means trusted: the same question is often asked to
+    let maintainers *skip* a rule that outsiders must follow (`is_external == 'true'`).
+    The script is not evaluated, so findings stay, with the caution every guard gets.
+    """
+    if not job.condition or is_unsound_condition(job.condition):
+        return ""
+    for conjunct in split_top_level(_strip_expr(job.condition), "&&"):
+        text = _unwrap(conjunct).strip()
+        if not TRUST_OUTPUT_RE.fullmatch(text):
+            continue
+        found = _OUTPUT_RE.match(text)
+        gate = by_name.get(found[1]) if found and found[1] in job.needs else None
+        if found is None or gate is None:
+            continue
+        sources = set(_STEP_OUTPUT_RE.findall(str(gate.outputs.get(found[2], ""))))
+        if any(step.id in sources and _asks_for_access(step) for step in gate.steps):
+            return f"permission check in job '{gate.name}'"
+    return ""
+
+
 def resolve_reachability(pipeline: Pipeline) -> None:
     """Per-job untrusted reachability from triggers, job `if:` filters and guards.
 
@@ -624,6 +665,7 @@ def resolve_reachability(pipeline: Pipeline) -> None:
             return resolved[job.name]
         events = condition_events(job.condition, all_events)
         guard = condition_guard(job.condition, all_events, privileged)
+        guard = guard or access_check_guard(job, by_name)
         status_override = bool(
             job.condition and re.search(r"\b(always|failure|cancelled)\s*\(", job.condition)
         )
