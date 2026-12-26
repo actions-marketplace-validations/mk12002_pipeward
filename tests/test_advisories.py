@@ -270,7 +270,7 @@ def test_update_adds_what_is_known_about_real_attacks(monkeypatch):
 
     def fake(url):
         asked.append(url)
-        if "cisa.gov" in url:
+        if url.startswith("https://www.cisa.gov/"):
             return {"vulnerabilities": [{"cveID": "CVE-2025-30066", "dateAdded": "2025-03-18"}]}
         return {"data": [{"cve": "CVE-2025-30066", "epss": "0.775680000", "date": "x"}]}
 
